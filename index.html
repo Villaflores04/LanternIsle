@@ -91,7 +91,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
     <div class="mr col"><span>Text speed</span><div class="seg"><button id="ts0">Slow</button><button id="ts1">Normal</button><button id="ts2">Fast</button></div></div>
     <div class="mr"><span>Vibration</span><button id="vibB">Vibration on</button></div>
     <div class="mr col"><span>Save slot <small style="font-weight:400">(switching reloads the game)</small></span><div class="seg"><button id="sl1">Slot 1</button><button id="sl2">Slot 2</button><button id="sl3">Slot 3</button></div></div>
-    <div class="mr"><span>Graphics</span><button id="qual">Quality: 1080p</button></div>
+    <div class="mr"><span>Graphics</span><button id="qual">Quality: 720p</button></div>
     <div class="mr col"><span>Full screen</span><div class="seg"><button id="fsOff" class="on">Off</button><button id="fsPor">Portrait</button><button id="fsLan">Landscape</button></div></div>
     <div class="mr col"><span>Chapters <small style="font-weight:400">(loads the start of an act, replaces your save)</small></span><div class="chap" id="chaps"></div><button id="chRestore" hidden>Restore my previous save</button></div>
     <button id="mclose">Resume</button></div>
@@ -123,11 +123,11 @@ if(!window.THREE){$('err').hidden=false;$('go').hidden=true;return}
 const T=THREE, box=$('game');
 const MOBILE=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-/* render quality: '1080p' and '720p' fix the internal resolution by the screen's short side; 'Auto' lets the frame-time tuner adapt */
-const QUAL={'1080p':1080,'720p':720,'Auto':1080},QORDER=['1080p','720p','Auto'];
-let quality='1080p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
+/* render quality: '1080p', '720p' and '480p' fix the internal resolution by the screen's short side; 'Auto' lets the frame-time tuner adapt */
+const QUAL={'1080p':1080,'720p':720,'480p':480,'Auto':1080},QORDER=['1080p','720p','480p','Auto'];
+let quality='720p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
 const shortSide=()=>Math.max(1,Math.min(box.clientWidth||innerWidth,box.clientHeight||innerHeight));
-const qRatio=()=>Math.min(devicePixelRatio||1,Math.max(1,QUAL[quality]/shortSide()));
+const qRatio=()=>Math.min(devicePixelRatio||1,Math.max(quality==='480p'?.25:1,QUAL[quality]/shortSide()));
 let pixelBase=qRatio(),pixelNow=pixelBase,pixelCap=pixelBase+.01;
 renderer.setPixelRatio(pixelNow);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?T.PCFShadowMap:T.PCFSoftShadowMap;
