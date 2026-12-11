@@ -360,7 +360,7 @@ function house(x,z,roof){for(let i=-1;i<=1;i++)for(let j=0;j<=1;j++)solid[z+j][x
   part(g,'cyl',0xc9744a,1.28,.14,.86,.3,.24,.3);part(g,'ball',0x4fa83c,1.28,.36,.86,.36,.3,.36);for(let i=0;i<5;i++)part(g,'ball',0xff86ad,1.28+Math.cos(i*1.26)*.12,.46,.86+Math.sin(i*1.26)*.12,.09,.09,.09)}
 house(12,20,0xe4574a);house(22,20,0x3f78c9);
 /* Pip's home gets its own touches: flower boxes, a carved name board, ivy, a shell wind chime, a mailbox and a little herb patch */
-const PIPHOME={};
+const PIPHOME={},WELLX={},BELL={};
 {const g=group(12,20.5),D=1.5;
   for(const sx of[-.83,.83]){part(g,'box',0x8a5a36,sx,.47,D/2+.13,.56,.1,.14);for(let i=0;i<5;i++){part(g,'ball',0x4fa83c,sx-.2+i*.1,.55,D/2+.14,.09,.08,.08);part(g,'ball',[0xffd23d,0xff86ad,0xfff1d2,0xef5b4c,0x9a8ae0][i],sx-.2+i*.1,.61,D/2+.16,.055,.055,.055)}}
   const nb=canvasTex(256,96,(x,w,h)=>{x.fillStyle='#8a5a36';x.fillRect(0,0,w,h);x.strokeStyle='#5e3b22';x.lineWidth=8;x.strokeRect(4,4,w-8,h-8);for(let i=0;i<4;i++){x.strokeStyle='rgba(60,30,10,.25)';x.lineWidth=2;x.beginPath();x.moveTo(10,24+i*16);x.lineTo(w-10,22+i*16);x.stroke()}
@@ -3010,13 +3010,67 @@ const MARKET=[];
   sign(42.0,12.3,0xfff1d2,g=>{part(g,'box',0x6d7680,.32,1.9,.06,.36,.1,.05);part(g,'box',0x6d7680,.2,1.98,.06,.1,.1,.05)});
   sign(35.0,19.3,0xfff1d2,g=>{part(g,'cyl',0xc98a3a,.32,1.94,.06,.16,.22,.05);part(g,'box',0xffffff,.32,2.06,.06,.18,.04,.05)});
   /* the square: well, notice board, lamp posts, a bell tower at the end of the street, Dov's fish stall */
-  const sq=group(37.5,14.5);part(sq,'cyl',0x9f9a90,0,.3,0,1.2,.6,1.2);part(sq,'cyl',0x2a5a7a,0,.58,0,.95,.05,.95);for(const s of[-1,1])part(sq,'box',0x7d5034,s*.55,1.0,0,.1,1.1,.1);part(sq,'box',0x7d5034,0,1.55,0,1.3,.1,.12);part(sq,'cone',0x9a4a3a,0,1.85,0,1.4,.5,1.0);
+  /* the old well: dressed stone ring, coping slabs, a crank and rope, a hanging bucket and a shingled roof */
+  const sq=group(37.5,14.5);
+  {const st=[],cols=[0x9f9a90,0xb3aea4,0x8c877e,0xa8a399];for(let r=0;r<3;r++)for(let i=0;i<16;i++){const a=(i+(r%2)*.5)/16*Math.PI*2,R=.6;st.push([Math.sin(a)*R,.1+r*.19,Math.cos(a)*R,.25,.18,.2,0,a,0,cols[(i*3+r)%4]])}
+    for(let i=0;i<12;i++){const a=i/12*Math.PI*2;st.push([Math.sin(a)*.6,.62,Math.cos(a)*.6,.34,.08,.3,0,a,0,0xc9c3b5])}
+    for(let i=0;i<22;i++){const a=i/22*Math.PI*2+.1,R=.95+(i%3)*.08;st.push([Math.sin(a)*R,.02,Math.cos(a)*R,.3,.05,.24,0,a,0,cols[i%4]])}many(sq,G.box,st)}
+  part(sq,'cyl',0x1a2630,0,.3,0,1.0,.6,1.0);
+  const wv=mesh(sq,new T.CircleGeometry(.47,24),new T.MeshStandardMaterial({color:0x2f7fa8,emissive:0x1a4a6a,emissiveIntensity:.5,roughness:.1,metalness:.2}),0,.5,0);wv.rotation.x=-Math.PI/2;wv.userData.keep=1;WELLX.water=wv;
+  for(let i=0;i<7;i++)part(sq,'ball',[0x4f8a3c,0x5f9a4a][i%2],Math.sin(i*.9+.4)*.66,.06+(i%3)*.06,Math.cos(i*.9+.4)*.66,.14,.09,.1);
+  for(const s_ of[-1,1]){part(sq,'box',0x8c877e,s_*.72,.1,0,.3,.2,.3);part(sq,'box',0x6b4430,s_*.72,1.05,0,.14,1.9,.14);part(sq,'box',0x5e3b22,s_*.72,.4,0,.17,.08,.17);const br=part(sq,'box',0x6b4430,s_*.55,1.62,0,.07,.4,.07);br.rotation.z=s_*.7}
+  const ax=part(sq,'cyl',0x7d5034,0,1.48,0,.11,1.62,.11);ax.rotation.z=Math.PI/2;part(sq,'cyl',0xb98a58,0,1.48,0,.2,.26,.2).rotation.z=Math.PI/2;
+  part(sq,'box',0x4a4a50,.88,1.48,.12,.04,.04,.28);part(sq,'box',0x4a4a50,.88,1.36,.24,.04,.26,.04);part(sq,'cyl',0x7d5034,.95,1.24,.24,.05,.14,.05).rotation.z=Math.PI/2;
+  {const bk=new T.Group();bk.position.set(0,1.42,0);sq.add(bk);WELLX.bucket=bk;part(bk,'cyl',0xc9b99a,0,-.25,0,.02,.5,.02);const bb=new T.Group();bb.position.y=-.62;bk.add(bb);part(bb,'cyl',0x9a6236,0,0,0,.24,.22,.24);for(const y of[-.07,.07])part(bb,'cyl',0x3d444d,0,y,0,.25,.025,.25);const h=mesh(bb,new T.TorusGeometry(.12,.012,5,14,Math.PI),0x3d444d,0,.1,0);bk.traverse(o=>o.userData.keep=1)}
+  part(sq,'cyl',0x9a6236,.42,.72,.5,.2,.2,.2);part(sq,'cyl',0x3d444d,.42,.78,.5,.21,.02,.21);
+  {const tl=[],rows=5,cols=9,RD=.82,RH=.55,ang=Math.atan2(RH,RD),len=Math.hypot(RH,RD),base=new T.Color(0x9a4a3a);
+    for(const sd of[-1,1])for(let r=0;r<rows;r++){const t=(r+.5)/rows;for(let c=0;c<cols;c++){const col=base.clone().offsetHSL(0,0,(gr()-.5)*.12);tl.push([-.8+c*.2+(r%2)*.1,1.78+RH*t,sd*RD*(1-t),.19,.05,len/rows*1.25,sd*(ang-.1),0,0,col.getHex()])}}
+    many(sq,G.box,tl);const rg=part(sq,'cyl',0x6b4430,0,2.36,0,.09,1.9,.09);rg.rotation.z=Math.PI/2;for(const s_ of[-1,1])for(const sd of[-1,1]){const bd=part(sq,'box',0x6b4430,s_*.92,2.07,sd*.41,.06,.07,len+.06);bd.rotation.x=sd*ang}}
   if(globalBake)globalBake(sq);solid[14][37]=solid[14][38]=solid[15][37]=solid[15][38]=true;
   const nb=group(40.2,17.0);part(nb,'box',0x6b4430,-.55,.7,0,.1,1.4,.1);part(nb,'box',0x6b4430,.55,.7,0,.1,1.4,.1);part(nb,'box',0x9a6236,0,1.1,0,1.3,.8,.08);
   for(const[x,y,c]of[[-.35,1.2,0xfff1d2],[.05,1.05,0xffe9a6],[.4,1.2,0xfff1d2],[-.1,.85,0xfff1d2]])part(nb,'box',c,x,y,.05,.3,.32,.02);if(globalBake)globalBake(nb);solid[17][40]=true;
   for(const[x,z]of[[33.6,15.5],[41.4,15.5],[37.5,9.2],[37.5,20.2]]){const lp=group(x,z);part(lp,'cyl',0x2c3440,0,1.1,0,.1,2.2,.1);const l=mesh(lp,G.box,glow,0,2.2,0);l.scale.set(.22,.28,.22);part(lp,'cone',0x2c3440,0,2.42,0,.34,.18,.34);if(globalBake)globalBake(lp)}
-  const bt=group(45.0,15.5);part(bt,'box',0xb3afa8,0,2.2,0,1.6,4.4,1.6);part(bt,'box',0x8f8b84,0,4.5,0,1.9,.2,1.9);for(const[x,z]of[[-.7,-.7],[.7,-.7],[-.7,.7],[.7,.7]])part(bt,'box',0x8f8b84,x,5.0,z,.2,1.0,.2);
-  part(bt,'cone',0x3f78c9,0,6.1,0,2.6,1.4,2.6);part(bt,'cyl',0xffc83d,0,4.9,0,.5,.6,.5);mesh(bt,arch(.6,1.1,.08),0x6b4430,0,0,.81);if(globalBake)globalBake(bt);
+  /* the bell tower: dressed stone with quoins, a studded door, a clock face, an open belfry with a swinging bronze bell, a tiled spire and a weathervane */
+  const bt=group(45.0,15.5);
+  {const st=[],cols=[0xb3afa8,0xa6a299,0xbdb9b1,0x9c9890],W=1.7;
+    part(bt,'box',0x8f8b84,0,.14,0,2.2,.28,2.2);part(bt,'box',0x9c9890,0,.33,0,1.95,.12,1.95);
+    for(let r=0;r<12;r++){const y=.5+r*.2,w=r<10?W:W-.12;for(const f of[0,1,2,3]){const n=5;for(let i=0;i<n;i++){const off=(r%2)*.17,u=-w/2+off+(i+.5)*(w/n);if(u>w/2-.05)continue;const bw=w/n-.02;
+      const x=f===0?u:f===1?u:f===2?w/2:-w/2,z=f===0?w/2:f===1?-w/2:u,ry=f>1?Math.PI/2:0;if(f===0&&Math.abs(u)<.42&&y<1.6)continue;st.push([x,y,z,bw,.18,.08,0,ry,0,cols[(r*5+i+f)%4]])}}}
+    part(bt,'box',0x8a867e,0,1.55,0,W-.02,2.5,W-.02);
+    for(const[x,z]of[[-1,-1],[1,-1],[-1,1],[1,1]])for(let r=0;r<12;r++)st.push([x*(W/2+.01),.5+r*.2,z*(W/2+.01),r%2?.26:.18,.19,r%2?.18:.26,0,0,0,0xd6d0c4]);
+    many(bt,G.box,st)}
+  part(bt,'box',0x8f8b84,0,2.85,0,1.95,.16,1.95);part(bt,'box',0x7a766e,0,2.97,0,1.85,.08,1.85);
+  /* upper storey: plaster with timber framing and the clock */
+  part(bt,'box',0xf6e4c0,0,3.6,0,1.55,1.2,1.55);for(const[x,z]of[[-1,-1],[1,-1],[-1,1],[1,1]])part(bt,'box',0x6b4430,x*.77,3.6,z*.77,.1,1.2,.1);
+  for(const f of[-1,1]){part(bt,'box',0x6b4430,0,3.06,f*.78,1.6,.08,.05);part(bt,'box',0x6b4430,0,4.15,f*.78,1.6,.08,.05);part(bt,'box',0x6b4430,f*.78,3.06,0,.05,.08,1.6);part(bt,'box',0x6b4430,f*.78,4.15,0,.05,.08,1.6)}
+  for(const f of[-1,1]){const d1=part(bt,'box',0x6b4430,f*.79,3.6,-.4,.04,.07,.85);d1.rotation.x=.9;const d2=part(bt,'box',0x6b4430,f*.79,3.6,.4,.04,.07,.85);d2.rotation.x=-.9}
+  {const ck=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#fff8e6';x.beginPath();x.arc(128,128,120,0,7);x.fill();x.lineWidth=10;x.strokeStyle='#2c3440';x.stroke();x.fillStyle='#2c3440';x.font='bold 30px Georgia';x.textAlign='center';x.textBaseline='middle';
+      ['XII','III','VI','IX'].forEach((t,i)=>{const a=i*Math.PI/2;x.fillText(t,128+Math.sin(a)*88,128-Math.cos(a)*88)});for(let i=0;i<12;i++){const a=i*Math.PI/6;x.fillRect(128+Math.sin(a)*104-3,128-Math.cos(a)*104-3,6,6)}
+      x.lineCap='round';x.lineWidth=10;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(-.6)*58,128-Math.cos(-.6)*58);x.stroke();x.lineWidth=7;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(2.3)*84,128-Math.cos(2.3)*84);x.stroke();x.fillStyle='#ffc83d';x.beginPath();x.arc(128,128,12,0,7);x.fill()});
+    const cf=mesh(bt,new T.CircleGeometry(.42,32),new T.MeshStandardMaterial({map:ck,roughness:.6}),0,3.62,.79);cf.userData.keep=1;const rim=mesh(bt,new T.TorusGeometry(.43,.05,8,32),0xc9a03d,0,3.62,.79)}
+  for(const f of[-1,1]){const wn=mesh(bt,arch(.24,.5,.04),0x2c3440,f*.79,3.45,0);wn.rotation.y=Math.PI/2;wn.position.y=3.35}
+  /* the belfry: four piers, arched openings, a rail, and the bell */
+  part(bt,'box',0x8f8b84,0,4.28,0,1.9,.14,1.9);
+  for(const[x,z]of[[-1,-1],[1,-1],[-1,1],[1,1]])part(bt,'box',0xb3afa8,x*.68,4.85,z*.68,.3,1.0,.3);
+  for(let f=0;f<4;f++){const g2=new T.Group();g2.rotation.y=f*Math.PI/2;g2.position.set(0,0,0);bt.add(g2);const ar=mesh(g2,new T.TorusGeometry(.38,.07,6,16,Math.PI),0xb3afa8,0,5.0,.7);part(g2,'box',0x6b4430,0,4.5,.7,1.1,.06,.06);for(let i=0;i<5;i++)part(g2,'box',0x6b4430,-.4+i*.2,4.42,.7,.04,.18,.04)}
+  part(bt,'box',0x8f8b84,0,5.42,0,1.95,.14,1.95);part(bt,'box',0x5e3b22,0,5.28,0,1.3,.1,.12);
+  {const bell=new T.Group();bell.position.set(0,5.24,0);bt.add(bell);BELL.g=bell;const pr=[[0,.0],[.12,.0],[.16,-.06],[.18,-.2],[.22,-.36],[.33,-.5],[.36,-.55],[0,-.55]].map(q=>new T.Vector2(q[0],q[1]));
+    const bm=new T.Mesh(new T.LatheGeometry(pr,24),new T.MeshStandardMaterial({color:0xc98a3a,metalness:.75,roughness:.32,side:T.DoubleSide}));bm.castShadow=true;bell.add(bm);
+    part(bell,'ball',0x6a4a2a,0,-.5,0,.1,.1,.1);part(bell,'cyl',0x6a4a2a,0,-.3,0,.03,.4,.03);mesh(bell,new T.TorusGeometry(.33,.02,6,24),0xa8702a,0,-.45,0).rotation.x=Math.PI/2;bell.traverse(o=>o.userData.keep=1)}
+  /* tiled spire with gold finial and a turning weathervane */
+  {const rt=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#2f5f9e';x.fillRect(0,0,w,h);for(let r=0;r<12;r++)for(let c=0;c<14;c++){const cx=c*20+(r%2)*10,cy=r*22;x.fillStyle=['#3f78c9','#4a86d4','#3a6fb8'][(r+c)%3];x.beginPath();x.arc(cx,cy+12,10,0,Math.PI);x.lineTo(cx-10,cy);x.lineTo(cx+10,cy);x.fill();x.strokeStyle='rgba(20,40,80,.5)';x.lineWidth=1.5;x.stroke()}});
+    rt.wrapS=rt.wrapT=T.RepeatWrapping;rt.repeat.set(2,2);const sp=new T.Mesh(new T.ConeGeometry(1.5,2.1,4,1),new T.MeshStandardMaterial({map:rt,roughness:.6}));sp.position.set(0,6.55,0);sp.rotation.y=Math.PI/4;sp.castShadow=true;bt.add(sp);
+    for(let f=0;f<4;f++){const e=part(bt,'box',0x6b4430,Math.sin(f*Math.PI/2)*1.03,5.52,Math.cos(f*Math.PI/2)*1.03,f%2?.08:2.15,.1,f%2?2.15:.08)}
+    part(bt,'cyl',0xc9a03d,0,7.7,0,.05,.5,.05);part(bt,'ball',0xffc83d,0,7.6,0,.16,.16,.16);
+    const vn=new T.Group();vn.position.set(0,7.95,0);bt.add(vn);BELL.vane=vn;part(vn,'box',0x2c3440,0,0,0,.04,.04,.7);part(vn,'cone',0x2c3440,0,0,.38,.1,.16,.04).rotation.x=Math.PI/2;part(vn,'box',0x2c3440,0,.06,-.3,.02,.18,.16);
+    for(const[a,l]of[[0,'N'],[Math.PI/2,'E']]){const c=part(bt,'box',0x2c3440,0,7.82,0,.02,.02,.42);c.rotation.y=a}vn.traverse(o=>o.userData.keep=1)}
+  /* studded door with steps, a lantern, ivy and a bench */
+  mesh(bt,arch(.86,1.38,.1),0x8f8b84,0,.39,.86);mesh(bt,arch(.7,1.28,.1),0x6b4430,0,.39,.9);for(const dx of[-.17,0,.17])part(bt,'box',0x5e3b22,dx,.95,.96,.02,1.05,.02);
+  for(let i=0;i<3;i++)for(const dx of[-.22,0,.22])part(bt,'ball',0x2c3440,dx,.62+i*.3,.96,.035,.035,.02);part(bt,'box',0x2c3440,-.2,.8,.96,.3,.05,.02);part(bt,'box',0x2c3440,-.2,1.25,.96,.3,.05,.02);part(bt,'ball',0xffc83d,.22,.92,.98,.06,.06,.06);
+  part(bt,'box',0x9c9890,0,.06,1.25,1.1,.12,.45);part(bt,'box',0xa6a299,0,.18,1.12,1.0,.12,.3);
+  part(bt,'box',0x2c3440,.6,1.75,.92,.05,.05,.2);{const ln=mesh(bt,G.box,glow,.6,1.6,1.0);ln.scale.set(.14,.2,.14);part(bt,'cone',0x2c3440,.6,1.75,1.0,.22,.1,.22)}
+  for(let i=0;i<26;i++)part(bt,'ball',[0x3f8a3a,0x4fa83c,0x2f7a34][i%3],-.86+(i%2)*.02,.4+i*.09,.86-(i%5)*.14+Math.sin(i)*.05,.08,.1,.12);
+  if(globalBake)globalBake(bt);
   for(const x of[44,45,46])for(const z of[15,16])if(solid[z])solid[z][x]=true;
   const fs=group(40.5,21.6);part(fs,'box',0x8a5a36,0,.45,0,1.6,.9,.7);for(const s of[-.72,.72])part(fs,'cyl',0x7d5034,s,1.0,-.28,.08,2,.08);for(let i=0;i<5;i++)part(fs,'box',i%2?0xfff1d2:0x2fa7b8,-.64+i*.32,2.0,0,.32,.06,1.0);
   for(let i=0;i<3;i++)part(fs,'ball',0x9fb6c4,-.4+i*.4,.96,.05,.3,.12,.14);if(globalBake)globalBake(fs);for(const x of[40,41])solid[21][x]=true}
@@ -5488,7 +5542,7 @@ const AGULLS=[];for(let i=0;i<6;i++){const g=new T.Group();scene.add(g);g.visibl
   part(g,'ball',0xffffff,0,0,0,.14,.12,.34);part(g,'cone',0xffc83d,0,0,.22,.05,.12,.05).rotation.x=Math.PI/2;const wings=[];for(const s of[-1,1]){const w=new T.Group();w.position.set(s*.06,0,0);g.add(w);const m=new T.Mesh(G.box,wm);m.scale.set(.5,.025,.16);m.position.x=s*.25;w.add(m);const t=part(w,'box',0x3a3a40,s*.5,0,0,.08,.026,.12);wings.push({w,s})}
   g.traverse(m=>{m.castShadow=false});AGULLS.push({g,wings,o:i*1.9,r:5+i%3*2})}
 const coastal=()=>!S.dun&&!S.inside&&!S.room&&!S.echo&&(hero.position.x<GX-14||(hero.position.x>=TX-10&&hero.position.x<TX+90));
-function ambientTick(dt,time){if(PIPHOME.chime)PIPHOME.chime.forEach((c,i)=>{c.rotation.z=Math.sin(time*2.3+i*1.3)*.25;c.rotation.x=Math.sin(time*1.7+i)*.15});if(S.room&&ROOMX.dust)ROOMX.dust.forEach(q=>{q.d.position.set(-.6+Math.sin(time*.3+q.o)*.6,.4+((time*.08+q.o*.13)%1)*2.2,-1.9+Math.cos(time*.25+q.o)*.8)});if(SALTW.hub)SALTW.hub.rotation.z-=dt*1.6;const on=coastal()&&!(S.act5done&&!S.act6done);AGULLS.forEach((q,i)=>{q.g.visible=on;if(!on)return;const a=time*.25+q.o;q.g.position.set(camAt.x+Math.sin(a)*q.r,4.2+Math.sin(time*.9+q.o)*.5,camAt.z-2+Math.cos(a)*q.r*.6);q.g.rotation.y=a+Math.PI/2;q.wings.forEach(w=>w.w.rotation.z=w.s*(.25+Math.sin(time*9+q.o)*.45))});
+function ambientTick(dt,time){if(BELL.g){BELL.g.rotation.z=Math.sin(time*.9)*.07;BELL.g.rotation.x=Math.sin(time*.63)*.03}if(BELL.vane)BELL.vane.rotation.y=Math.sin(time*.15)*1.2+time*.02;if(WELLX.bucket)WELLX.bucket.rotation.z=Math.sin(time*1.1)*.05;if(PIPHOME.chime)PIPHOME.chime.forEach((c,i)=>{c.rotation.z=Math.sin(time*2.3+i*1.3)*.25;c.rotation.x=Math.sin(time*1.7+i)*.15});if(S.room&&ROOMX.dust)ROOMX.dust.forEach(q=>{q.d.position.set(-.6+Math.sin(time*.3+q.o)*.6,.4+((time*.08+q.o*.13)%1)*2.2,-1.9+Math.cos(time*.25+q.o)*.8)});if(SALTW.hub)SALTW.hub.rotation.z-=dt*1.6;const on=coastal()&&!(S.act5done&&!S.act6done);AGULLS.forEach((q,i)=>{q.g.visible=on;if(!on)return;const a=time*.25+q.o;q.g.position.set(camAt.x+Math.sin(a)*q.r,4.2+Math.sin(time*.9+q.o)*.5,camAt.z-2+Math.cos(a)*q.r*.6);q.g.rotation.y=a+Math.PI/2;q.wings.forEach(w=>w.w.rotation.z=w.s*(.25+Math.sin(time*9+q.o)*.45))});
   if(S.act6done&&!S.cut&&S.playing&&!S.dun&&!S.inside&&!S.room&&!S.echo&&!inCinder()&&!inScorch()&&!inTide()){S.dnT=(S.dnT||0)+dt;const cyc=Math.floor(S.dnT/90)%6,ph=['day','day','dusk','night','dawn','dusk'][cyc];S.raining=cyc===5;if(S.moodN!==ph&&MOODS[ph])mood(ph);
     lampLight.intensity=ph==='night'||ph==='dusk'?2.6:2.0}}
 
@@ -5776,7 +5830,7 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY)}catch(_){}SAVE_DATA=n
   let auto=null;try{auto=sessionStorage.getItem('lanternIsle.auto');sessionStorage.removeItem('lanternIsle.auto')}catch(_){}
   if(auto&&SAVE_DATA)setTimeout(()=>{const c=$('cont');if(c&&!c.hidden)c.onclick()},350)}
 hud();S.dirty=false;requestAnimationFrame(frame);
-window.__lantern={atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
+window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
 })();
 </script>
 </body></html>
