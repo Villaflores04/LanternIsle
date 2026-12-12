@@ -1564,7 +1564,7 @@ function frame(now){
         else if(avg<.0125&&pixelNow*1.12<pixelCap){pixelNow=Math.min(pixelBase,pixelNow*1.12);renderer.setPixelRatio(pixelNow);tuneWait=-3}}}}
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
   tickPro(dt,time);saveTick(dt);festTick(dt,time);villageTick(dt,time);woodsTick(dt,time);echoTick(dt,time);dunTick(dt,time);celTick(dt,time);floorTick(dt,time);coralTick(dt,time);fortTick(dt,time);posternTick();cinderTick(dt,time);mineTick(dt,time);volcTick(dt,time);tideTick(dt,time);scorchTick(dt,time);heldBombTick(dt,time);aimTick(dt,time);fuseTick();pipTick(dt,time);
-  const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut;
+  const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut;S.run=run;
   if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz<-2.5&&Math.abs(lx-3.2)<.75)S.exitRoom=true}
   sea.uT.value=time;boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
   if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<.6&&Math.abs(hx-(SX+24))<1.6)travel('grey')}}
@@ -5144,6 +5144,8 @@ function pipIdle(){}pipIdle.t=0;pipIdle.w=0;pipIdle.a=-1;pipIdle.k=0;pipIdle.n=0
 const IDLES=[{n:'look',d:2.8,free:0},{n:'stretch',d:3.0,free:1},{n:'scratch',d:2.4,free:1},{n:'tap',d:2.6,free:0},{n:'wipe',d:2.4,free:1,heat:1}];
 const sm=k=>k*k*(3-2*k);
 function pipAnim(dt,time){rig.head.rotation.z=0;if(rig.hat)rig.hat.rotation.z=0;
+  /* the walk code resets the body height each frame, but it is skipped while a talk box or cutscene is up; the poses below ADD to the height, so without this reset Pip floated higher every frame (item and chest pickups) */
+  if(!S.run&&!movers.some(m=>m.a.isH))rig.body.position.y=Math.sin(time*2.4)*.012;
   /* roll */
   if(S.rollT>0){const k=1-Math.max(0,S.rollT)/ROLL_D,e=k<.5?2*k*k:1-2*(1-k)*(1-k),tuck=Math.sin(Math.min(1,k*1.15)*Math.PI);
     rollOuter.rotation.x=e*Math.PI*2;rollOuter.position.y=.6+Math.sin(k*Math.PI)*.32;
