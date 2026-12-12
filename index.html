@@ -180,6 +180,33 @@ const G={lo:(()=>{const g=new T.IcosahedronGeometry(.5,1),p=g.attributes.positio
 function part(parent,geo,color,x,y,z,sx,sy,sz){const m=new T.Mesh(G[geo==='ball'&&Math.max(sx,sy,sz)<.13?'dot':geo],mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
 function group(x,z,y=0){const g=new T.Group();g.position.set(x,y,z);scene.add(g);return g}
 
+/* ---------- treasure chests: one shared dressing so every chest has banded wood, an arched lid, a lock with a keyhole, a gem clasp and a glint of coins inside ---------- */
+const CHM={};
+function chestMetal(c){return CHM[c]||(CHM[c]=new T.MeshStandardMaterial({color:c,roughness:.3,metalness:.45,emissive:c,emissiveIntensity:.1}))}
+function dressChest(g,lid,m=0xffc83d){
+  const body=g.children.find(o=>o.isMesh&&Math.abs(o.scale.x-.8)<.01&&Math.abs(o.scale.y-.5)<.01),lidBox=lid.children.find(o=>o.isMesh);
+  const wood=body?body.material.color.getHex():0x9a5b2d,lidWood=lidBox?lidBox.material.color.getHex():wood;
+  const dark=new T.Color(m).multiplyScalar(.55).getHex(),gem=m===0xffc83d?0xe0313f:0xff4d6d,ink=0x1a1208,plank=new T.Color(wood).multiplyScalar(.7).getHex();
+  const mm=(par,geo,col,x,y,z,sx,sy,sz,rz)=>{const o=new T.Mesh(G[geo],chestMetal(col));o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(rz)o.rotation.z=rz;o.castShadow=o.receiveShadow=true;par.add(o);return o};
+  /* coins and gems heaped inside: hidden by the lid while shut, glinting once it swings open */
+  part(g,'box',0x3a2a1a,0,.505,0,.72,.06,.5);
+  for(const[x,z,r,c]of[[-.18,-.05,.2,0xffd23d],[.12,.06,.22,0xffc83d],[0,-.12,.17,0xffe27a],[.22,-.1,.14,0xffd23d],[-.08,.12,.15,0xffe27a]])part(g,'ball',c,x,.54,z,r*1.5,.12,r*1.4);
+  part(g,'ball',gem,-.2,.6,.12,.1,.09,.1);part(g,'ball',0x4fc3ff,.24,.59,-.04,.09,.08,.09);part(g,'ball',0x6fe38a,.04,.6,.0,.08,.08,.08);
+  /* body: plank seams, wrap-around iron straps, corner posts, rim */
+  for(const y of[.17,.34])part(g,'box',plank,0,y,.302,.74,.016,.01);
+  for(const s of[-1,1]){mm(g,'box',m,s*.29,.28,0,.08,.52,.64);mm(g,'box',dark,s*.405,.28,.305,.06,.52,.06);mm(g,'box',dark,s*.405,.28,-.305,.06,.52,.06);
+    for(const y of[.1,.46])mm(g,'ball',m,s*.29,y,.325,.06,.06,.04);
+    mm(g,'box',dark,s*.415,.3,0,.025,.1,.16)}
+  mm(g,'box',m,0,.5,.307,.8,.035,.014);mm(g,'box',dark,0,.1,.335,.88,.025,.014);
+  /* lock: plate, keyhole, clasp tongue */
+  mm(g,'box',m,0,.36,.322,.2,.24,.03);mm(g,'ball',dark,0,.36,.34,.1,.1,.02);part(g,'ball',ink,0,.375,.35,.05,.05,.014);part(g,'box',ink,0,.345,.35,.02,.07,.014);
+  /* lid: barrel-vaulted top, straps, hinges, front rim, gem clasp */
+  mm(lid,'cyl',lidWood,0,.19,.3,.3,.82,.64,Math.PI/2);
+  for(const s of[-1,1]){mm(lid,'box',m,s*.29,.07,.3,.08,.25,.66);mm(lid,'cyl',m,s*.29,.19,.3,.31,.08,.67,Math.PI/2);mm(lid,'box',dark,s*.25,.02,-.03,.12,.14,.03)}
+  mm(lid,'box',m,0,-.015,.625,.84,.035,.016);part(lid,'box',plank,0,.12,.62,.72,.016,.01);
+  mm(lid,'box',m,0,.02,.635,.2,.22,.02);mm(lid,'ball',gem,0,.1,.655,.1,.1,.04);mm(lid,'ball',m,0,.1,.648,.15,.15,.02);
+  return g}
+
 /* ---------- two areas: the coast (x 2..31) and Whisperwood (offset by OX) ---------- */
 const OX=100,SX=170,GX=234,QX=1200,W=2000,H=30,land=[],solid=[];const GSTREETS=[[16,18,11.6,27],[4,34,15.4,17],[10.6,13.2,11.6,15.4],[25.6,28.2,11.6,15.4],[8,10,17,19.6],[24,26,17,19.6]];const coastX=x=>x<60||x>=SX-14;const seaX=x=>x<60||(x>=SX-14&&x<GX-14)||(x>=QX-10&&x<1800);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -911,7 +938,7 @@ for(const p of[[14,18],[19,18],[14,12],[19,12],[20,13],[13,9],[21,17],[9,17]])bu
 
 const chest={x:6,z:10,open:false};
 solid[10][6]=true;const cg=group(6,10);
-part(cg,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=group(6,9.7,.55);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(cg,'box',0xffc83d,0,.36,.31,.16,.2,.05);
+part(cg,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=group(6,9.7,.55);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(cg,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(cg,lid,0xffc83d);
 
 function lathe(pts){return new T.LatheGeometry(pts.map(p=>new T.Vector2(...p)),24)}
 G.coat=lathe([[0,0],[.31,0],[.33,.05],[.27,.2],[.2,.38],[.13,.46],[0,.48]]);
@@ -2159,7 +2186,7 @@ function flame(x,y,z,s=1){const m=new T.Mesh(G.ball,basic(0xffb347));m.position.
   for(let i=0;i<40;i++){const gx=2+Math.floor(Math.random()*36),gz=4+Math.floor(Math.random()*18);if(gm[gz][gx]==='.')part(dun,'box',0x7a8199,DX+gx+Math.random(),.06,gz+Math.random(),.15+Math.random()*.2,.12,.15+Math.random()*.2)}
 }
 /* chests */
-function mkChest(gx,gz){const g=new T.Group();g.position.set(DX+gx+.5,0,gz+.5);dun.add(g);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);part(g,'box',0x6b3f2a,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);return{g,lid:lg,gx,gz,open:false}}
+function mkChest(gx,gz){const g=new T.Group();g.position.set(DX+gx+.5,0,gz+.5);dun.add(g);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);part(g,'box',0x6b3f2a,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lg,0xffc83d);return{g,lid:lg,gx,gz,open:false}}
 const c1=mkChest(6,15),c2=mkChest(18,5);
 const cage=new T.Group();cage.position.set(DX+18.5,0,5.5);dun.add(cage);
 for(const[x,z]of[[-.55,-.45],[.55,-.45],[-.55,.45],[.55,.45],[0,.45],[0,-.45],[-.55,0],[.55,0]])part(cage,'cyl',0x8a92a8,x,.65,z,.07,1.3,.07);part(cage,'box',0x8a92a8,0,1.3,0,1.2,.08,1.0);
@@ -2329,7 +2356,7 @@ function cflame(x,y,z,s=1,col=0x7fe3ff){const m=new T.Mesh(G.ball,basic(col));m.
   /* water seeping across the entry floor, a nod to the flooded vault */
   part(cel,'box',0x2f6c88,CX+21,.012,31.6,9.4,.01,5.2);
 }
-function cChest(gx,gz){const g=new T.Group();g.position.set(CX+gx+.5,0,gz+.5);cel.add(g);part(g,'box',0x6a5a3a,0,.28,0,.8,.5,.6);part(g,'box',0x3a3f50,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x7a6a46,0,.08,.3,.84,.22,.64);part(g,'box',0x7fe3ff,0,.36,.31,.16,.2,.05);return{g,lid:lg,gx,gz,open:false}}
+function cChest(gx,gz){const g=new T.Group();g.position.set(CX+gx+.5,0,gz+.5);cel.add(g);part(g,'box',0x6a5a3a,0,.28,0,.8,.5,.6);part(g,'box',0x3a3f50,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x7a6a46,0,.08,.3,.84,.22,.64);part(g,'box',0x7fe3ff,0,.36,.31,.16,.2,.05);dressChest(g,lg,0x7fe3ff);return{g,lid:lg,gx,gz,open:false}}
 const k1=cChest(21,31),k2=cChest(40,25);
 function cDoor(x,z,rot,col){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=rot;cel.add(g);for(let i=-5;i<=5;i++)part(g,'box',0x4a566a,i*.2,1.1,0,.1,2.2,.1);for(const y of[.5,1.1,1.8])part(g,'box',0x2a3040,0,y,0,2.2,.12,.16);part(g,'ball',col,0,1.15,.12,.3,.3,.12);part(g,'box',0x2a3040,-1.1,1.2,0,.2,2.4,.3);part(g,'box',0x2a3040,1.1,1.2,0,.2,2.4,.3);return g}
 const doorN=cDoor(CX+32.5,23,Math.PI/2,0x7fe3ff),doorK=cDoor(CX+39,16.5,0,0xef5b4c);
@@ -2580,7 +2607,7 @@ function kflame(x,y,z,s=1,col=0x7fe3ff){const m=new T.Mesh(G.ball,basic(col));m.
 }
 /* water over the causeway while the tide is high */
 const tideWater=new T.Mesh(G.box,new T.MeshStandardMaterial({color:0x2f8fb8,transparent:true,opacity:.78,roughness:.1}));tideWater.scale.set(2,.5,2);tideWater.position.set(CK+29,.12,16);cor.add(tideWater);tideWater.userData.keep=1;
-function kChest(gx,gz){const g=new T.Group();g.position.set(CK+gx+.5,0,gz+.5);cor.add(g);part(g,'box',0x2f5a6a,0,.28,0,.8,.5,.6);part(g,'box',0x1c3a44,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x3f7a8a,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);return{g,lid:lg,gx,gz,open:false}}
+function kChest(gx,gz){const g=new T.Group();g.position.set(CK+gx+.5,0,gz+.5);cor.add(g);part(g,'box',0x2f5a6a,0,.28,0,.8,.5,.6);part(g,'box',0x1c3a44,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x3f7a8a,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lg,0xffc83d);return{g,lid:lg,gx,gz,open:false}}
 const kHook=kChest(30,9),kBoss=kChest(31,1),kFins=kChest(17,3);kFins.g.visible=false;
 function kDoor(x,z,rot,col){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=rot;cor.add(g);for(let i=-5;i<=5;i++)part(g,'box',0x3f7384,i*.2,1.1,0,.1,2.2,.1);for(const y of[.5,1.1,1.8])part(g,'box',0x1c3a44,0,y,0,2.2,.12,.16);part(g,'ball',col,0,1.15,.12,.3,.3,.12);return g}
 const kDoorB=kDoor(CK+16,16.5,0,0xef5b4c);
@@ -3423,12 +3450,12 @@ function eg(x,z){const g=group(x,z);g.visible=false;echoOnly.push(g);return g}
 function ghost(x,z,o,face,sc=1){const a=cast(x,z,Object.assign({nohat:true},o),sc);a.g.traverse(m=>{if(m.isMesh&&m.material){const c=m.material.clone();c.transparent=true;c.opacity=.72;if(c.emissive){c.emissive.copy(c.color||new T.Color(0xffffff)).multiplyScalar(.45)}m.material=c}});a.g.visible=false;a.g.rotation.y=face;echoOnly.push(a.g);return a}
 /* village: Elen's little garden, and the festival twenty years ago */
 const egGarden=(()=>{const[x,z]=freeCell([[27,12],[28,13],[26,11],[29,12]]);const g=eg(x,z);for(let i=0;i<9;i++)part(g,'ball',[0xff86ad,0xffd23d,0xb99cff][i%3],Math.cos(i*.7)*1.1,.15,Math.sin(i*.7)*1.1,.22,.18,.22);
-  part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);return{g,lid,x,z,id:'ep1',open:false}})();
+  part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);dressChest(g,lid,0x8fd8ff);return{g,lid,x,z,id:'ep1',open:false}})();
 const gV=[ghost(18.4,22.2,{coat:0x7b8591,hair:0x5a4030,hat:0x8a2b2b,scarf:0x7a2b2b},.6),ghost(19.4,22.5,{coat:0x8fb8e8,hair:0xb9d4ff,hat:0x8fb8e8,scarf:0xfff1d2},-.9)];
 /* Whisperwood: the old stone bridge before it fell, Elen and young Veyra at the standing stones */
 const bx=shWS.x;
 {const g=eg(bx+1.5,14.8);part(g,'box',0xa9a497,0,.16,0,1.9,.22,3.6);for(const s of[-1,1]){part(g,'box',0x8f8b84,s*.9,.42,0,.18,.4,3.6);for(const z of[-1.6,0,1.6])part(g,'box',0x8f8b84,s*.9,.7,z,.24,.3,.24)}for(const z of[-1.1,1.1])part(g,'box',0x7d776c,0,-.1,z,1.7,.5,.5)}
-const egWood=(()=>{const[x,z]=freeCell([[OX+26,11],[OX+27,10],[OX+25,11],[OX+26,12]]);const g=eg(x,z);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);
+const egWood=(()=>{const[x,z]=freeCell([[OX+26,11],[OX+27,10],[OX+25,11],[OX+26,12]]);const g=eg(x,z);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);dressChest(g,lid,0x8fd8ff);
   for(let i=0;i<4;i++)part(g,'cyl',0xfff1d2,Math.cos(i*1.6)*1.0,.25,Math.sin(i*1.6)*1.0,.12,.5,.12);return{g,lid,x,z,id:'ep2',open:false}})();
 const gW=[ghost(OX+16.0,9.6,{coat:0x8fb8e8,hair:0xb9d4ff,hat:0x8fb8e8,scarf:0xfff1d2},.4),ghost(OX+17.1,9.9,{coat:0x4a1d78,hair:0x140a24,hat:0x241038,scarf:0xc08bff},-.6,.8)];
 for(const[x,z]of[[OX+13.5,6],[OX+19.5,6],[OX+13,10],[OX+20,10],[OX+16.5,4]]){const g=eg(x,z);part(g,'cyl',0xfff1d2,0,.22,0,.16,.44,.16);const f=new T.Mesh(G.ball,basic(0xffd27a));f.position.y=.52;f.scale.set(.1,.16,.1);g.add(f)}
@@ -3436,7 +3463,7 @@ for(const[x,z]of[[OX+13.5,6],[OX+19.5,6],[OX+13,10],[OX+20,10],[OX+16.5,4]]){con
 {const g=eg(SX+12.5,25.5);for(let i=0;i<14;i++)part(g,'box',i%2?0x9a6a40:0x8a5a36,0,-.04,-3.6+i*.55,2.0,.08,.5);for(const s of[-1,1])for(let i=0;i<5;i++)part(g,'cyl',0x6b4430,s*.95,-.4,-3.4+i*1.7,.16,1.0,.16);
   part(g,'cyl',0x2c3440,.8,.6,3.6,.06,1.2,.06);const l=new T.Mesh(G.box,basic(0xffd27a));l.scale.set(.16,.2,.16);l.position.set(.8,1.25,3.6);g.add(l)}
 const egPier={g:new T.Group(),x:SX+12.1,z:28.4,id:'ep3',open:false};
-{const g=eg(egPier.x,egPier.z);egPier.g=g;part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);egPier.lid=lid}
+{const g=eg(egPier.x,egPier.z);egPier.g=g;part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);dressChest(g,lid,0x8fd8ff);egPier.lid=lid}
 const gS=[ghost(SX+12.9,27.4,{coat:0x6a5acd,hair:0x8a6a4a,hat:0x17324a,scarf:0xef5b4c},Math.PI*.9),ghost(SX+12.2,26.6,{coat:0x8fb8e8,hair:0xb9d4ff,hat:0x8fb8e8,scarf:0xfff1d2},Math.PI*.1)];
 const ECHEST=[egGarden,egWood,egPier];
 const MEM=[{id:'mem1',x:18.9,z:22.3,ghosts:gV,lines:['Twenty years ago. The Lantern Festival, on a night just like Mira’s.','Garrick [smirk]: She has your eyes, Elen. And my appetite.','Elen [calm]: She has the light, Garrick. I can feel it in her, the way my mother felt it in me.','Garrick [calm]: Then let her keep it small. Lanterns and festivals. Nothing more.','Elen [sad]: ...Nothing more. I hope so.','Flicker [sad]: They look so happy. Why does it hurt to watch?']},
@@ -3613,7 +3640,7 @@ const fPostM=[];for(const p of FPOSTS){const g=new T.Group();g.position.set(FX+p
 /* broken stair stubs either side of each gap */
 for(const z of[35,40])for(const zz of[z-.15,z+2.15])for(let x=18;x<23;x++)part(fort,'lo',0x7a6a58,FX+x+.5,-.25,zz,.9,.5,.4);
 /* chests: the bow in the armory, bombs in the tower */
-function fChest(gx,gz){const g=new T.Group();g.position.set(FX+gx+.5,0,gz+.5);fort.add(g);part(g,'box',0x5a2a3a,0,.28,0,.8,.5,.6);part(g,'box',0x3a1a24,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x6a3a4a,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);return{g,lid:lg,gx,gz,open:false}}
+function fChest(gx,gz){const g=new T.Group();g.position.set(FX+gx+.5,0,gz+.5);fort.add(g);part(g,'box',0x5a2a3a,0,.28,0,.8,.5,.6);part(g,'box',0x3a1a24,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x6a3a4a,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lg,0xffc83d);return{g,lid:lg,gx,gz,open:false}}
 const fBowC=fChest(36,16),fBombC=fChest(2,25);
 /* the lever-winch for the portcullis, in the west tower */
 const fWinch=new T.Group();fWinch.position.set(FX+3,0,28.6);fort.add(fWinch);part(fWinch,'cyl',0x6b4430,0,.5,0,.6,1.0,.6);const fWArm=new T.Group();fWArm.position.set(0,1.0,0);fWinch.add(fWArm);part(fWArm,'box',0x5a3a22,0,0,0,1.4,.12,.12);part(fWArm,'ball',0xef5b4c,.7,0,0,.16,.16,.16);
@@ -3957,7 +3984,7 @@ const cHeart=group(QX+31.4,4.6,LEDGE+.5);{for(const s of[-.12,.12])part(cHeart,'
 /* the hidden cave: a cracked boulder, and a chest behind it */
 const cBoulder=group(QX+29.5,18.9);{const r=mesh(cBoulder,G.lo,0x5a504a,0,.6,0);r.scale.set(1.3,1.2,1.0);for(const[y,rz]of[[.75,.5],[.5,-.5]]){const q=part(cBoulder,'box',0x1c1a18,0,y,.52,.42,.04,.05);q.rotation.z=rz}}
 solid[19][QX+29]=solid[19][QX+30]=true;
-const cvChest=group(QX+29.5,19.9);{part(cvChest,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);cvChest.add(lid);part(lid,'box',0xb06a34,0,.08,.3,.84,.22,.64);part(cvChest,'box',0xffc83d,0,.36,.31,.16,.2,.05);cvChest.userData.lid=lid}
+const cvChest=group(QX+29.5,19.9);{part(cvChest,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);cvChest.add(lid);part(lid,'box',0xb06a34,0,.08,.3,.84,.22,.64);part(cvChest,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(cvChest,lid,0xffc83d);cvChest.userData.lid=lid}
 /* ---------- Emberfall: basalt houses with rust roofs on two winding rock terraces, a rope bridge, a forge and a hot-spring inn ---------- */
 const ember=group(QX,0);
 const furnace=new T.MeshStandardMaterial({color:0xffb060,emissive:0xff7a2a,emissiveIntensity:1.1,roughness:.4});
@@ -4189,7 +4216,7 @@ function lavaMat2(){return new T.ShaderMaterial({uniforms:{uT:sea.uT},vertexShad
   void main(){vec2 q=w*1.3+vec2(uT*.2,-uT*.3);float a=n(q)*.6+n(q*2.1+uT*.3)*.4;vec3 c=mix(vec3(.85,.2,.03),vec3(1.,.8,.3),smoothstep(.45,.85,a));c=mix(c,vec3(.2,.06,.03),smoothstep(.62,.82,n(w*.8+uT*.05))*.7);gl_FragColor=vec4(c,1.0);}`})}
 /* doors, chests, the cart, the gauntlets pedestal */
 const mDoor=new T.Group();mDoor.position.set(MX+20.5,0,21.5);mine.add(mDoor);part(mDoor,'box',0x2a1e18,0,1.3,0,3.1,2.6,.3);for(let i=-1;i<=1;i++)part(mDoor,'box',0x5a3a22,i*.9,1.3,.16,.4,2.5,.05);part(mDoor,'ball',0xff6a2a,0,1.4,.22,.32,.32,.1);
-function mChest(gx,gz,col=0x8a4a2a){const g=new T.Group();g.position.set(MX+gx+.5,0,gz+.5);mine.add(g);part(g,'box',col,0,.28,0,.8,.5,.6);part(g,'box',0x3a2418,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0xa85a34,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);return{g,lid:lg,gx,gz,open:false}}
+function mChest(gx,gz,col=0x8a4a2a){const g=new T.Group();g.position.set(MX+gx+.5,0,gz+.5);mine.add(g);part(g,'box',col,0,.28,0,.8,.5,.6);part(g,'box',0x3a2418,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0xa85a34,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lg,0xffc83d);return{g,lid:lg,gx,gz,open:false}}
 const mGauntC=mChest(3,25),mKeyC=mChest(34,20,0x6a2a1a);
 const mCart=new T.Group();mine.add(mCart);part(mCart,'box',0x5a4a3a,0,.5,0,1.0,.55,1.2);part(mCart,'box',0x3a3a40,0,.8,0,1.06,.06,1.26);for(const s of[-.45,.45])for(const t of[-.4,.4])part(mCart,'cyl',0x2c2a2a,s,.18,t,.16,.06,.16).rotation.z=Math.PI/2;
 const setCart=north=>{mCart.position.set(MX+20.5,0,north?12.0:20.2)};setCart(false);
@@ -5204,7 +5231,7 @@ function twTex(){if(twTex.c)return twTex.c;
 const shadeMat=new T.MeshStandardMaterial({color:0x3a1a5a,emissive:0x6a2aaa,emissiveIntensity:.55,roughness:.2,transparent:true,opacity:.82});
 const violet=new T.MeshStandardMaterial({color:0xc08bff,emissive:0x8a3aff,emissiveIntensity:1.0,roughness:.3,transparent:true,opacity:.85});
 /* ---------- building each floor ---------- */
-function twChest(f,x,z,col,id){const g=new T.Group();g.position.set(TWX+f*20+x,0,z);tower.add(g);part(g,'box',col,0,.28,0,.8,.5,.6);part(g,'box',0x3a2418,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x8a5a36,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);
+function twChest(f,x,z,col,id){const g=new T.Group();g.position.set(TWX+f*20+x,0,z);tower.add(g);part(g,'box',col,0,.28,0,.8,.5,.6);part(g,'box',0x3a2418,0,.05,0,.86,.1,.66);const lg=new T.Group();lg.position.set(0,.55,-.3);g.add(lg);part(lg,'box',0x8a5a36,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lg,0xffc83d);
   for(const s of[-1,1])part(g,'box',0xffc83d,s*.38,.28,0,.05,.52,.62);const c={g,lid:lg,f,x,z,id,open:false};TW.chests.push(c);return c}
 {const TX_=twTex(),stoneM=new T.MeshStandardMaterial({color:0x5a5560,roughness:.9,flatShading:true}),darkM=new T.MeshStandardMaterial({color:0x2a2630,roughness:.9}),woodM=new T.MeshStandardMaterial({color:0x6a4a30,roughness:.85});
   part(tower,'box',0x050408,TWX+50,-.35,9,120,.2,40);
