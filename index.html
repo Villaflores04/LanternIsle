@@ -4739,7 +4739,7 @@ async function tourney(){S.cut=true;uiCut(true);S.skip=false;const c=T_C(),W=W6;
 
 /* ---------- the Kraken: crawls out of the sea, over the sand, into the ring ---------- */
 const KHOME=[TX+ARC[0],ARC[1]-4.2],KSEA=[TX+ARC[0],31];
-const kr={st:'off',hp:150,max:150,nova:6,nT:0,t:0,inv:0,p2:false,started:false,eyeT:0,eo:0,ec:0,ev:0,root:null,body:null,eye:null,iris:null,lidU:null,lidL:null,tents:[],warn:[],beard:[],sweep:null,lean:0};
+const kr={st:'off',hp:750,max:750,nova:6,nT:0,t:0,inv:0,p2:false,started:false,eyeT:0,eo:0,ec:0,ev:0,root:null,body:null,eye:null,iris:null,lidU:null,lidL:null,tents:[],warn:[],beard:[],sweep:null,lean:0};
 {const root=new T.Group();root.position.set(KSEA[0],-4,KSEA[1]);scene.add(root);root.visible=false;kr.root=root;
   const skin=new T.MeshStandardMaterial({color:0x5a2cc0,roughness:.34,metalness:.05});const belly=new T.MeshStandardMaterial({color:0xf06cc4,roughness:.32});const spot=new T.MeshStandardMaterial({color:0x8a52e0,roughness:.4});
   const body=new T.Group();root.add(body);kr.body=body;kr.skin=skin;
