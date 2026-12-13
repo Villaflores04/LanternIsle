@@ -99,7 +99,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   <button class="act" id="atk">Swing</button>
   <button class="act" id="jmp">Jump</button>
   <button class="act" id="grd" hidden>Guard</button>
-  <div id="talk" hidden><canvas id="face" width="96" height="96"></canvas><div id="tb"><b id="who"></b><span id="t1"></span><span id="t2"></span><small id="tip">Space or tap to continue</small><div id="choice" hidden><button id="cy">Buy</button><button id="cn">Not now</button></div></div></div>
+  <div id="talk" hidden><canvas id="face" width="96" height="96"></canvas><div id="tb"><b id="who"></b><span id="t1"></span><span id="t2"></span><small id="hint">Space or tap to continue</small><div id="choice" hidden><button id="cy">Buy</button><button id="cn">Not now</button></div></div></div>
   <div class="bar" id="barT"></div><div class="bar" id="barB"></div><button id="skip" hidden>Skip scene</button><div id="bossbar" hidden><i id="bossfill"></i></div><div id="bossname" hidden></div>
   <div id="echoV" hidden></div><div id="echobar" hidden><i id="echofill"></i></div><div id="banner" aria-live="polite"></div><div id="saved" aria-live="polite">Saved</div><div id="fade"></div>
   <div class="screen" id="screen">
@@ -3157,9 +3157,9 @@ ware(smithy,.4,-1.0,'Shield Rim: block from a wider angle',50,()=>!S.shield?'Bra
 /* ---------- the yes / no prompt in the talk box ---------- */
 let choiceSel=1,choiceRes=null;
 function ask(who,text,yes,no){closeTalk();return new Promise(r=>{choiceRes=r;D.choice=true;$('talk').hidden=false;$('face').hidden=!who;$('who').hidden=!who;$('who').textContent=who||'';if(who)drawFace(who,'calm',false);
-  $('t1').textContent=text;$('t2').textContent='';$('tip').hidden=true;$('choice').hidden=false;$('cy').textContent=yes;$('cn').textContent=no;choiceSel=1;markChoice()})}
+  $('t1').textContent=text;$('t2').textContent='';$('hint').hidden=true;$('choice').hidden=false;$('cy').textContent=yes;$('cn').textContent=no;choiceSel=1;markChoice()})}
 function markChoice(){$('cy').classList.toggle('sel',choiceSel===0);$('cn').classList.toggle('sel',choiceSel===1)}
-function endChoice(v){if(!D.choice)return;D.choice=false;$('choice').hidden=true;$('tip').hidden=false;$('talk').hidden=true;const r=choiceRes;choiceRes=null;if(r)r(v)}
+function endChoice(v){if(!D.choice)return;D.choice=false;$('choice').hidden=true;$('hint').hidden=false;$('talk').hidden=true;const r=choiceRes;choiceRes=null;if(r)r(v)}
 $('cy').onclick=e=>{e.stopPropagation();endChoice(true)};$('cn').onclick=e=>{e.stopPropagation();endChoice(false)};
 addEventListener('keydown',e=>{if(!D.choice)return;if(/Arrow(Left|Right|Up|Down)/.test(e.code)){choiceSel=1-choiceSel;markChoice();e.preventDefault()}else if(['Space','Enter','KeyJ'].includes(e.code)&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();endChoice(choiceSel===0)}else if(e.code==='Escape')endChoice(false)},true);
 async function offer(b,it){const keeper=b.kname||(b===store?'Marn':'Brannoc'),block=it.cond();if(block){say(block);return}
@@ -5749,8 +5749,9 @@ let crowdT=0;function ambSoundTick(dt,time){if(!ac||muted){if(AMB.ok){AMB.wave.g
   if(ov&&x>=TX-10&&x<TX+90&&!S.cut){crowdT-=dt;if(crowdT<=0){crowdT=.15+Math.random()*.5;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='triangle';o.frequency.value=220+Math.random()*260;g.gain.setValueAtTime(.004*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.12);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.13)}}}
 /* ---------- first-time tips for each new tool ---------- */
 const TIPS={sword:'Sword: tap the red button to swing. Tap twice quickly for a combo.',shield:'Shield: hold the Shield button to block attacks from the front.',hook:'Hook: tap to fire straight ahead. Hold the button and drag it like a joystick to aim at a post, then let go to zip across.',bow:'Keeper’s Bow: tap to shoot fast. Hold the button and drag it like a joystick to aim. Pip walks slowly while you aim. Let go to fire.',water:'Water Gun: tap to spray. Hold and drag the button to aim, let go to spray. Puts out fires, cools lava monsters and crusts lava rivers.',gaunt:'Ember Gauntlets: stand next to heavy blocks and rocks, then use them to lift or push.',fins:'Swim Fins: you can now swim in deep water.',bombs:'Bombs: tap to place one in front of you, hold to throw. Cracked walls crumble!'};
-let tipQ=[];function tipCheck(){if(!S.prologueDone||S.cut)return;S.tips=S.tips||[];for(const k in TIPS){const has=k==='bombs'?(S.bombs||0)>0:!!S[k];if(has&&!S.tips.includes(k)){S.tips.push(k);S.dirty=true;tipQ.push(TIPS[k])}}
-  if(tipQ.length&&$('tip').hidden){$('tip').textContent='Tip · '+tipQ.shift();$('tip').hidden=false;clearTimeout(tipCheck.t);tipCheck.t=setTimeout(()=>{$('tip').hidden=true},6500)}}
+let tipQ=[];function hideTip(){clearTimeout(tipCheck.t);tipCheck.on=false;$('tip').hidden=true}
+function tipCheck(){if(tipCheck.on&&(S.cut||!$('talk').hidden))hideTip();if(!S.prologueDone||S.cut)return;S.tips=S.tips||[];for(const k in TIPS){const has=k==='bombs'?(S.bombs||0)>0:!!S[k];if(has&&!S.tips.includes(k)){S.tips.push(k);S.dirty=true;tipQ.push(TIPS[k])}}
+  if(tipQ.length&&!tipCheck.on&&$('talk').hidden){$('tip').textContent='Tip · '+tipQ.shift();$('tip').hidden=false;tipCheck.on=true;clearTimeout(tipCheck.t);tipCheck.t=setTimeout(hideTip,6500)}}
 
 /* ---------- post-game: Kaito's rematch in the Tide Cup ring ---------- */
 const kd={on:false,hp:8,max:8,st:'walk',t:1,inv:0,dir:[0,1]};
