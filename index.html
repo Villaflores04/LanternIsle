@@ -4739,7 +4739,7 @@ async function tourney(){S.cut=true;uiCut(true);S.skip=false;const c=T_C(),W=W6;
 
 /* ---------- the Kraken: crawls out of the sea, over the sand, into the ring ---------- */
 const KHOME=[TX+ARC[0],ARC[1]-4.2],KSEA=[TX+ARC[0],31];
-const kr={st:'off',hp:20,max:20,t:0,inv:0,p2:false,started:false,eyeT:0,root:null,body:null,eye:null,iris:null,lidU:null,lidL:null,tents:[],warn:[],beard:[],sweep:null,lean:0};
+const kr={st:'off',hp:20,max:20,t:0,inv:0,p2:false,started:false,eyeT:0,eo:0,ec:0,ev:0,root:null,body:null,eye:null,iris:null,lidU:null,lidL:null,tents:[],warn:[],beard:[],sweep:null,lean:0};
 {const root=new T.Group();root.position.set(KSEA[0],-4,KSEA[1]);scene.add(root);root.visible=false;kr.root=root;
   const skin=new T.MeshStandardMaterial({color:0x5a2cc0,roughness:.34,metalness:.05});const belly=new T.MeshStandardMaterial({color:0xf06cc4,roughness:.32});const spot=new T.MeshStandardMaterial({color:0x8a52e0,roughness:.4});
   const body=new T.Group();root.add(body);kr.body=body;
@@ -4799,11 +4799,26 @@ function tPose(t,time){if(!kr.root.visible){t.segs.forEach(s=>s.visible=false);r
   /* each segment is stretched along the arm to meet the next one, so the arm is one continuous tapered tube, not a row of beads */
   t.segs.forEach((s,i)=>{s.position.copy(pts[i]);s.visible=true;if(i<N-1)s.lookAt(pts[i+1]);const gap=pts[Math.min(i+1,N-1)].distanceTo(pts[Math.max(i-1,0)])*(i===0||i===N-1?1:.5),r=s.userData.r,zs=Math.max(r,gap*.7);s.scale.set(r,r*.92,zs);if(s.userData.su)for(const su of s.userData.su){su.scale.z=su.userData.k*r/zs;su.scale.x=su.userData.k}})}
 function krReset(){const b=kr;clearOrbs();b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2});b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;$('bossfill').style.width='100%'}
-function eyeOpen(o){/* lids slide up/down and back behind the pink rim, shrinking as they go, so the open eye stays clean */
-  kr.lidU.rotation.x=o*.55;kr.lidU.position.set(0,o*.5,o*.55);kr.lidU.scale.set(1,1-o*.6,1);kr.lidL.rotation.x=-o*.45;kr.lidL.position.set(0,-o*.62,o*.6);kr.lidL.scale.set(1,1-o*.75,1);
-  /* cues: pupil narrows to a slit and the eye glows red-gold as it opens; shut or droopy it stays dark and quiet */
-  kr.pup.scale.x=.34-.22*o;kr.halo.material.opacity=Math.max(0,o-.55)*.5;kr.ring.material.emissiveIntensity=Math.max(0,o-.5)*.9;kr.iris.visible=o>.04}
-async function krakenRise(){const b=kr;b.started=true;b.root.visible=true;b.root.position.set(KSEA[0],-4,KSEA[1]);b.root.rotation.y=Math.PI;camTo(KSEA[0],KSEA[1]-5,true);eyeOpen(0);
+/* Kraken eye: eyeOpen(o) only says where the lids SHOULD be (0 = shut, 1 = wide open); eyeAnim() moves them every frame on a spring, so the eye really snaps open (with a little overshoot, pupil flaring then tightening to a slit) and slowly droops shut again.
+   The lids are two hemispheres that swing back into the head like a clamshell, so shut = the pink lids meet in a seam and nothing of the eye shows. */
+function eyeOpen(o,snap){kr.eo=o;if(snap){kr.ec=o;kr.ev=0}}
+function eyeAnim(dt,time){const k=kr;if(!k.lidU)return;dt=Math.min(dt,.033);
+  const live=S.playing&&!S.cut&&$('talk').hidden;
+  if(live&&(k.st==='idle'||k.st==='eye'||k.st==='stun')){let o=0;
+    if(k.st==='idle'){const w=k.eyeT;
+      if(w<1.1)o=.12+(1.1-w)*.3+Math.max(0,Math.sin(time*28))*.07; /* warning: the shut eye twitches and cracks open just before the weak-point window */
+      else if(Math.sin(time*.9)>.93)o=.1; /* otherwise it only now and then peeks at you through a sliver */}
+    else if(k.st==='eye')o=1;
+    else{o=.42+Math.sin(time*5)*.14;if(Math.sin(time*2.3)>.9)o=0} /* stunned: heavy dazed lids with a slow blink */
+    k.eo=o}
+  const opening=k.eo>k.ec;k.ev+=((k.eo-k.ec)*(opening?115:55)-k.ev*(opening?8.5:12))*dt;k.ec+=k.ev*dt;
+  const o=Math.max(-.03,Math.min(1.15,k.ec)),a=Math.max(0,o)*1.7;
+  k.lidU.rotation.x=a;k.lidL.rotation.x=-a*.92;
+  /* pupil flares wide while the lids fly open then tightens to a slit; it stays wider when drowsy or dazed */
+  k.pup.scale.x=Math.min(.7,.13+Math.max(0,k.ev)*.045+(k.st==='stun'?.2:0)+(o<.5?.1:0));
+  const glow=o>.85?(.62+Math.sin(time*9)*.18)*(k.st==='eye'?1:.5):0;k.halo.material.opacity=glow*.5;k.ring.material.emissiveIntensity=glow*1.1;k.iris.visible=o>.04;
+  const pu=1+Math.min(.07,Math.abs(k.ev)*.015);k.eyeG.scale.set(pu,pu,1)}
+async function krakenRise(){const b=kr;b.started=true;b.root.visible=true;b.root.position.set(KSEA[0],-4,KSEA[1]);b.root.rotation.y=Math.PI;camTo(KSEA[0],KSEA[1]-5,true);eyeOpen(0,true);
   await tween(1.4,k=>{b.root.position.y=-4+3.6*ease(k)});atk.shake=.5;sfx('boom',.9);eyeOpen(1);
   await say('A KRAKEN! A purple mountain of a head bursts from the waves, one huge golden eye rolling, and great sucker-arms slap down onto the beach.');
   camTo(KHOME[0],KHOME[1]+5,true);const z0=b.root.position.z;await tween(3.2,k=>{b.root.position.z=z0+(KHOME[1]-z0)*ease(k);b.root.position.y=-.4*(1-k)+Math.abs(Math.sin(k*9))*.25;if(Math.random()<.4)burst(b.root.position.x+(Math.random()-.5)*5,b.root.position.z-1,0xf2d9a0,4);atk.shake=.12});b.root.position.y=0;atk.shake=.5;sfx('boom',.8);
@@ -4823,19 +4838,19 @@ function krArrow(){const b=kr;if(b.st==='eye'){b.st='stun';b.t=4.0;eyeOpen(.35);
 function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;const e=krEyePos();if(!hit(e.x,e.z,1.4))return;
   b.hp-=atk.m.dmg*S.dmgMul;b.inv=.35;sfx('hit',.6);spark(e.x,e.z,0xffd23d);burst(e.x,e.z,0xc070d0,12);ringFX(e.x,e.z,0xffd23d,1);atk.stop=.07;atk.shake=.2;$('bossfill').style.width=Math.max(0,b.hp/b.max*100)+'%';
   if(b.hp<=0){krDefeated();return}if(!b.p2&&b.hp<=b.max/2){b.p2=true;banner('The Kraken thrashes in rage!');flickerSay('Flicker [shock]: It’s sweeping the whole ring now! When you see the big red arc, JUMP!')}}
-function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.st==='off'||b.st==='dead')return;
+function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);if(b.st==='off'||b.st==='dead')return;
   b.t-=dt;b.inv=Math.max(0,b.inv-dt);const idle=S.playing&&!S.cut&&$('talk').hidden;
   const br=1+Math.sin(time*2.2)*.03;b.body.scale.set(br,1/br,br);b.beard.forEach((d,i)=>{d.rotation.x=Math.sin(time*4+i)*.4;d.rotation.z=Math.sin(time*3+i*2)*.3});
-  const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.35,Math.min(.35,dx*.05));kr.iris.position.y=Math.max(-.2,Math.min(.2,-dz*.02));
+  const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.35,Math.min(.35,dx*.05));kr.iris.position.y=Math.max(-.2,Math.min(.2,-dz*.02));if(b.st==='stun'){kr.iris.position.x=Math.sin(time*4)*.3;kr.iris.position.y=Math.cos(time*4)*.2}
   if(!idle){return}
   if(inTide())camTo(hero.position.x*.6+KHOME[0]*.4,hero.position.z*.55+KHOME[1]*.45+1.0);
   const p=kpos(),hd=Math.hypot(hero.position.x-p.x,hero.position.z-p.z);if(hd<3.0&&b.st!=='stun'){const k=(3.0-hd)/hd;hero.position.x+=(hero.position.x-p.x)*k;hero.position.z+=(hero.position.z-p.z)*k;if(hero.position.y<.5)hurt(p)}
-  if(b.st==='idle'){b.lean+=(0-b.lean)*dt*3;b.body.rotation.x=b.lean;{let tg=Math.atan2(-(hero.position.x-p.x),-(hero.position.z-p.z)),df=tg-b.root.rotation.y;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;b.root.rotation.y+=Math.max(-.8,Math.min(.8,df))*dt*2}eyeOpen(.25+Math.sin(time*1.3)*.1);b.eyeT-=dt;
+  if(b.st==='idle'){b.lean+=(0-b.lean)*dt*3;b.body.rotation.x=b.lean;{let tg=Math.atan2(-(hero.position.x-p.x),-(hero.position.z-p.z)),df=tg-b.root.rotation.y;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;b.root.rotation.y+=Math.max(-.8,Math.min(.8,df))*dt*2}b.eyeT-=dt;
     if(b.eyeT<=0){b.st='eye';b.t=b.p2?1.9:2.5;sfx('portal',.3,0,.5)}
     if(b.p2&&!b.sweep&&Math.random()<dt*.18){b.sweep={t:1.2,ph:'warn'};b.sweepW.position.set(p.x,.07,p.z);b.sweepW.rotation.z=b.root.rotation.y+Math.PI;b.sweepW.visible=true}
     if(b.p2&&Math.random()<dt*.35){sfx('zap',.3);for(let i=-1;i<=1;i++)shoot(e.x,e.z,Math.atan2(hero.position.x-e.x,hero.position.z-e.z)+i*.3)}}
-  else if(b.st==='eye'){eyeOpen(1);kr.iris.material.color.setHex(Math.floor(time*8)%2?0xffb0a0:0xffffff);if(b.t<=0){b.st='idle';b.eyeT=b.p2?2.6:3.4;kr.iris.material.color.setHex(0xffffff)}}
-  else if(b.st==='stun'){b.lean+=(.5-b.lean)*dt*4;b.body.rotation.x=b.lean;b.root.position.y+=(-.6-b.root.position.y)*dt*3;eyeOpen(.4+Math.sin(time*6)*.15);if(Math.random()<dt*4)puff(e.x,e.y+.5,e.z,1,0xffd23d);if(b.t<=0){b.st='idle';b.root.position.y=0;b.eyeT=2.4}}
+  else if(b.st==='eye'){kr.iris.material.color.setHex(Math.floor(time*8)%2?0xffb0a0:0xffffff);if(b.t<=0){b.st='idle';b.eyeT=b.p2?2.6:3.4;kr.iris.material.color.setHex(0xffffff)}}
+  else if(b.st==='stun'){b.lean+=(.5-b.lean)*dt*4;b.body.rotation.x=b.lean;b.root.position.y+=(-.6-b.root.position.y)*dt*3;if(Math.random()<dt*4)puff(e.x,e.y+.5,e.z,1,0xffd23d);if(b.t<=0){b.st='idle';b.root.position.y=0;b.eyeT=2.4}}
   if(b.sweep){b.sweep.t-=dt;b.sweepW.material.opacity=.25+Math.sin(time*18)*.15;if(b.sweep.ph==='warn'&&b.sweep.t<=0){b.sweep.ph='go';b.sweep.t=.4;sfx('boom',.6);atk.shake=.3;const r=Math.hypot(hero.position.x-p.x,hero.position.z-p.z);if(r>3&&r<5.6&&hero.position.y<.45)hurt(p);for(let i=0;i<10;i++){const a=b.root.rotation.y+Math.PI+(i/9-.5)*2.2;burst(p.x+Math.sin(a)*4.3,p.z+Math.cos(a)*4.3,0xf2d9a0,3)}}
     else if(b.sweep.ph==='go'&&b.sweep.t<=0){b.sweep=null;b.sweepW.visible=false}}
   if(b.st!=='stun'){const busy=b.tents.filter(t=>t.st!=='idle').length;b.tents.forEach((t,i)=>{if(!t.atk)return;t.t-=dt;const wi=i%4;
@@ -4844,7 +4859,7 @@ function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.st===
     else if(t.st==='slam'&&t.t<=0){t.st='rest';t.t=1.2;b.warn[wi].visible=false;sfx('boom',.6);atk.shake=.28;burst(t.tx,t.tz,0xf2d9a0,16);ringFX(t.tx,t.tz,0xf2d9a0,1.3);if(Math.hypot(hero.position.x-t.tx,hero.position.z-t.tz)<1.4&&hero.position.y<.5)hurt({x:t.tx,z:t.tz})}
     else if(t.st==='rest'&&t.t<=0){t.st='idle';t.t=(b.p2?1.1:2.0)+Math.random()}})}}
 async function krDefeated(){const b=kr;b.st='dead';clearOrbs();bossHide();b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;S.cut=true;uiCut(true);S.skip=false;playTheme('sorrow');camTo(KHOME[0],KHOME[1]+4,true);
-  eyeOpen(.2);await say('The Kraken gives a long, gurgling groan. Its great eye squeezes shut.');
+  eyeOpen(0);await say('The Kraken gives a long, gurgling groan. Its great eye squeezes shut.');
   b.st='off';b.root.rotation.y=0;const z0=b.root.position.z;camTo(KHOME[0],KHOME[1]+8,true);await tween(2.6,k=>{b.root.position.z=z0+(KSEA[1]+2-z0)*ease(k);b.root.position.y=-Math.max(0,k-.55)*8;if(Math.random()<.4)burst(b.root.position.x,b.root.position.z+1,0xf2d9a0,4)});
   const gun=waterGunModel();gun.position.set(KSEA[0],1,KSEA[1]-2);gun.scale.setScalar(1.6);scene.add(gun);
   await say('Just before it vanishes under the waves, a tentacle flings something back onto the beach. It lands on the sand with a heavy THUD.');
