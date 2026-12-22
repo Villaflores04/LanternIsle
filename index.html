@@ -4741,64 +4741,119 @@ async function tourney(){S.cut=true;uiCut(true);S.skip=false;const c=T_C(),W=W6;
 const KHOME=[TX+ARC[0],ARC[1]-4.2],KSEA=[TX+ARC[0],31];
 const kr={st:'off',hp:750,max:750,nova:6,nT:0,t:0,inv:0,p2:false,started:false,eyeT:0,eo:0,ec:0,ev:0,root:null,body:null,eye:null,iris:null,lidU:null,lidL:null,tents:[],warn:[],beard:[],sweep:null,lean:0};
 {const root=new T.Group();root.position.set(KSEA[0],-4,KSEA[1]);scene.add(root);root.visible=false;kr.root=root;
-  const skin=new T.MeshStandardMaterial({color:0x5a2cc0,roughness:.34,metalness:.05});const belly=new T.MeshStandardMaterial({color:0xf06cc4,roughness:.32});const spot=new T.MeshStandardMaterial({color:0x8a52e0,roughness:.4});
+  const std=(o)=>new T.MeshStandardMaterial(Object.assign({roughness:.26,metalness:.04},o));
+  const skin=std({color:0x9022b2}),bumpM=std({color:0xc24ad6,roughness:.2}),skirtM=std({color:0xa858c8,roughness:.34}),pink=std({color:0xee6cb6,roughness:.3}),lipM=std({color:0xff8fc8,roughness:.22}),seamMat=new T.MeshBasicMaterial({color:0x3a0a2a});
   const body=new T.Group();root.add(body);kr.body=body;kr.skin=skin;
-  const mant=new T.Mesh(new T.SphereGeometry(1,32,24),skin);mant.scale.set(2.5,2.3,3.0);mant.position.set(0,2.6,.9);mant.rotation.x=-.45;body.add(mant);mant.updateMatrix();
-  const und=new T.Mesh(new T.SphereGeometry(1,28,18),belly);und.scale.set(2.3,1.1,2.4);und.position.set(0,1.1,-.1);body.add(und);
-  /* pink cheeks and chin wrap under the eye, as on the reference sheet */
-  const cheek=new T.Mesh(new T.SphereGeometry(1,28,20),belly);cheek.scale.set(2.0,1.05,1.45);cheek.position.set(0,1.5,-.85);body.add(cheek);
-  /* raised round bumps (lighter and darker violet, big and small) spread over the whole purple dome */
-  {const bm=[new T.MeshStandardMaterial({color:0x7a46d8,roughness:.36}),new T.MeshStandardMaterial({color:0x9a66ec,roughness:.36}),new T.MeshStandardMaterial({color:0x3e1a8a,roughness:.5})],rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)},v=new T.Vector3(),n=110,ga=Math.PI*(3-Math.sqrt(5));
-    for(let i=0;i<n;i++){const y=1-(i+.5)/n*1.2,rad=Math.sqrt(1-y*y),a=i*ga+rnd(i)*.5;v.set(Math.cos(a)*rad,y,Math.sin(a)*rad);if(v.z<-.1&&v.y<.7)continue;
-      const m=new T.Mesh(G.ball,bm[i%7===0?2:i%3===0?1:0]),r=.13+rnd(i+9)*.2;m.position.copy(v).applyMatrix4(mant.matrix);m.lookAt(mant.position);m.scale.set(r,r,r*.6);body.add(m)}}
-  for(const s of[-1,1]){const fin=new T.Mesh(G.ball,skin);fin.scale.set(.25,1.2,.9);fin.position.set(s*2.2,4.0,1.6);fin.rotation.z=s*.5;body.add(fin)}
+  const ball=new T.SphereGeometry(1,32,22),dot=new T.SphereGeometry(1,14,10);
+  const blob=(par,m,x,y,z,sx,sy,sz)=>{const o=new T.Mesh(ball,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);par.add(o);return o};
+  /* a fleshy roll along a curve, fat in the middle and tapering to rounded ends */
+  const roll=(par,pts,r,m,taper)=>{const c=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(p[0],p[1],p[2]))),n=40,rs=12,geo=new T.TubeGeometry(c,n,r,rs,false),a=geo.attributes.position,v=new T.Vector3();
+    for(let i=0;i<=n;i++){const q=c.getPointAt(i/n),k=taper+(1-taper)*Math.sqrt(Math.sin(Math.PI*(.04+.92*i/n)));for(let j=0;j<=rs;j++){const id=i*(rs+1)+j;v.fromBufferAttribute(a,id).sub(q).multiplyScalar(k).add(q);a.setXYZ(id,v.x,v.y,v.z)}}
+    geo.computeVertexNormals();const o=new T.Mesh(geo,m);par.add(o);for(const i of[0,1]){const q=c.getPointAt(i),cap=new T.Mesh(dot,m);cap.position.copy(q);cap.scale.setScalar(r*(taper+(1-taper)*Math.sqrt(Math.sin(Math.PI*.04))));par.add(cap)}return o};
+  const arc=(cx,cy,z,rx,ry,a0,a1,bow)=>{const p=[];for(let i=0;i<=8;i++){const u=i/8,a=(a0+(a1-a0)*u)*Math.PI/180;p.push([cx+Math.cos(a)*rx,cy+Math.sin(a)*ry,z-Math.sin(Math.PI*u)*bow])}return p};
+  /* the big round head dome */
+  const DC=new T.Vector3(0,3.62,.42),DR=new T.Vector3(2.45,2.32,2.34);
+  blob(body,skin,DC.x,DC.y,DC.z,DR.x,DR.y,DR.z);
+  /* raised glossy bumps scattered over the dome */
+  {const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)},v=new T.Vector3(),o=new T.Object3D(),n=96,ga=Math.PI*(3-Math.sqrt(5)),list=[];
+    for(let i=0;i<n;i++){const y=1-(i+.5)/n*1.45,rad=Math.sqrt(1-y*y),a=i*ga+rnd(i)*.7;v.set(Math.cos(a)*rad,y,Math.sin(a)*rad);if(v.z<-.42&&v.y<.42)continue;
+      const big=rnd(i+9),r=big>.82?.25+rnd(i+3)*.07:.07+big*.13;
+      o.position.set(DC.x+v.x*DR.x,DC.y+v.y*DR.y,DC.z+v.z*DR.z);o.lookAt(o.position.x+v.x/DR.x,o.position.y+v.y/DR.y,o.position.z+v.z/DR.z);o.scale.set(r,r,r*.55);o.updateMatrix();list.push(o.matrix.clone())}
+    const im=new T.InstancedMesh(dot,bumpM,list.length);list.forEach((m,i)=>im.setMatrixAt(i,m));im.frustumCulled=false;body.add(im)}
+  /* lavender skirt under the dome where the arms grow out, speckled at the back */
+  blob(body,skirtM,0,1.72,.35,2.0,1.12,1.95);
+  for(let i=0;i<22;i++){const a=(i/22)*Math.PI*1.5-Math.PI*.75,y=.3+(i%3)*.28-.28,k=Math.sqrt(1-Math.min(.9,y*y));blob(body,bumpM,Math.sin(a)*2.0*k,1.72+y*1.12,.35+Math.cos(a)*1.95*k,.1+(i%4)*.025,.1+(i%4)*.025,.1)}
+  /* pink face: the mask around the eye, the chin, and the folds of flesh */
+  blob(body,pink,0,2.5,-.92,1.86,1.72,1.06);
+  blob(body,pink,0,1.28,-1.12,1.45,.72,1.0);
+  roll(body,arc(0,2.66,-1.72,1.78,1.72,24,156,.3),.24,skin,.25);                                                  /* hood of the dome above the eye */
+  roll(body,arc(0,2.66,-1.86,1.45,1.45,28,152,.3),.23,pink,.2);                                                   /* brow fold */
+  roll(body,arc(0,2.68,-1.78,1.56,1.46,196,344,.5),.3,pink,.25);                                                  /* fat lower fold */
+  roll(body,[[-1.75,1.95,-1.05],[-1.25,1.22,-1.72],[-.5,.98,-2.04],[0,1.05,-2.1],[.5,.98,-2.04],[1.25,1.22,-1.72],[1.75,1.95,-1.05]],.26,lipM,.3); /* lower lip roll */
+  for(const s of[-1,1]){blob(body,pink,s*1.5,2.3,-1.12,.55,.7,.62);roll(body,[[s*1.2,3.5,-1.82],[s*1.75,2.85,-1.6],[s*1.82,2.05,-1.35]],.17,pink,.3)}
   const eg=new T.Group();eg.position.set(0,2.65,-1.55);body.add(eg);kr.eyeG=eg;
-  const sock=new T.Mesh(new T.SphereGeometry(1,24,16),belly);sock.scale.set(1.32,1.18,.55);eg.add(sock);
-  /* eyeball: one big amber eye with a vertical slit pupil, as on the reference */
-  const scl=canvasTex(256,256,(x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,8,w/2,h/2,w*.62);g.addColorStop(0,'#ffcf4a');g.addColorStop(1,'#d8620e');x.fillStyle=g;x.fillRect(0,0,w,h)});
-  const ball=new T.Mesh(new T.SphereGeometry(1,28,20),new T.MeshStandardMaterial({map:scl,roughness:.15,metalness:0}));ball.scale.set(1.0,.9,.5);ball.position.z=-.1;eg.add(ball);
-  const irisTex=canvasTex(256,256,(x,w,h)=>{const c=128;let g=x.createRadialGradient(c,c,6,c,c,120);g.addColorStop(0,'#ffe36a');g.addColorStop(.4,'#ffb21c');g.addColorStop(.85,'#ea7410');g.addColorStop(1,'#9a3a06');x.fillStyle=g;x.beginPath();x.arc(c,c,120,0,7);x.fill();
-    for(let i=0;i<60;i++){const a=i/60*Math.PI*2;x.strokeStyle='rgba(150,60,0,'+(.1+(i%3)*.08)+')';x.lineWidth=2;x.beginPath();x.moveTo(c+Math.cos(a)*30,c+Math.sin(a)*30);x.lineTo(c+Math.cos(a)*(92+(i%4)*6),c+Math.sin(a)*(92+(i%4)*6));x.stroke()}
-    x.strokeStyle='#4a1a00';x.lineWidth=7;x.beginPath();x.arc(c,c,117,0,7);x.stroke()});
-  kr.iris=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({map:irisTex,transparent:true}));kr.iris.rotation.y=Math.PI;kr.iris.scale.set(.74,.8,1);kr.iris.position.z=-.66;eg.add(kr.iris);
-  kr.pup=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x0e0414}));kr.pup.position.z=.03;kr.pup.scale.set(.3,.9,1);kr.iris.add(kr.pup);
-  const shine=new T.Mesh(new T.CircleGeometry(1,16),new T.MeshBasicMaterial({color:0xffffff}));shine.position.set(.4,.4,.06);shine.scale.set(.15,.12,1);kr.iris.add(shine);
-  const shine2=shine.clone();shine2.position.set(-.32,-.44,.06);shine2.scale.set(.07,.06,1);kr.iris.add(shine2);
-  kr.halo=new T.Mesh(new T.CircleGeometry(1.35,32),new T.MeshBasicMaterial({color:0xffb030,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));kr.halo.position.z=-.62;kr.halo.rotation.y=Math.PI;eg.add(kr.halo);
-  /* thick pink fleshy rim around the eye (glows red when the eye is wide open) plus a softer outer swell */
-  kr.ring=new T.Mesh(new T.TorusGeometry(1.2,.22,14,44),new T.MeshStandardMaterial({color:0xf06cc4,roughness:.3,emissive:0xff2a2a,emissiveIntensity:0}));kr.ring.scale.set(1.06,.96,1);kr.ring.position.z=-.36;eg.add(kr.ring);
-  /* eyelids: pink, puffy; closed they meet in a dark seam with a lip ridge, open they swing up and back */
-  const lidSkin=new T.MeshStandardMaterial({color:0xf06cc4,roughness:.3}),seamMat=new T.MeshBasicMaterial({color:0x7a2250});
+  /* eyeball */
+  const scl=canvasTex(256,256,(x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,8,w/2,h/2,w*.62);g.addColorStop(0,'#ffb21c');g.addColorStop(1,'#a8430a');x.fillStyle=g;x.fillRect(0,0,w,h)});
+  blob(eg,std({map:scl,roughness:.12,metalness:0}),0,0,-.1,1.0,.92,.5);
+  const irisTex=canvasTex(256,256,(x,w,h)=>{const c=128;let g=x.createRadialGradient(c,c+22,6,c,c,124);g.addColorStop(0,'#fff27a');g.addColorStop(.34,'#ffd21e');g.addColorStop(.68,'#ff9d0c');g.addColorStop(.9,'#e86a06');g.addColorStop(1,'#8c2c02');x.fillStyle=g;x.beginPath();x.arc(c,c,126,0,7);x.fill();
+    for(let i=0;i<90;i++){const a=i/90*Math.PI*2;x.strokeStyle='rgba(170,70,0,'+(.08+(i%3)*.08)+')';x.lineWidth=2;x.beginPath();x.moveTo(c+Math.cos(a)*(34+(i%5)*5),c+Math.sin(a)*(34+(i%5)*5));x.lineTo(c+Math.cos(a)*(98+(i%4)*7),c+Math.sin(a)*(98+(i%4)*7));x.stroke()}
+    x.strokeStyle='#5a1c00';x.lineWidth=9;x.beginPath();x.arc(c,c,121,0,7);x.stroke()});
+  /* iris, pupil and glints are curved so they sit on the eyeball instead of floating as a flat plate */
+  const BOW=.43,irisG=new T.RingGeometry(0,1,44,10);{const a=irisG.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i);a.setZ(i,-BOW*(x*x+y*y))}}
+  kr.iris=new T.Mesh(irisG,new T.MeshBasicMaterial({map:irisTex,transparent:true}));kr.iris.rotation.y=Math.PI;kr.iris.scale.set(.93,.87,1);kr.iris.position.z=-.73;eg.add(kr.iris);
+  const slitG=new T.PlaneGeometry(2,2,8,20);{const a=slitG.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i);a.setXYZ(i,x*1.55*Math.pow(Math.max(0,1-y*y),.8),y*.9,-BOW*y*y*.81)}}
+  kr.pup=new T.Mesh(slitG,new T.MeshBasicMaterial({color:0x16040c}));kr.pup.position.z=.055;kr.pup.scale.set(.13,.9,1);kr.iris.add(kr.pup);
+  const white=new T.MeshBasicMaterial({color:0xffffff});
+  for(const[x,y,sx,sy]of[[.42,.42,.14,.17],[-.36,-.46,.06,.06]]){const s=new T.Mesh(new T.CircleGeometry(1,18),white);s.position.set(x,y,.05-BOW*(x*x+y*y));s.scale.set(sx,sy,1);s.rotation.set(y*.45,-x*.45,0);kr.iris.add(s)}
+  kr.halo=new T.Mesh(new T.CircleGeometry(1.3,32),new T.MeshBasicMaterial({color:0xffb030,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));kr.halo.position.z=-.68;kr.halo.rotation.y=Math.PI;eg.add(kr.halo);
+  /* thick pink rim around the eye (glows red when the eye is wide open) */
+  kr.ring=new T.Mesh(new T.TorusGeometry(1.16,.2,16,56),std({color:0xf47cc0,roughness:.24,emissive:0xff2a2a,emissiveIntensity:0}));kr.ring.scale.set(1.04,.96,1);kr.ring.position.z=-.42;eg.add(kr.ring);
+  /* eyelids shaped like a pair of puffy lips: shut, they meet in a dark slit; open, they swing up and back into the head */
   const pivot=new T.Group();pivot.position.z=-.1;eg.add(pivot);
-  const mkLid=(top)=>{const g=new T.Group(),sh=new T.Mesh(new T.SphereGeometry(1,28,14,0,Math.PI*2,top?0:Math.PI/2,Math.PI/2),lidSkin);sh.scale.set(1.04,.94,.6);g.add(sh);
-    const seam=new T.Mesh(new T.TorusGeometry(1,.05,6,36),seamMat);seam.rotation.x=Math.PI/2;seam.scale.set(1.04,.6,1);g.add(seam);
-    const lip=new T.Mesh(new T.TorusGeometry(1,.09,8,36),new T.MeshStandardMaterial({color:0xff9ccc,roughness:.3}));lip.rotation.x=Math.PI/2;lip.scale.set(1.04,.6,1);lip.position.y=top?.07:-.07;g.add(lip);
+  const LX=1.09,LY=.99,LZ=.67;
+  const mkLid=top=>{const g=new T.Group(),sh=new T.Mesh(new T.SphereGeometry(1,36,16,0,Math.PI*2,top?0:Math.PI/2,Math.PI/2),pink);sh.scale.set(LX,LY,LZ);g.add(sh);
+    const d=top?1:-1,front=(x,y)=>-LZ*Math.sqrt(Math.max(.03,1-x*x/(LX*LX)-y*y/(LY*LY))),line=(x0,x1,yf)=>{const p=[];for(let i=0;i<=8;i++){const x=x0+(x1-x0)*i/8,y=yf(x);p.push([x,y,front(x,y)-.03])}return p};
+    roll(g,line(-.98,.98,x=>d*(.15+(top?.05*Math.cos(x*5):0))),top?.14:.16,lipM,.2);   /* the fat lip edge */
+    roll(g,line(-.95,.95,x=>d*.012-.07*x*x+.04),.035,seamMat,.3);                        /* dark slit, curved like a sly smile */
+    roll(g,[0,1,2,3].map(i=>{const y=d*(.14+i*.17);return[0,y,front(0,y)-(i?.005:.09)]}),.022,seamMat,.2); /* centre crease */
     pivot.add(g);return g};
   kr.lidU=mkLid(true);kr.lidL=mkLid(false);
-  /* mouth: puffy pink lips with a dark slit, low on the chin */
-  const lipM=new T.MeshStandardMaterial({color:0xff9ccc,roughness:.28}),mouth=new T.Group();mouth.position.set(0,1.1,-2.5);body.add(mouth);
-  const ul=new T.Mesh(G.ball,lipM);ul.scale.set(.95,.26,.42);ul.position.y=.15;mouth.add(ul);const ll=new T.Mesh(G.ball,lipM);ll.scale.set(.82,.3,.44);ll.position.y=-.17;mouth.add(ll);
-  const slit=new T.Mesh(G.box,new T.MeshBasicMaterial({color:0x5a1640}));slit.scale.set(1.55,.07,.3);slit.position.set(0,0,-.2);mouth.add(slit);
   kr.beard.length=0;
-  const N=28;const bases=[[-1.6,-1.3,-.5],[1.6,-1.3,.5],[-2.3,-.2,-1.2],[2.3,-.2,1.2],[-2.1,1.4,-2.0],[2.1,1.4,2.0],[-1.0,2.2,-2.6],[1.0,2.2,2.6]];
-  /* tentacles: violet on top with raised bumps, pink underside with ringed suckers that shrink toward a lighter tip */
-  const tip=new T.MeshStandardMaterial({color:0xb25ad8,roughness:.38}),sucker=new T.MeshStandardMaterial({color:0xffb4dc,roughness:.3}),dimple=new T.MeshStandardMaterial({color:0xd8508c,roughness:.5}),sucG=new T.TorusGeometry(.55,.24,8,16);sucG.rotateX(Math.PI/2);
-  bases.forEach(([bx,bz,ang],ti)=>{const segs=[];for(let i=0;i<N;i++){const u=i/(N-1),r=.66*Math.pow(1-u*.86,1.15)+.06;const m=new T.Mesh(G.ball,i>N-7?tip:skin);m.userData.r=r;m.scale.set(r,r*.92,r);scene.add(m);m.visible=false;
-      const bel=new T.Mesh(G.ball,belly);bel.scale.set(.8,.55,1);bel.position.y=-.5;m.add(bel);
-      if(i>1&&i<N-1){const big=i<N-7,sides=big?(i%2?[-.32]:[.32]):[0];for(const sd of sides){const su=new T.Mesh(sucG,sucker);su.position.set(sd,-.95,0);const k=big?.46:.4;su.userData.k=k;su.scale.set(k,.3,k);const di=new T.Mesh(G.ball,dimple);di.position.y=.1;di.scale.set(.5,.26,.5);su.add(di);m.add(su);(m.userData.su=m.userData.su||[]).push(su)}}
-      if(i>2&&i%3===0){const sp=new T.Mesh(G.ball,spot);sp.position.set(0,.8,0);sp.scale.set(.42,.2,.42);m.add(sp)}
-      segs.push(m)}kr.tents.push({ox:bx,oz:bz,ang,segs,st:'idle',t:1+ti*.4,tx:0,tz:0,ph:ti*1.1,atk:ti<4})});
+  /* ---- tentacles: one smooth tapered tube each, rebuilt every frame, violet on top and pink underneath, with cupped suckers ---- */
+  const N=40,RS=14,armM=std({color:0xffffff,vertexColors:true}),sucM=std({color:0xffffff,vertexColors:true,roughness:.3});
+  /* one sucker: a raised pink ring around a darker cup, facing +y */
+  const prof=[[0,.12],[.26,.1],[.4,.26],[.62,.46],[.88,.38],[1.0,.14],[.96,-.1]],sucG=new T.LatheGeometry(prof.map(p=>new T.Vector2(p[0],p[1])).reverse(),18);
+  {const a=sucG.attributes.position,col=[],c=new T.Color();for(let i=0;i<a.count;i++){const r=Math.hypot(a.getX(i),a.getZ(i));c.setHex(r<.3?0xc0407e:r<.45?0xe878ac:r<.95?0xffc6de:0xf58cc0);col.push(c.r,c.g,c.b)}sucG.setAttribute('color',new T.Float32BufferAttribute(col,3))}
+  const top=new T.Color(0x8c20b0),tipC=new T.Color(0xcc3ec6),under=new T.Color(0xf07ab8),c=new T.Color();
+  const radius=u=>.6*Math.pow(1-u*.9,.9)+.045;
+  /* direction of each arm (0 = straight at the player), and which way its suckers roll over */
+  [[.5,-1],[-.5,1],[1.18,-1],[-1.18,1],[1.95,-1],[-1.95,1],[2.72,-1],[-2.72,1]].forEach(([ang,tw],ti)=>{
+    const geo=new T.BufferGeometry(),pos=new Float32Array((N+1)*(RS+1)*3),col=[],idx=[];
+    for(let i=0;i<=N;i++){const u=i/N;for(let j=0;j<=RS;j++){const b=Math.cos(j/RS*Math.PI*2),k=Math.max(0,Math.min(1,(b+.05)/.4));c.copy(top).lerp(tipC,Math.max(0,u-.55)*1.6).lerp(under,k);col.push(c.r,c.g,c.b)}}
+    for(let i=0;i<N;i++)for(let j=0;j<RS;j++){const a=i*(RS+1)+j,b=a+RS+1;idx.push(a,a+1,b,b,a+1,b+1)}
+    geo.setIndex(idx);geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+    const mesh=new T.Mesh(geo,armM);mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
+    const suckers=[];for(let k=0;k<14;k++){const u=.14+k*.061;for(const sd of[-1,1])suckers.push({u:u+(sd>0?.026:0),sd,k:u<.8?1:.7})}
+    const su=new T.InstancedMesh(sucG,sucM,suckers.length),bumps=new T.InstancedMesh(dot,bumpM,9),tipM=new T.Mesh(dot,std({color:0xc23cc4}));
+    for(const o of[su,bumps,tipM]){o.frustumCulled=false;o.visible=false;scene.add(o)}
+    kr.tents.push({ox:-Math.sin(ang)*1.35,oz:-Math.cos(ang)*1.35,ang,tw,mesh,su,bumps,tipM,suckers,radius,N,RS,pts:null,time:0,st:'idle',t:1+ti*.4,tx:0,tz:0,ph:ti*1.1,atk:ti<4})});
+  kr.mats={skin,bumpM,armM,skirtM};
   for(let i=0;i<8;i++){const r=new T.Mesh(new T.RingGeometry(.95,1.3,32),fxMat(0xff3a3a,.6));r.rotation.x=-Math.PI/2;r.visible=false;scene.add(r);kr.warn.push(r)}
   const sw=new T.Mesh(new T.RingGeometry(3.2,5.4,48),fxMat(0xff3a3a,.3));sw.rotation.x=-Math.PI/2;sw.visible=false;scene.add(sw);kr.sweepW=sw}
 const kpos=()=>kr.root.position;
-function tentBase(t){const p=kpos(),ry=kr.root.rotation.y,c=Math.cos(ry),s=Math.sin(ry);return new T.Vector3(p.x+t.ox*c+t.oz*s,Math.max(.25,p.y+.5),p.z-t.ox*s+t.oz*c)}
-function tPose(t,time){if(!kr.root.visible){t.segs.forEach(s=>s.visible=false);return}const B=tentBase(t),N=t.segs.length,ry=kr.root.rotation.y+Math.PI+t.ang*.45,dir=new T.Vector3(Math.sin(ry),0,Math.cos(ry)),side=new T.Vector3(dir.z,0,-dir.x);
-  let pts;if(t.st==='idle'||t.st==='rest2'){const L=4.2;pts=t.segs.map((s,i)=>{const u=i/(N-1),w=Math.sin(time*1.6+u*4+t.ph);return new T.Vector3(B.x+dir.x*u*L+side.x*w*.7*u,.3+Math.max(0,Math.sin(u*Math.PI*.9))*.9+Math.max(0,u-.75)*4*(.5+.5*Math.sin(time*2+t.ph)),B.z+dir.z*u*L+side.z*w*.7*u)})}
-  else{const k=t.st==='warn'?0:t.st==='slam'?Math.min(1,1-t.t/.2):1,T2=new T.Vector3(t.tx,.35,t.tz),lift=t.st==='warn'?5.5+Math.sin(time*14)*.3:(1-k)*5.5;const M=new T.Vector3((B.x+T2.x)/2,2.4+lift,(B.z+T2.z)/2);
-    const TT=t.st==='warn'?new T.Vector3(B.x+(T2.x-B.x)*.5,6.5,B.z+(T2.z-B.z)*.5):T2;pts=t.segs.map((s,i)=>{const u=i/(N-1),a=(1-u)*(1-u),b=2*(1-u)*u,c=u*u;return new T.Vector3(B.x*a+M.x*b+TT.x*c,B.y*a+M.y*b+TT.y*c,B.z*a+M.z*b+TT.z*c)})}
-  /* each segment is stretched along the arm to meet the next one, so the arm is one continuous tapered tube, not a row of beads */
-  t.segs.forEach((s,i)=>{s.position.copy(pts[i]);s.visible=true;if(i<N-1)s.lookAt(pts[i+1]);const gap=pts[Math.min(i+1,N-1)].distanceTo(pts[Math.max(i-1,0)])*(i===0||i===N-1?1:.5),r=s.userData.r,zs=Math.max(r,gap*.7);s.scale.set(r,r*.92,zs);if(s.userData.su)for(const su of s.userData.su){su.scale.z=su.userData.k*r/zs;su.scale.x=su.userData.k}})}
-function krReset(){const b=kr;clearOrbs();b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2});b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;b.skin.emissive.setHex(0);b.skin.color.setHex(0x5a2cc0);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
+function tentBase(t){const p=kpos(),ry=kr.root.rotation.y,c=Math.cos(ry),s=Math.sin(ry);return new T.Vector3(p.x+t.ox*c+t.oz*s,p.y+1.3,p.z-t.ox*s+t.oz*c)}
+/* the relaxed pose: out from under the head, down to the sand, then the tip curls up and over so the suckers show */
+function tentIdle(t,time,B){const N=t.N,ry=kr.root.rotation.y+Math.PI+t.ang,dx=Math.sin(ry),dz=Math.cos(ry),pts=[],L=5.3,sm=x=>x*x*(3-2*x),curl=4.5+Math.sin(time*1.3+t.ph*1.7)*.45;
+  const floor=Math.min(0,kpos().y);let h=0,y=1.3;
+  for(let i=0;i<=N;i++){const u=i/N;
+    const f=u<.3?.35-1.45*sm(u/.3):u<.52?-1.1+1.1*sm((u-.3)/.22):curl*Math.pow((u-.52)/.48,1.45);
+    if(i){h+=Math.cos(f)*L/N;y+=Math.sin(f)*L/N}
+    const w=Math.sin(time*1.6-u*4+t.ph)*.36*u;
+    pts.push(new T.Vector3(B.x+dx*h+dz*w,Math.max(t.radius(u)*.9,y)+floor,B.z+dz*h-dx*w))}
+  return pts}
+const _tT=new T.Vector3(),_tD=new T.Vector3(),_tS=new T.Vector3(),_tA=new T.Vector3(),_tN=new T.Vector3(),_tQ=new T.Object3D(),_tY=new T.Vector3(0,1,0);
+function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.bumps.visible=t.tipM.visible=show;if(!show){t.pts=null;return}
+  const B=tentBase(t),N=t.N,RS=t.RS;let want,twist=t.tw*1.45;
+  if(t.st==='warn'||t.st==='slam'||t.st==='rest'){twist=0;const k=t.st==='warn'?0:t.st==='slam'?Math.min(1,1-t.t/.2):1,T2=new T.Vector3(t.tx,.3,t.tz),lift=t.st==='warn'?5.5+Math.sin(time*14)*.3:(1-k)*5.5,M=new T.Vector3((B.x+T2.x)/2,2.4+lift,(B.z+T2.z)/2),TT=t.st==='warn'?new T.Vector3(B.x+(T2.x-B.x)*.5,6.5,B.z+(T2.z-B.z)*.5):T2;
+    want=[];for(let i=0;i<=N;i++){const u=i/N,a=(1-u)*(1-u),b=2*(1-u)*u,c=u*u;want.push(new T.Vector3(B.x*a+M.x*b+TT.x*c,B.y*a+M.y*b+TT.y*c,B.z*a+M.z*b+TT.z*c))}}
+  else want=tentIdle(t,time,B);
+  const dt=Math.max(0,Math.min(.05,time-t.time));t.time=time;
+  if(!t.pts)t.pts=want;else{const k=1-Math.exp(-dt*(t.st==='slam'||t.st==='rest'?30:12));t.pts.forEach((p,i)=>p.lerp(want[i],i<3?1:k))}
+  const P=t.pts,a=t.mesh.geometry.attributes.position,frames=[];
+  /* carry the "underneath" direction along the arm so the pink side follows every curl without flipping */
+  _tD.set(0,-1,0);
+  for(let i=0;i<=N;i++){_tT.subVectors(P[Math.min(N,i+1)],P[Math.max(0,i-1)]).normalize();_tD.addScaledVector(_tT,-_tD.dot(_tT));if(_tD.lengthSq()<1e-6)_tD.set(1,0,0);_tD.normalize();
+    const u=i/N,roll=twist*Math.min(1,u*3),D=_tD.clone().applyAxisAngle(_tT,roll),S=new T.Vector3().crossVectors(_tT,D),r=t.radius(u);frames.push({T:_tT.clone(),D,S,r});
+    for(let j=0;j<=RS;j++){const g=j/RS*Math.PI*2,c=Math.cos(g),s=Math.sin(g);a.setXYZ(i*(RS+1)+j,P[i].x+(D.x*c+S.x*s)*r,P[i].y+(D.y*c+S.y*s)*r,P[i].z+(D.z*c+S.z*s)*r)}}
+  a.needsUpdate=true;t.mesh.geometry.computeVertexNormals();
+  t.tipM.position.copy(P[N]);t.tipM.scale.setScalar(t.radius(1)*1.05);
+  const at=(u,g,out,o)=>{const x=u*N,i=Math.min(N-1,Math.floor(x)),F=frames[x-i<.5?i:i+1];_tA.copy(P[i]).lerp(P[i+1],x-i);_tN.copy(F.D).multiplyScalar(Math.cos(g)).addScaledVector(F.S,Math.sin(g));o.position.copy(_tA).addScaledVector(_tN,F.r*out);o.quaternion.setFromUnitVectors(_tY,_tN);return F.r};
+  t.suckers.forEach((s,i)=>{const r=at(s.u,s.sd*.56,.94,_tQ),k=r*.66*s.k;_tQ.scale.set(k,k*.85,k);_tQ.updateMatrix();t.su.setMatrixAt(i,_tQ.matrix)});
+  for(let i=0;i<9;i++){const r=at(.1+i*.09,Math.PI+(i%3-1)*.6,.94,_tQ),k=r*(.2+(i%2)*.09);_tQ.scale.set(k,k*.55,k);_tQ.updateMatrix();t.bumps.setMatrixAt(i,_tQ.matrix)}
+  t.su.instanceMatrix.needsUpdate=t.bumps.instanceMatrix.needsUpdate=true}
+/* phase colours for every purple part of the Kraken */
+function krTint(rage){const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
+function krReset(){const b=kr;clearOrbs();b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2});b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
 /* Kraken eye: eyeOpen(o) only says where the lids SHOULD be (0 = shut, 1 = wide open); eyeAnim() moves them every frame on a spring, so the eye really snaps open (with a little overshoot, pupil flaring then tightening to a slit) and slowly droops shut again.
    The lids are two hemispheres that swing back into the head like a clamshell, so shut = the pink lids meet in a seam and nothing of the eye shows. */
 function eyeOpen(o,snap){kr.eo=o;if(snap){kr.ec=o;kr.ev=0}}
@@ -4815,7 +4870,7 @@ function eyeAnim(dt,time){const k=kr;if(!k.lidU)return;dt=Math.min(dt,.033);
   const o=Math.max(-.03,Math.min(1.15,k.ec)),a=Math.max(0,o)*1.7;
   k.lidU.rotation.x=a;k.lidL.rotation.x=-a*.92;
   /* pupil flares wide while the lids fly open then tightens to a slit; it stays wider when drowsy or dazed */
-  k.pup.scale.x=Math.min(.7,.13+Math.max(0,k.ev)*.045+(k.st==='stun'?.2:0)+(o<.5?.1:0));
+  k.pup.scale.x=Math.min(.34,.13+Math.max(0,k.ev)*.045+(k.st==='stun'?.2:0)+(o<.5?.1:0));
   const glow=o>.85?(.62+Math.sin(time*9)*.18)*(k.st==='eye'||k.st==='rage'?1:.5):0;k.halo.material.opacity=glow*.5;k.ring.material.emissiveIntensity=glow*1.1;k.iris.visible=o>.04;
   const pu=1+Math.min(.07,Math.abs(k.ev)*.015);k.eyeG.scale.set(pu,pu,1)}
 async function krakenRise(){const b=kr;b.started=true;b.root.visible=true;b.root.position.set(KSEA[0],-4,KSEA[1]);b.root.rotation.y=Math.PI;camTo(KSEA[0],KSEA[1]-5,true);eyeOpen(0,true);
@@ -4840,12 +4895,12 @@ function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;co
   if(b.hp<=0){krDefeated();return}if(!b.p2&&b.hp<=b.max/2)krRage()}
 /* PHASE 2: the Kraken goes invulnerable for a moment, roars, glows red and blasts a ring of orbs; from then on all 8 arms slam, a ring of orbs fires every few seconds, sweeps are more frequent and every window is shorter */
 function krRage(){const b=kr;b.p2=true;b.st='rage';b.t=3.0;b.sweep=null;b.sweepW.visible=false;b.warn.forEach(w=>w.visible=false);b.tents.forEach(t=>{t.st='idle';t.t=2+Math.random()});clearOrbs();b.root.position.y=0;b.lean=0;b.nova=7;b.nT=0;
-  banner('PHASE 2');sfx('boom',1);atk.shake=.8;eyeOpen(1);b.skin.emissive.setHex(0x5a0a30);b.skin.color.setHex(0x7a1ab8);$('bossfill').style.background='#ff5a7a';$('bossname').textContent='The Kraken · Enraged';
+  banner('PHASE 2');sfx('boom',1);atk.shake=.8;eyeOpen(1);krTint(true);$('bossfill').style.background='#ff5a7a';$('bossname').textContent='The Kraken · Enraged';
   if(!S.krP2Hint){S.krP2Hint=true;flickerSay('Flicker [shock]: It’s sweeping the whole ring now! When you see the big red arc, JUMP!')}}
 function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);if(b.st==='off'||b.st==='dead')return;
   b.t-=dt;b.inv=Math.max(0,b.inv-dt);const idle=S.playing&&!S.cut&&$('talk').hidden;
   const br=1+Math.sin(time*2.2)*.03;b.body.scale.set(br,1/br,br);b.beard.forEach((d,i)=>{d.rotation.x=Math.sin(time*4+i)*.4;d.rotation.z=Math.sin(time*3+i*2)*.3});
-  const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.35,Math.min(.35,dx*.05));kr.iris.position.y=Math.max(-.2,Math.min(.2,-dz*.02));if(b.st==='stun'){kr.iris.position.x=Math.sin(time*4)*.3;kr.iris.position.y=Math.cos(time*4)*.2}
+  const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.16,Math.min(.16,dx*.03));kr.iris.position.y=Math.max(-.1,Math.min(.1,-dz*.012));if(b.st==='stun'){kr.iris.position.x=Math.sin(time*4)*.15;kr.iris.position.y=Math.cos(time*4)*.1}
   if(!idle){return}
   if(inTide())camTo(hero.position.x*.6+KHOME[0]*.4,hero.position.z*.55+KHOME[1]*.45+1.0);
   const p=kpos(),hd=Math.hypot(hero.position.x-p.x,hero.position.z-p.z);if(hd<3.0&&b.st!=='stun'){const k=(3.0-hd)/hd;hero.position.x+=(hero.position.x-p.x)*k;hero.position.z+=(hero.position.z-p.z)*k;if(hero.position.y<.5)hurt(p)}
