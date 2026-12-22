@@ -1627,7 +1627,8 @@ function frame(now){
   if(S.lit){lamp.material.color.set(0xfff2a8);lamp.material.emissive.set(0xffc83d);if(!S.dun&&!S.room)lampLight.intensity=2+Math.sin(time*4)*.4}
   camAt.lerp(S.won?lhLook:S.camF||(S.inside?camRoom.set(Math.min(S.inside.x0+S.inside.hw-2.3,Math.max(S.inside.x0-S.inside.hw+2.3,hero.position.x)),0,S.inside.z0+.2+Math.min(S.inside.front-2.55,Math.max(-(S.inside.back-2.4),hero.position.z-S.inside.z0-.2))):S.room?camRoom.set(Math.min(RX+1.8,Math.max(RX-1.8,hero.position.x)),0,Math.min(RZ+.6,Math.max(RZ-.6,hero.position.z))):hero.position),1-Math.pow(S.camS||.002,dt));
   const zoom=cam.aspect<.8?1.3:1;
-  cam.position.set(camAt.x,13.5*zoom+S.camY,camAt.z+11*zoom);cam.lookAt(camAt.x,.3+S.camY,camAt.z-.3);
+  const lo=S.low=(S.low||0)+((S.cine?1:0)-(S.low||0))*Math.min(1,dt*2.5); /* S.cine: low, level camera for the Kraken's entrance */
+  cam.position.set(camAt.x,(13.5-7.2*lo)*zoom+S.camY,camAt.z+(11+6*lo)*zoom);cam.lookAt(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo));
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
   if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
@@ -4739,7 +4740,7 @@ async function tourney(){S.cut=true;uiCut(true);S.skip=false;const c=T_C(),W=W6;
 
 /* ---------- the Kraken: crawls out of the sea, over the sand, into the ring ---------- */
 const KHOME=[TX+ARC[0],ARC[1]-4.2],KSEA=[TX+ARC[0],31];
-const kr={st:'off',hp:750,max:750,nova:6,nT:0,t:0,inv:0,p2:false,started:false,eyeT:0,eo:0,ec:0,ev:0,root:null,body:null,eye:null,iris:null,lidU:null,lidL:null,tents:[],warn:[],beard:[],sweep:null,lean:0};
+const kr={st:'off',hp:150,max:150,gait:null,nova:6,nT:0,t:0,inv:0,p2:false,started:false,eyeT:0,eo:0,ec:0,ev:0,root:null,body:null,eye:null,iris:null,lidU:null,lidL:null,tents:[],warn:[],beard:[],sweep:null,lean:0};
 {const root=new T.Group();root.position.set(KSEA[0],-4,KSEA[1]);scene.add(root);root.visible=false;kr.root=root;
   const std=(o)=>new T.MeshStandardMaterial(Object.assign({roughness:.26,metalness:.04},o));
   const skin=std({color:0x9022b2}),bumpM=std({color:0xc24ad6,roughness:.2}),skirtM=std({color:0xa858c8,roughness:.34}),pink=std({color:0xee6cb6,roughness:.3}),lipM=std({color:0xff8fc8,roughness:.22}),seamMat=new T.MeshBasicMaterial({color:0x3a0a2a});
@@ -4816,12 +4817,24 @@ const kr={st:'off',hp:750,max:750,nova:6,nT:0,t:0,inv:0,p2:false,started:false,e
     const suckers=[];for(let k=0;k<14;k++){const u=.14+k*.061;for(const sd of[-1,1])suckers.push({u:u+(sd>0?.026:0),sd,k:u<.8?1:.7})}
     const su=new T.InstancedMesh(sucG,sucM,suckers.length),bumps=new T.InstancedMesh(dot,bumpM,9),tipM=new T.Mesh(dot,std({color:0xc23cc4}));
     for(const o of[su,bumps,tipM]){o.frustumCulled=false;o.visible=false;scene.add(o)}
-    kr.tents.push({ox:-Math.sin(ang)*1.35,oz:-Math.cos(ang)*1.35,ang,tw,mesh,su,bumps,tipM,suckers,radius,N,RS,pts:null,time:0,st:'idle',t:1+ti*.4,tx:0,tz:0,ph:ti*1.1,atk:ti<4})});
+    kr.tents.push({ox:-Math.sin(ang)*1.35,oz:-Math.cos(ang)*1.35,ang,tw,mesh,su,bumps,tipM,suckers,radius,N,RS,group:ti%4===0||ti%4===3?0:.5,pts:null,time:0,st:'idle',t:1+ti*.4,tx:0,tz:0,ph:ti*1.1,atk:ti<4})});
   kr.mats={skin,bumpM,armM,skirtM};
   for(let i=0;i<8;i++){const r=new T.Mesh(new T.RingGeometry(.95,1.3,32),fxMat(0xff3a3a,.6));r.rotation.x=-Math.PI/2;r.visible=false;scene.add(r);kr.warn.push(r)}
   const sw=new T.Mesh(new T.RingGeometry(3.2,5.4,48),fxMat(0xff3a3a,.3));sw.rotation.x=-Math.PI/2;sw.visible=false;scene.add(sw);kr.sweepW=sw}
 const kpos=()=>kr.root.position;
 function tentBase(t){const p=kpos(),ry=kr.root.rotation.y,c=Math.cos(ry),s=Math.sin(ry);return new T.Vector3(p.x+t.ox*c+t.oz*s,p.y+1.3,p.z-t.ox*s+t.oz*c)}
+/* walking: the arms are legs. Two groups of four take turns; a planted tip stays put on the ground while the body moves over it, then lifts and swings to its next step.
+   kr.gait = {c: step cycles done, amp: 0..1 blend, turn: true while turning on the spot, A: half a step (distance, or angle when turning)} */
+const GDUTY=.62;
+function tentWalk(t,B){const g=kr.gait,p=((g.c+t.group)%1+1)%1,stance=p<GDUTY,v=stance?p/GDUTY:(p-GDUTY)/(1-GDUTY),rel=(stance?1-2*v:-1+2*ease(v))*g.A*g.amp,lift=stance?0:Math.sin(Math.PI*v)*g.amp;
+  const N=t.N,root=kpos(),yaw=kr.root.rotation.y,a=yaw+Math.PI+t.ang+(g.turn?rel:0),dx=Math.sin(a),dz=Math.cos(a),R=2.75,fwd=g.turn?0:rel,floor=Math.min(0,root.y);
+  const F=new T.Vector3(root.x+dx*R-Math.sin(yaw)*fwd,floor+.3+lift*1.25,root.z+dz*R-Math.cos(yaw)*fwd);
+  const P1=new T.Vector3(B.x+(F.x-B.x)*.3,B.y+1.35+lift*.4,B.z+(F.z-B.z)*.3),P2=new T.Vector3(F.x-dx*.45,F.y+1.35,F.z-dz*.45),M=Math.round(N*.68),pts=[];
+  for(let i=0;i<=M;i++){const u=i/M,a0=(1-u)**3,a1=3*u*(1-u)**2,a2=3*u*u*(1-u),a3=u**3;pts.push(new T.Vector3(B.x*a0+P1.x*a1+P2.x*a2+F.x*a3,B.y*a0+P1.y*a1+P2.y*a2+F.y*a3,B.z*a0+P1.z*a1+P2.z*a2+F.z*a3))}
+  /* past the foot, the tip rolls forward along the ground and curls up */
+  let x=F.x,y=F.y,z=F.z;const n=N-M,step=1.7/n;
+  for(let i=1;i<=n;i++){const u=i/n,f=-1.2+4.7*Math.pow(u,1.15);x+=dx*Math.cos(f)*step;z+=dz*Math.cos(f)*step;y+=Math.sin(f)*step;pts.push(new T.Vector3(x,Math.max(floor+t.radius((M+i)/N)*.9+lift*1.25,y),z))}
+  return pts}
 /* the relaxed pose: out from under the head, down to the sand, then the tip curls up and over so the suckers show */
 function tentIdle(t,time,B){const N=t.N,ry=kr.root.rotation.y+Math.PI+t.ang,dx=Math.sin(ry),dz=Math.cos(ry),pts=[],L=5.3,sm=x=>x*x*(3-2*x),curl=4.5+Math.sin(time*1.3+t.ph*1.7)*.45;
   const floor=Math.min(0,kpos().y);let h=0,y=1.3;
@@ -4836,9 +4849,9 @@ function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.
   const B=tentBase(t),N=t.N,RS=t.RS;let want,twist=t.tw*1.45;
   if(t.st==='warn'||t.st==='slam'||t.st==='rest'){twist=0;const k=t.st==='warn'?0:t.st==='slam'?Math.min(1,1-t.t/.2):1,T2=new T.Vector3(t.tx,.3,t.tz),lift=t.st==='warn'?5.5+Math.sin(time*14)*.3:(1-k)*5.5,M=new T.Vector3((B.x+T2.x)/2,2.4+lift,(B.z+T2.z)/2),TT=t.st==='warn'?new T.Vector3(B.x+(T2.x-B.x)*.5,6.5,B.z+(T2.z-B.z)*.5):T2;
     want=[];for(let i=0;i<=N;i++){const u=i/N,a=(1-u)*(1-u),b=2*(1-u)*u,c=u*u;want.push(new T.Vector3(B.x*a+M.x*b+TT.x*c,B.y*a+M.y*b+TT.y*c,B.z*a+M.z*b+TT.z*c))}}
-  else want=tentIdle(t,time,B);
+  else{want=tentIdle(t,time,B);if(kr.gait){const w=tentWalk(t,B);want.forEach((q,i)=>q.lerp(w[i],kr.gait.amp))}}
   const dt=Math.max(0,Math.min(.05,time-t.time));t.time=time;
-  if(!t.pts)t.pts=want;else{const k=1-Math.exp(-dt*(t.st==='slam'||t.st==='rest'?30:12));t.pts.forEach((p,i)=>p.lerp(want[i],i<3?1:k))}
+  if(!t.pts||kr.gait)t.pts=want;else{const k=1-Math.exp(-dt*(t.st==='slam'||t.st==='rest'?30:12));t.pts.forEach((p,i)=>p.lerp(want[i],i<3?1:k))}
   const P=t.pts,a=t.mesh.geometry.attributes.position,frames=[];
   /* carry the "underneath" direction along the arm so the pink side follows every curl without flipping */
   _tD.set(0,-1,0);
@@ -4853,7 +4866,7 @@ function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.
   t.su.instanceMatrix.needsUpdate=t.bumps.instanceMatrix.needsUpdate=true}
 /* phase colours for every purple part of the Kraken */
 function krTint(rage){const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
-function krReset(){const b=kr;clearOrbs();b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2});b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
+function krReset(){const b=kr;clearOrbs();b.gait=null;b.body.rotation.x=0;b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2});b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
 /* Kraken eye: eyeOpen(o) only says where the lids SHOULD be (0 = shut, 1 = wide open); eyeAnim() moves them every frame on a spring, so the eye really snaps open (with a little overshoot, pupil flaring then tightening to a slit) and slowly droops shut again.
    The lids are two hemispheres that swing back into the head like a clamshell, so shut = the pink lids meet in a seam and nothing of the eye shows. */
 function eyeOpen(o,snap){kr.eo=o;if(snap){kr.ec=o;kr.ev=0}}
@@ -4873,12 +4886,34 @@ function eyeAnim(dt,time){const k=kr;if(!k.lidU)return;dt=Math.min(dt,.033);
   k.pup.scale.x=Math.min(.34,.13+Math.max(0,k.ev)*.045+(k.st==='stun'?.2:0)+(o<.5?.1:0));
   const glow=o>.85?(.62+Math.sin(time*9)*.18)*(k.st==='eye'||k.st==='rage'?1:.5):0;k.halo.material.opacity=glow*.5;k.ring.material.emissiveIntensity=glow*1.1;k.iris.visible=o>.04;
   const pu=1+Math.min(.07,Math.abs(k.ev)*.015);k.eyeG.scale.set(pu,pu,1)}
-async function krakenRise(){const b=kr;b.started=true;b.root.visible=true;b.root.position.set(KSEA[0],-4,KSEA[1]);b.root.rotation.y=Math.PI;camTo(KSEA[0],KSEA[1]-5,true);eyeOpen(0,true);
-  await tween(1.4,k=>{b.root.position.y=-4+3.6*ease(k)});atk.shake=.5;sfx('boom',.9);eyeOpen(1);
-  await say('A KRAKEN! A purple mountain of a head bursts from the waves, one huge golden eye rolling, and great sucker-arms slap down onto the beach.');
-  camTo(KHOME[0],KHOME[1]+5,true);const z0=b.root.position.z;await tween(3.2,k=>{b.root.position.z=z0+(KHOME[1]-z0)*ease(k);b.root.position.y=-.4*(1-k)+Math.abs(Math.sin(k*9))*.25;if(Math.random()<.4)burst(b.root.position.x+(Math.random()-.5)*5,b.root.position.z-1,0xf2d9a0,4);atk.shake=.12});b.root.position.y=0;atk.shake=.5;sfx('boom',.8);
-  await say('It drags itself over the sand and into the ring. The crowd screams and scatters from the stands.','Oru [shock]: KRAKEN! Everyone OUT of the stands!','Kaito [angry]: Champions! With me!');
-  const K=W6.kaito,B=W6.brakka,Se=W6.seren,c=T_C();await Promise.all([dash(K,c.x-2,KHOME[1]+4.2,.5),dash(B,c.x+2,KHOME[1]+4.4,.6),dash(Se,c.x,KHOME[1]+4.0,.45,true)]);
+async function krakenRise(){const b=kr,R=b.root,c=T_C(),x=KSEA[0],z0=KSEA[1],z1=KHOME[1];b.started=true;b.gait=null;R.visible=true;R.position.set(x,-4,z0);R.rotation.y=0;/* back to us: it faces the way it will walk */
+  b.body.rotation.set(0,0,0);S.cine=true;camTo(x,z0-1.1,true);eyeOpen(0,true);
+  /* clear its path (the camera is out at sea while this happens) */
+  for(const id of['lio','fen']){const w=W6[id];w.g.position.set(TX+WBENCH[id][0],0,WBENCH[id][1])}
+  hero.position.set(c.x-7.5,0,c.z+5);
+  /* deeper water further out, so it wades up onto the beach */
+  const wade=z=>1.3*Math.max(0,Math.min(1,(z-shore(x)+1.5)/5));
+  await tween(1.6,k=>{R.position.y=-4+(4-wade(z0))*ease(k);if(Math.random()<.5)burst(x+(Math.random()-.5)*6,z0+(Math.random()-.5)*4,0xbfe8ff,5)});atk.shake=.5;sfx('boom',.9);
+  await say('A KRAKEN! A purple mountain of a head bursts from the waves, and it starts to heave itself toward the shore on its great sucker-arms.');
+  const splash=(z,n)=>{for(let i=0;i<n;i++){const s=i%2?1:-1,bx=x+s*(1.6+Math.random()*1.6),bz=z+(Math.random()-.5)*4;burst(bx,bz,bz>shore(x)-.5?0xbfe8ff:0xf2d9a0,6)}};
+  /* the walk: seven steps up the beach and into the ring */
+  const STEPS=7,stride=(z0-z1)/STEPS;let beat=0;
+  await tween(7,k=>{const e=k*k*(3-2*k)*.35+k*.65,z=z0+(z1-z0)*e,cyc=(z0-z)/stride,amp=k>=1?0:Math.min(1,k*9,(1-k)*9);
+    b.gait=k>=1?null:{c:cyc,amp,A:GDUTY*stride/2,turn:false};
+    R.position.set(x,Math.abs(Math.sin(cyc*Math.PI*2))*.28*amp-wade(z),z);b.body.rotation.z=Math.sin(cyc*Math.PI*2)*.07*amp;b.body.rotation.x=-.09*amp;camTo(x,z-1.1,true);
+    const n=Math.floor(cyc*2);if(n!==beat&&k<1){beat=n;sfx('boom',.28);atk.shake=.14;splash(z,4)}});
+  await say('It marches up the sand and into the ring. The crowd screams and scatters from the stands.','Oru [shock]: KRAKEN! Everyone OUT of the stands!');
+  /* turn on the spot to face us, shuffling round on its arms */
+  let beat2=0;camTo(x,z1-1.1,true);
+  await tween(3,k=>{const e=ease(k),amp=k>=1?0:Math.min(1,k*7,(1-k)*7),cyc=e*2;
+    b.gait=k>=1?null:{c:cyc,amp,A:GDUTY*Math.PI/4,turn:true};
+    R.rotation.y=Math.PI*e;R.position.y=Math.abs(Math.sin(cyc*Math.PI*2))*.22*amp;b.body.rotation.z=Math.sin(cyc*Math.PI*2)*.06*amp;
+    const n=Math.floor(cyc*2);if(n!==beat2&&k<1){beat2=n;sfx('boom',.25);atk.shake=.12;splash(z1,4)}});
+  b.gait=null;b.body.rotation.set(0,0,0);R.position.set(x,0,z1);R.rotation.y=Math.PI;camTo(x,z1-1.1,true);
+  eyeOpen(1);atk.shake=.5;sfx('boom',.8);
+  await say('It turns to face the arena, and one huge golden eye snaps open.','Kaito [angry]: Champions! With me!');
+  S.cine=false;camTo(x,z1+1,true);
+  const K=W6.kaito,B=W6.brakka,Se=W6.seren;await Promise.all([dash(K,c.x-2,KHOME[1]+4.2,.5),dash(B,c.x+2,KHOME[1]+4.4,.6),dash(Se,c.x,KHOME[1]+4.0,.45,true)]);
   const tgt=x=>({g:{position:new T.Vector3(x,0,KHOME[1]+2.6)}});await wStrike(K,tgt(c.x-2),0xcfe9ff);await wStrike(B,tgt(c.x+2),0xcfe9ff,true);await wStrike(Se,tgt(c.x),0x7fe3ff);
   banner('No effect!');for(const w of[K,B,Se])spark(w.g.position.x,w.g.position.z+1,0xffffff);
   await say('Kaito [shock]: My spear bounces right off!','Brakka [shock]: Too slippery! Too squishy! Brakka does not like this!','Seren [angry]: Its hide is like rubber! We can’t cut it!');
@@ -4902,7 +4937,7 @@ function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.
   const br=1+Math.sin(time*2.2)*.03;b.body.scale.set(br,1/br,br);b.beard.forEach((d,i)=>{d.rotation.x=Math.sin(time*4+i)*.4;d.rotation.z=Math.sin(time*3+i*2)*.3});
   const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.16,Math.min(.16,dx*.03));kr.iris.position.y=Math.max(-.1,Math.min(.1,-dz*.012));if(b.st==='stun'){kr.iris.position.x=Math.sin(time*4)*.15;kr.iris.position.y=Math.cos(time*4)*.1}
   if(!idle){return}
-  if(inTide())camTo(hero.position.x*.6+KHOME[0]*.4,hero.position.z*.55+KHOME[1]*.45+1.0);
+  if(inTide())camTo(hero.position.x*.6+KHOME[0]*.4,Math.max(hero.position.z-2.5,Math.min(KHOME[1]+2.4,hero.position.z+4))); /* keep its face on screen, and Pip too */
   const p=kpos(),hd=Math.hypot(hero.position.x-p.x,hero.position.z-p.z);if(hd<3.0&&b.st!=='stun'){const k=(3.0-hd)/hd;hero.position.x+=(hero.position.x-p.x)*k;hero.position.z+=(hero.position.z-p.z)*k;if(hero.position.y<.5)hurt(p)}
   if(b.st==='idle'){b.lean+=(0-b.lean)*dt*3;b.body.rotation.x=b.lean;{let tg=Math.atan2(-(hero.position.x-p.x),-(hero.position.z-p.z)),df=tg-b.root.rotation.y;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;b.root.rotation.y+=Math.max(-.8,Math.min(.8,df))*dt*2}b.eyeT-=dt;
     if(b.eyeT<=0){b.st='eye';b.t=b.p2?1.6:2.5;sfx('portal',.3,0,.5)}
