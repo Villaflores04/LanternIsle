@@ -1536,6 +1536,8 @@ function startSwing(){softLock();
   atk.n=atk.since<.45?(atk.n+1)%3:0;atk.m=MOVES[atk.n];atk.t=0;atk.done=false;atk.queued=false;
   S.swing=atk.m.dur;sfx(['slash0','slash1','spin'][atk.n],.5);sfx(['ha','hah','hyah'][atk.n],atk.n===2?.62:.5,.035);
 }
+/* drop a swing that a message, cutscene, new item or area change has interrupted, so Pip never freezes mid-slash */
+function cancelSwing(){atk.m=null;atk.queued=false;atk.since=9;S.swing=0;trail.visible=false;rig.legs.forEach(l=>l.rotation.x=0);rig.body.position.y=0}
 function strike(){
   const m=atk.m,spin=atk.n===2;
   const fx=Math.sin(S.face),fz=Math.cos(S.face),px=hero.position.x,pz=hero.position.z;
@@ -1652,6 +1654,7 @@ function frame(now){
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
   tickPro(dt,time);saveTick(dt);festTick(dt,time);villageTick(dt,time);woodsTick(dt,time);echoTick(dt,time);dunTick(dt,time);celTick(dt,time);floorTick(dt,time);coralTick(dt,time);fortTick(dt,time);posternTick();cinderTick(dt,time);mineTick(dt,time);volcTick(dt,time);tideTick(dt,time);scorchTick(dt,time);heldBombTick(dt,time);aimTick(dt,time);fuseTick();pipTick(dt,time);
   const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut;S.run=run;
+  if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
   if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz<-2.5&&Math.abs(lx-3.2)<.75)S.exitRoom=true}
   sea.uT.value=time;boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
   if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<.6&&Math.abs(hx-(SX+24))<1.6)travel('grey')}}
@@ -3389,7 +3392,7 @@ const ok=id=>id&&ITEMS[id]&&ITEMS[id].has();
 function slotHTML(id){return ok(id)?icon(id)+'<span class="al">'+ITEMS[id].name()+'</span>':'<span class="al" style="font-size:24px">+</span>'}
 function useSlot(id,src){if(!S.playing||S.cut||S.menu)return;if(S.aim)return;if(src&&ok(id)&&(id==='bow'||id==='water'||id==='bombs'||id==='hook')){aimStart(id,src);return}if(S.holdBomb){bombRelease();return}if(S.carry){gauntThrow();return}
   if(!ok(id)){if(S.prologueDone)openBag();return}
-  if(id==='sword'){if(S.guardOn)return;if(atk.m){atk.queued=true;return}startSwing()}
+  if(id==='sword'){if(S.guardOn||S.itemPose)return;if(atk.m){atk.queued=true;return}startSwing()}
   else if(id==='lantern'){if(!(S.lanT>0))useStart('lantern',.7);lanternUse()}else if(id==='bombs')bombUse();else if(id==='hook'){if(!S.hookBusy)useStart('hook',.6);fireHook()}
   else if(id==='bow'){if(S.arT>0||(S.useK&&S.useK.k==='bow'))return;useStart('bow',.5);S.arT=.5;setTimeout(()=>{if(S.playing&&!S.cut){S.arT=0;fireArrow()}},210)}else if(id==='gaunt')gauntUse();else if(id==='water'){if(!(S.wT>0))useStart('water',.62);sprayWater()}}
 function pressB(){if(!S.playing||S.cut||S.menu||D.choice||!$('talk').hidden)return;if(S.eqB!=='shield')useSlot(S.eqB,'B')}
