@@ -64,6 +64,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 #menu .seg{display:flex;gap:6px}#menu .seg button{flex:1;padding:8px 4px;background:#8d9aa7}#menu .seg button.on{background:var(--coral)}#mclose{background:var(--coral)!important}
 #fade{position:absolute;inset:0;background:#0d1f2d;opacity:0;pointer-events:none;transition:opacity .4s;z-index:4}
 #banner{position:absolute;left:0;right:0;top:22%;text-align:center;font-weight:700;font-size:clamp(30px,7vw,52px);color:#fff8e6;text-shadow:0 4px 0 #17324a,0 0 18px #0008;opacity:0;pointer-events:none;z-index:4}
+#banner.high{top:66%;font-size:clamp(24px,5vw,36px)} /* item names sit under Pip so they never cover the treasure */
 #banner.show{animation:ban 2.6s ease forwards}
 @keyframes ban{0%{opacity:0;transform:translateY(10px)}15%,75%{opacity:1;transform:none}100%{opacity:0}}
 .row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
@@ -1503,7 +1504,7 @@ function getShell(){S.shells++;jingle();say(S.shells<3?'You found a Lamp Ember! 
 function act(){
   if(!S.playing||S.menu||D.choice)return;
   if(lines.length||!$('talk').hidden){showLine();return}
-  if(S.cut||S.room)return;
+  if(S.cut||S.room||S.itemPose)return;
   if(S.inside){insideAct();return}
   if(S.echo&&!S.dun){if(!echoAct())useSlot(S.eqA,'A');return}
   if(S.dun&&(S.dun===6?twAct():S.dun===5?mineAct():S.dun===4?fortAct():S.dun===3?coralAct():S.dun===2?celAct():dunAct()))return;if(!S.dun&&worldAct3())return;if(!S.dun&&(questAct()||sideAct()||towerDoorAct()||shrineAct()||festTalk()||doorAct()||festTalkV()||woodsTalk()||greyTalk()||posternAct()||cinderTalk()||tideTalk()||scorchTalk()))return;
@@ -1560,7 +1561,7 @@ const sparks=[],ringGeo=new T.RingGeometry(.28,.4,32);
 const starGeo=(()=>{const sh=new T.Shape();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?.12:i%4?.34:.6;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}return new T.ShapeGeometry(sh)})();
 function spark(x,z,color){for(const geo of[starGeo,ringGeo]){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,side:T.DoubleSide}));
   m.position.set(x,.6,z);scene.add(m);sparks.push({m,t:0})}}
-function jump(){if(S.playing&&!S.cut&&!S.room&&S.jump<=0){S.jump=.5;S.jumped=true;sfx('hup',.45)}}
+function jump(){if(S.playing&&!S.cut&&!S.itemPose&&!S.room&&S.jump<=0){S.jump=.5;S.jumped=true;sfx('hup',.45)}}
 
 /* ---------- input ---------- */
 const keys={},stick={x:0,z:0,id:null};
@@ -1642,7 +1643,7 @@ function travel(dest){travelling=true;$('fade').style.opacity=1;beep(440,.35,'tr
     if(dest==='grey'&&!S.ilse)setTimeout(()=>{if(S.playing&&!S.cut&&$('talk').hidden)say('A woman in a watch captain\u2019s coat steps out from the gate and blocks your way.','Flicker [calm]: Better talk to her, Pip.')},800);
     if(dest==='shore'&&!S.fk3){S.fk3=true;flickerSay('Flicker [calm]: Salt air! But look how the mist sits on the water out here. Something is wrong with this beach.')}
     $('fade').style.opacity=0;travelling=false},450)}
-const camAt=hero.position.clone(),lhLook=new T.Vector3(LH.x,1.5,LH.z+1);let last=performance.now(),time=0,frameAcc=0,frameN=0,tuneWait=-3,frameNo=0;
+const camV=new T.Vector3(),camW=new T.Vector3(),camAt=hero.position.clone(),lhLook=new T.Vector3(LH.x,1.5,LH.z+1);let last=performance.now(),time=0,frameAcc=0,frameN=0,tuneWait=-3,frameNo=0;
 function frame(now){
   requestAnimationFrame(frame);
   const rawdt=(now-last)/1000;let dt=Math.min(rawdt,.05);if(hitStop>0){hitStop-=dt;dt*=.06}if(S.menu&&!S.cut)dt=0;last=now;time+=dt;
@@ -1653,7 +1654,7 @@ function frame(now){
         else if(avg<.0125&&pixelNow*1.12<pixelCap){pixelNow=Math.min(pixelBase,pixelNow*1.12);renderer.setPixelRatio(pixelNow);tuneWait=-3}}}}
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
   tickPro(dt,time);saveTick(dt);festTick(dt,time);villageTick(dt,time);woodsTick(dt,time);echoTick(dt,time);dunTick(dt,time);celTick(dt,time);floorTick(dt,time);coralTick(dt,time);fortTick(dt,time);posternTick();cinderTick(dt,time);mineTick(dt,time);volcTick(dt,time);tideTick(dt,time);scorchTick(dt,time);heldBombTick(dt,time);aimTick(dt,time);fuseTick();pipTick(dt,time);
-  const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut;S.run=run;
+  const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut&&!S.itemPose;S.run=run;
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
   if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz<-2.5&&Math.abs(lx-3.2)<.75)S.exitRoom=true}
   sea.uT.value=time;boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
@@ -1719,6 +1720,8 @@ function frame(now){
   const zoom=cam.aspect<.8?1.3:1;
   const lo=S.low=(S.low||0)+((S.cine?1:0)-(S.low||0))*Math.min(1,dt*2.5); /* S.cine: low, level camera for the Kraken's entrance */
   cam.position.set(camAt.x,(13.5-7.2*lo)*zoom+S.camY,camAt.z+(11+6*lo)*zoom);cam.lookAt(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo));
+  const gk=S.getK=(S.getK||0)+((S.lift&&!S.lift.down?1:0)-(S.getK||0))*Math.min(1,dt*4);
+  if(gk>.002){const e=sm(gk),h=hero.position;cam.position.lerp(camV.set(h.x,h.y+4.8,h.z+8.4),e);camV.set(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo)).lerp(camW.set(h.x,h.y+1,h.z),e);cam.lookAt(camV)}
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
   if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
@@ -3390,9 +3393,9 @@ const ITEMS={sword:{name:()=>S.ember?'Ember Sword':S.dmgMul>=2?'Tide Sword':'Swo
 const icon=id=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="#fff">'+ICON[id]+'</svg>';
 const ok=id=>id&&ITEMS[id]&&ITEMS[id].has();
 function slotHTML(id){return ok(id)?icon(id)+'<span class="al">'+ITEMS[id].name()+'</span>':'<span class="al" style="font-size:24px">+</span>'}
-function useSlot(id,src){if(!S.playing||S.cut||S.menu)return;if(S.aim)return;if(src&&ok(id)&&(id==='bow'||id==='water'||id==='bombs'||id==='hook')){aimStart(id,src);return}if(S.holdBomb){bombRelease();return}if(S.carry){gauntThrow();return}
+function useSlot(id,src){if(!S.playing||S.cut||S.menu||S.itemPose)return;if(S.aim)return;if(src&&ok(id)&&(id==='bow'||id==='water'||id==='bombs'||id==='hook')){aimStart(id,src);return}if(S.holdBomb){bombRelease();return}if(S.carry){gauntThrow();return}
   if(!ok(id)){if(S.prologueDone)openBag();return}
-  if(id==='sword'){if(S.guardOn||S.itemPose)return;if(atk.m){atk.queued=true;return}startSwing()}
+  if(id==='sword'){if(S.guardOn)return;if(atk.m){atk.queued=true;return}startSwing()}
   else if(id==='lantern'){if(!(S.lanT>0))useStart('lantern',.7);lanternUse()}else if(id==='bombs')bombUse();else if(id==='hook'){if(!S.hookBusy)useStart('hook',.6);fireHook()}
   else if(id==='bow'){if(S.arT>0||(S.useK&&S.useK.k==='bow'))return;useStart('bow',.5);S.arT=.5;setTimeout(()=>{if(S.playing&&!S.cut){S.arT=0;fireArrow()}},210)}else if(id==='gaunt')gauntUse();else if(id==='water'){if(!(S.wT>0))useStart('water',.62);sprayWater()}}
 function pressB(){if(!S.playing||S.cut||S.menu||D.choice||!$('talk').hidden)return;if(S.eqB!=='shield')useSlot(S.eqB,'B')}
@@ -5398,7 +5401,7 @@ function pipAnim(dt,time){rig.head.rotation.z=0;if(rig.hat)rig.hat.rotation.z=0;
     rollOuter.scale.set(1+b*.1,1-b*.14,1+b*.1);rig.body.rotation.x+=b*.25;rig.head.rotation.x-=b*.15;rig.legs.forEach((l,i)=>l.rotation.x+=(i?.3:-.3)*b)}
   else rollOuter.scale.set(1,1,1);
   if(S.poseFn){S.poseFn(dt,time);return}
-  if(S.itemPose){setArm(armR,[-.13,1.02,.14]);setArm(armL,[.13,1.02,.14]);rig.head.rotation.x=-.18;rig.body.position.y+=.03;pipIdle.t=0;S.cheer=0;return}
+  if(S.itemPose){liftPose();pipIdle.t=0;S.cheer=0;return}
   if(S.cheer>0&&!S.lie){S.cheer-=dt;const k=Math.sin(Math.min(1,(1.3-S.cheer)/.25)*Math.PI/2)*(S.cheer<.25?S.cheer/.25:1);setArm(armR,[-.36,.64+.34*k,.05]);setArm(armL,[.36,.64+.34*k,.05]);rig.body.position.y+=Math.abs(Math.sin((1.3-S.cheer)*9))*.08*k;rig.head.rotation.x-=.15*k}
   if(onLogTop(hero.position.x,hero.position.z)){const k=Math.min(1,(S.logK=(S.logK||0)+dt*7));const sw=Math.sin(time*(S.moving?4.5:2.2));
     rig.body.position.y+=.5*k;rig.body.rotation.z=sw*.13*k;rig.head.rotation.z-=sw*.08*k;setArm(armR,[-.62,.7+sw*.08,.05]);setArm(armL,[.62,.7-sw*.08,.05]);
@@ -5978,7 +5981,7 @@ function rainTick(dt){const on=!!S.raining&&!S.dun&&!S.inside&&!S.room&&!S.cut;R
 
 /* ---------- item get: Pip lifts each new treasure high over his head with both hands, light rays behind it, a fanfare ---------- */
 function itemModel(id){const g=new T.Group(),M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.35,metalness:.2},o)),add=(geo,m,x,y,z,sx,sy,sz)=>{const q=new T.Mesh(geo,m);q.position.set(x,y,z);q.scale.set(sx,sy,sz);g.add(q);return q};
-  const gold=M(0xffc83d,{metalness:.6}),steel=M(0xdfe8f0,{metalness:.7,roughness:.2}),wood=M(0x8a5a36,{metalness:0});
+  const gold=M(0xffc83d,{metalness:.6}),steel=M(0xdfe8f0,{metalness:.5,roughness:.2,emissive:0x8a9bb0,emissiveIntensity:.55}),wood=M(0x8a5a36,{metalness:0});
   if(id==='sword'||id==='tide'||id==='ember'){add(G.box,id==='ember'?M(0xff7a3a,{emissive:0xc03a10,emissiveIntensity:.6}):id==='tide'?M(0x7fd8ff,{emissive:0x2a8ab8,emissiveIntensity:.4}):steel,0,.35,0,.12,.9,.04);add(G.cone,steel,0,.85,0,.12,.14,.04);add(G.box,gold,0,-.12,0,.42,.07,.09);add(G.box,M(0x5a3418),0,-.3,0,.07,.28,.07);add(G.ball,gold,0,-.46,0,.1,.1,.1)}
   else if(id==='shield'){add(G.cyl,wood,0,0,0,.7,.08,.7).rotation.x=Math.PI/2;add(G.cyl,gold,0,0,.05,.74,.03,.74).rotation.x=Math.PI/2;add(G.ball,gold,0,0,.06,.16,.16,.08);add(G.box,M(0xb8443a),0,0,.05,.1,.68,.02)}
   else if(id==='lantern'){add(G.cyl,M(0x2c3440),0,.3,0,.3,.06,.3);add(G.box,M(0xffd98a,{emissive:0xffa040,emissiveIntensity:1}),0,0,0,.26,.42,.26);for(const x of[-1,1])for(const z of[-1,1])add(G.box,M(0x2c3440),x*.14,0,z*.14,.04,.46,.04);add(G.cone,M(0x2c3440),0,.42,0,.34,.2,.34);const r=new T.Mesh(new T.TorusGeometry(.1,.02,6,14),M(0x2c3440));r.position.y=.6;g.add(r)}
@@ -5994,11 +5997,54 @@ function itemModel(id){const g=new T.Group(),M=(c,o={})=>new T.MeshStandardMater
 const IG_RAYS=(()=>{const g=new T.Group(),m=new T.MeshBasicMaterial({color:0xfff1b0,transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
   for(let i=0;i<10;i++){const r=new T.Mesh(new T.PlaneGeometry(.18,1.6),m);r.geometry.translate(0,.8,0);r.rotation.z=i/10*Math.PI*2;g.add(r)}g.visible=false;scene.add(g);return g})();
 function itemFanfare(){[[523,.14],[659,.14],[784,.14],[1047,.4],[988,.14],[1047,.55]].reduce((t,[f,d])=>{setTimeout(()=>beep(f,d+.05,'triangle'),t*1000);return t+d},0)}
-function itemGet(id,name){S.itemPose=true;S.face=0;const m=itemModel(id),p=hero.position;scene.add(m);IG_RAYS.visible=true;itemFanfare();if(name)banner(name);flash('#fff6d0');
-  for(let i=0;i<8;i++)setTimeout(()=>spark(p.x+(Math.random()-.5)*1.2,p.z+.2,0xfff1b0),i*90);
-  const t0=performance.now();return new Promise(res=>{const step=()=>{const k=Math.min(1,(performance.now()-t0)/350),h=hero.position,y=h.y+1.5+.45*ease(k);
-      m.position.set(h.x,y,h.z+.15);m.rotation.y=Math.sin(performance.now()/600)*.35;IG_RAYS.position.set(h.x,y,h.z-.05);IG_RAYS.quaternion.copy(cam.quaternion);IG_RAYS.rotateZ(performance.now()/1500);IG_RAYS.scale.setScalar(.6+.4*ease(k));
-      S.face=0;if(performance.now()-t0>1900&&$('talk').hidden){scene.remove(m);IG_RAYS.visible=false;S.itemPose=false;res();return}requestAnimationFrame(step)};step()})}
+/* Pip's arms are too short to reach over his big head, so the lift draws its own long arms: sleeve, bracer and glove */
+const UPARMS=(()=>{const g=new T.Group();g.visible=false;rig.body.add(g);
+  const arms=[-1,1].map(side=>{const seg=(col,r)=>{const q=new T.Group();part(q,'cyl',col,0,.5,0,r,1,r);g.add(q);return q},ball=(col,r)=>{const q=new T.Group();part(q,'ball',col,0,0,0,r,r,r);g.add(q);return q};
+    return{side,up:seg(0xf7b51e,.14),fore:seg(0x7a4a2c,.135),sho:ball(0xf7b51e,.17),el:ball(0xf0b830,.15),hand:ball(skin,.17)}});
+  return{g,arms}})();
+/* hand height and spread along the lift: rest, reach down, at the chest, out round the head, overhead */
+const UPARM_KEYS=[[0,.27,.42,.08],[.34,.2,.34,.4],[.56,.24,.66,.52],[.74,.7,1.3,.34],[.94,0,1.92,.1],[1.06,0,2.02,.08],[1.2,0,1.94,.1]];
+function liftAt(t,grip){const K=UPARM_KEYS;let i=0;while(i<K.length-2&&t>K[i+1][0])i++;
+  const a=K[i],b=K[i+1],k=ease(Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0])))),X=q=>q[1]||grip;
+  return{x:X(a)+(X(b)-X(a))*k,y:a[2]+(b[2]-a[2])*k,z:a[3]+(b[3]-a[3])*k}}
+function liftBone(o,a,b){const d=b.clone().sub(a),len=d.length();o.position.copy(a);o.quaternion.setFromUnitVectors(UP,d.normalize());o.scale.set(1,len,1)}
+function liftVis(on){UPARMS.g.visible=on;for(const a of[armR,armL])a.upper.visible=a.fore.visible=a.hand.visible=!on}
+/* called from pipAnim every frame while the item is held up */
+function liftPose(){const L=S.lift;if(!L)return;
+  const now=performance.now(),el=(now-L.t0)/1000,t=L.down?Math.max(0,1.2*(1-(now-L.down)/380)):Math.min(1.2,el),h=liftAt(t,L.grip);
+  const crouch=t<.56?Math.sin(Math.min(1,t/.56)*Math.PI):0,rise=sm(Math.min(1,Math.max(0,(t-.56)/.38))),hop=t>.9&&t<1.2?Math.sin((t-.9)/.3*Math.PI):0;
+  const bob=el>1.2&&!L.down?Math.sin((el-1.2)*3)*.018:0;
+  rig.body.position.y+=-.13*crouch+.07*hop+bob;rig.body.rotation.x+=.34*crouch-.07*rise;rig.head.rotation.x+=.2*crouch-.16*rise;
+  rollOuter.scale.set(1+.07*crouch-.04*hop,1-.09*crouch+.07*hop,1+.07*crouch-.04*hop);
+  rig.legs.forEach((l,i)=>{l.rotation.x=(i?.1:-.1)*crouch;l.position.x=(i?1:-1)*(.13+.06*Math.max(crouch,rise))});
+  liftVis(true);
+  for(const A of UPARMS.arms){const s=A.side,sh=new T.Vector3(s*.24,.66,0),hand=new T.Vector3(s*h.x,h.y+bob,h.z);
+    const elbow=sh.clone().add(hand).multiplyScalar(.5);elbow.x+=s*(.1+.46*rise);elbow.y-=.08*(1-rise);
+    liftBone(A.up,sh,elbow);liftBone(A.fore,elbow,hand);A.sho.position.copy(sh);A.el.position.copy(elbow);A.hand.position.copy(hand)}
+  eyesShut(t>.34&&t<.82&&!L.down);
+  /* the treasure rides on the hands */
+  const m=L.m,grow=sm(Math.min(1,t/.34));m.scale.setScalar(Math.max(.01,L.size*grow));
+  hero.updateMatrixWorld(true);
+  const w=rig.body.localToWorld(new T.Vector3(0,h.y+bob-.03-L.low*L.size*grow*rise,h.z));m.position.copy(w);
+  m.rotation.y=(1-rise)*-Math.PI*2+(el>1.2?Math.sin((el-1.2)*1.6)*.4:0);
+  const show=t>.9&&!L.down;IG_RAYS.visible=show;
+  if(show){const k=Math.min(1,(el-.9)/.3);IG_RAYS.position.set(w.x,w.y+L.mid*L.size,w.z-.25);IG_RAYS.quaternion.copy(cam.quaternion);IG_RAYS.rotateZ(now/1500);IG_RAYS.scale.setScalar((.5+.55*ease(k))*(1+Math.sin(now/170)*.04))}
+  if(show&&!L.burst){L.burst=true;flash('#fff6d0');sfx('portal',.35,0,1.8);for(let i=0;i<7;i++){const a=i/7*Math.PI*2;spark(w.x+Math.cos(a)*.7,w.z+Math.sin(a)*.35,0xfff1b0)}}
+  if(show&&now>L.glint){L.glint=now+260;puff(w.x+(Math.random()-.5)*1.1,w.y+Math.random()*.9,w.z+.2,1,0xfff1b0)}}
+function itemGet(id,name){if(S.lift)S.lift.end();
+  const m=itemModel(id);scene.add(m);m.scale.setScalar(.01);
+  const bx=new T.Box3().setFromObject(itemModel(id)),wide=bx.max.x-bx.min.x,size=Math.min(1.1,1/(bx.max.y-bx.min.y)); /* tall things like swords shrink to stay on screen */
+  S.itemPose=true;S.face=0;S.moving=false;S.mvx=S.mvz=0;S.jump=0;S.rollT=0;S.cheer=0;hero.position.y=S.fy||0;rig.legs.forEach(l=>l.rotation.x=0);
+  const L=S.lift={m,size,low:bx.min.y,mid:(bx.min.y+bx.max.y)/2,grip:Math.min(.3,Math.max(.13,wide*.36)),t0:performance.now(),down:0,burst:false,glint:0};
+  $('banner').classList.add('high');if(name)banner(name);sfx('hup',.5);
+  setTimeout(()=>{if(S.lift===L)itemFanfare()},480);
+  return new Promise(res=>{let done=false;
+    L.end=()=>{if(done)return;done=true;scene.remove(m);IG_RAYS.visible=false;S.itemPose=false;S.lift=null;liftVis(false);eyesShut(false);
+      rollOuter.scale.set(1,1,1);rig.legs.forEach((l,i)=>{l.rotation.x=0;l.position.x=(i?1:-1)*.13});$('banner').classList.remove('high');res()};
+    const step=()=>{if(done)return;const now=performance.now();S.face=0;
+      if(!L.down&&now-L.t0>2800&&$('talk').hidden)L.down=now;
+      if(L.down&&now-L.down>400){L.end();return}
+      requestAnimationFrame(step)};step()})}
 
 /* tutorial helpers: a pulsing ring on the button to press, Garrick's padded training balls, and a ! over his head */
 function hintBtn(id){document.querySelectorAll('.hintp').forEach(e=>e.classList.remove('hintp'));if(id&&$(id))$(id).classList.add('hintp')}
