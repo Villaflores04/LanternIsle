@@ -117,6 +117,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -1288,8 +1289,8 @@ function movePose(p){
   return{r:f('r'),d:f('d'),l:f('l'),v:i===0||i===keys.length-2?b.v.map((x,j)=>x+(c.v[j]-x)*k):b.v.map((x,j)=>x+(c.v[j]-x)*k)}}
 /* two-bone solve: returns where the elbow and fist end up */
 function solve(arm,target){
-  const u=V3(target).sub(arm.shoulder),d=Math.max(.08,Math.min(ARM*2-.002,u.length()));u.normalize();
-  const n=arm.pole.clone().addScaledVector(u,-arm.pole.dot(u)).normalize(),a=d/2,h=Math.sqrt(Math.max(0,ARM*ARM-a*a));
+  const len=arm.len||ARM,u=V3(target);if(arm.old)u.sub(arm.old).multiplyScalar(arm.k).add(arm.shoulder);u.sub(arm.shoulder);const d=Math.max(.08,Math.min(len*2-.002,u.length()));u.normalize(); /* poses are written for the built-in arms; resized for the model's */
+  const n=arm.pole.clone().addScaledVector(u,-arm.pole.dot(u)).normalize(),a=d/2,h=Math.sqrt(Math.max(0,len*len-a*a));
   return{elbow:arm.shoulder.clone().addScaledVector(u,a).addScaledVector(n,h),hand:arm.shoulder.clone().addScaledVector(u,d)}}
 function setArm(arm,target){const k=solve(arm,target);
   arm.upper.position.copy(arm.shoulder);arm.upper.quaternion.setFromUnitVectors(DOWN,k.elbow.clone().sub(arm.shoulder).normalize());
@@ -1705,7 +1706,7 @@ function frame(now){
 
   }
   if(!S.playing)S.moving=false;
-  animateHero(time);pipAnim(dt,time);boatTick(time);twTick(dt,time);mistTick(dt,time);moveDust(dt);orbTrailTick(dt);ambientTick(dt,time);musicTick(dt);stepTick(dt);lifeTick(dt,time);hpTick(dt,time);catTick(dt,time);strollTick(dt,time);kdTick(dt,time);kiteTick();rainTick(dt);ambSoundTick(dt,time);if((time*4|0)%4===0)tipCheck();vyTick(dt,time);beamTick(dt);
+  animateHero(time);pipAnim(dt,time);pipSkin(dt);boatTick(time);twTick(dt,time);mistTick(dt,time);moveDust(dt);orbTrailTick(dt);ambientTick(dt,time);musicTick(dt);stepTick(dt);lifeTick(dt,time);hpTick(dt,time);catTick(dt,time);strollTick(dt,time);kdTick(dt,time);kiteTick();rainTick(dt);ambSoundTick(dt,time);if((time*4|0)%4===0)tipCheck();vyTick(dt,time);beamTick(dt);
   for(let i=sparks.length-1;i>=0;i--){const q=sparks[i];q.t+=dt;const k=q.t/.22;q.m.scale.setScalar(.4+ease(Math.min(1,k))*1.4);q.m.quaternion.copy(cam.quaternion);q.m.material.opacity=1-k;
     if(k>=1){scene.remove(q.m);q.m.material.dispose();sparks.splice(i,1)}}
   smoke.forEach(q=>{const k=(time*.22+q.o)%1;q.p.position.set(q.x+k*.7,q.y+k*1.3-.45,q.z);q.p.scale.setScalar(.16+k*.34);q.p.material.opacity=.6*(1-k)});
@@ -6022,7 +6023,7 @@ function liftPose(){const L=S.lift;if(!L)return;
   rollOuter.scale.set(1+.07*crouch-.04*hop,1-.09*crouch+.07*hop,1+.07*crouch-.04*hop);
   rig.legs.forEach((l,i)=>{l.rotation.x=(i?.1:-.1)*crouch;l.position.x=(i?1:-1)*(.13+.06*Math.max(crouch,rise))});
   liftVis(true);
-  for(const A of UPARMS.arms){const s=A.side,sh=new T.Vector3(s*.24,.66,0),hand=new T.Vector3(s*h.x,h.y+bob,h.z);
+  for(const A of UPARMS.arms){const s=A.side,sh=PIPM.ready?(s<0?armR:armL).shoulder.clone():new T.Vector3(s*.24,.66,0),hand=new T.Vector3(s*h.x,h.y+bob,h.z);
     const elbow=sh.clone().add(hand).multiplyScalar(.5);elbow.x+=s*(.1+.08*rise);elbow.y-=.08*(1-rise);
     liftBone(A.up,sh,elbow);liftBone(A.fore,elbow,hand);A.sho.position.copy(sh);A.el.position.copy(elbow);A.hand.position.copy(hand)}
   eyesShut(t>.34&&t<.82&&!L.down);
@@ -6150,6 +6151,72 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY)}catch(_){}SAVE_DATA=n
   rb.onclick=e=>{e.stopPropagation();toggleMenu(false);ask('Chapters','Restore the save you had before loading a chapter?','Restore','Cancel').then(y=>{if(!y)return;try{localStorage.setItem(SAVE_KEY,bk);localStorage.removeItem(SAVE_KEY+'.backup');sessionStorage.setItem('lanternIsle.auto','1')}catch(_){}fade(1,'#0d1f2d');setTimeout(()=>{try{location.reload()}catch(_){}},250);setTimeout(()=>{try{location.href=location.href}catch(_){}},900)})};
   let auto=null;try{auto=sessionStorage.getItem('lanternIsle.auto');sessionStorage.removeItem('lanternIsle.auto')}catch(_){}
   if(auto&&SAVE_DATA)setTimeout(()=>{const c=$('cont');if(c&&!c.hidden)c.onclick()},350)}
+/* ---------- Pip's 3D model (models/pip.glb) ----------
+   The built-in Pip above still runs underneath as an unseen puppet: every pose the game gives it is copied onto the model's skeleton, so combat,
+   items and cutscenes work unchanged. If the file can't be loaded (or the page is opened with ?oldpip) the built-in Pip is shown as before. */
+const PIPM={ready:false,w:{walk:0,run:0},hurt:0,inv:0};
+function pipMerge(list,mat){const P=[],N=[],C=[],SI=[],SW=[],M=[[],[]],I=[];let base=0;
+  for(const s of list){const g=s.geometry,n=g.attributes.position.count,col=s.material.color.clone().convertLinearToSRGB().multiplyScalar(1.08),sw=g.attributes.skinWeight,k=sw.normalized?1/(sw.array instanceof Uint8Array?255:65535):1,dict=s.morphTargetDictionary||{};
+    for(let i=0;i<n;i++){const p=g.attributes.position,q=g.attributes.normal,j=g.attributes.skinIndex;P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(q.getX(i),q.getY(i),q.getZ(i));C.push(col.r,col.g,col.b);
+      SI.push(j.getX(i),j.getY(i),j.getZ(i),j.getW(i));SW.push(sw.getX(i)*k,sw.getY(i)*k,sw.getZ(i)*k,sw.getW(i)*k);
+      ['Blink','Smile'].forEach((name,m)=>{const a=dict[name]!==undefined&&g.morphAttributes.position[dict[name]];M[m].push(a?a.getX(i):0,a?a.getY(i):0,a?a.getZ(i):0)})}
+    if(g.index)for(let i=0;i<g.index.count;i++)I.push(base+g.index.getX(i));else for(let i=0;i<n;i++)I.push(base+i);base+=n}
+  const g=new T.BufferGeometry(),F=(a,n)=>new T.Float32BufferAttribute(a,n);g.setAttribute('position',F(P,3));g.setAttribute('normal',F(N,3));g.setAttribute('color',F(C,3));
+  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(SI,4));g.setAttribute('skinWeight',F(SW,4));g.setIndex(I);g.morphAttributes.position=[F(M[0],3),F(M[1],3)];g.morphTargetsRelative=true;
+  const m=new T.SkinnedMesh(g,mat);m.bind(list[0].skeleton,list[0].bindMatrix);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;return m}
+function pipBodyPos(o){return rig.body.worldToLocal(o.getWorldPosition(new T.Vector3()))}
+function pipParentQ(o){const q=new T.Quaternion();for(let p=o.parent;p&&p!==rig.body;p=p.parent)q.premultiply(p.quaternion);return q}
+/* rotate a bone by r, measured in the body's own directions */
+function pipTurn(b,r){const q=pipParentQ(b);b.quaternion.premultiply(q.clone().invert().multiply(r).multiply(q))}
+/* swing a bone so that its child lies in direction dir */
+function pipPoint(b,child,dir){const to=dir.clone().applyQuaternion(pipParentQ(b).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
+  b.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(from,to));b.updateWorldMatrix(false,true)}
+function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByName('mixamorig'+n);if(!b)throw new Error('missing bone '+n);return b};
+  const arms=['Right','Left'].map(s=>({up:B(s+'Arm'),fore:B(s+'ForeArm'),hand:B(s+'Hand')})),legs=[B('RightUpLeg'),B('LeftUpLeg')],head=B('Head');
+  const skins=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});const isHat=o=>{for(;o;o=o.parent)if(/^PipHat/.test(o.name))return true;return false};
+  const look=grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.02,skinning:true,morphTargets:true})); /* one material, shaded like the other characters: all of Pip draws in two goes */
+  root.updateMatrixWorld(true);
+  const meshes=[skins.filter(o=>!isHat(o)),skins.filter(isHat)].map(list=>{if(!list.length)return null;const m=pipMerge(list,look);list[0].parent.parent.add(m);return m});
+  skins.forEach(o=>o.parent.remove(o));
+  const bones=skins[0].skeleton.bones,rest=bones.map(b=>[b.position.clone(),b.quaternion.clone(),b.scale.clone()]);
+  const mixer=new T.AnimationMixer(root),act={};for(const n of['idle','walk','run','jump','hurt']){const c=gltf.animations.find(a=>a.name===n);if(!c)throw new Error('missing animation '+n);act[n]=mixer.clipAction(c);act[n].play();act[n].weight=n==='idle'?1:0}
+  rig.body.add(root);rig.body.updateWorldMatrix(true,true);
+  /* the game's arm solver now works with the model's shoulders and arm length (the hand target sits in the palm, just past the wrist) */
+  [armR,armL].forEach((a,i)=>{const n=arms[i],s=pipBodyPos(n.up),e=pipBodyPos(n.fore),h=pipBodyPos(n.hand);n.a=s.distanceTo(e);n.b=e.distanceTo(h);
+    a.old=a.shoulder.clone();a.shoulder=s;a.len=(n.a+n.b+.07)/2;a.k=a.len/ARM});
+  /* hide the built-in body by moving it to a layer the camera never draws; gear in his hands and on his back stays */
+  const hide=o=>o.traverse(m=>{if(m.isMesh)m.layers.set(31)});
+  [rig.head,rig.cape,...rig.legs,armR.upper,armR.fore,armL.upper,armL.fore,fist,openHand].forEach(hide);
+  /* the lift arms take the model's colours: bare upper arm, brown shoulder piece and bracer, dark glove */
+  for(const A of UPARMS.arms)for(const[g,col]of[[A.up,0xffd2a8],[A.fore,0x6e3d2c],[A.sho,0x6e3d2c],[A.el,0xffd2a8],[A.hand,0x3f2a20]])g.children.forEach(c=>c.material=mat(col));
+  for(const p of[rig.body,armR.hand,armL.hand])for(const c of p.children)if(c.isMesh&&c!==nock)c.layers.set(31);
+  Object.assign(PIPM,{ready:true,root,mixer,act,bones,rest,arms,legs,head,body:meshes[0],hat:meshes[1]})}
+/* called every frame, after the puppet has been posed */
+function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
+  P.bones.forEach((b,i)=>{const r=P.rest[i];b.position.copy(r[0]);b.quaternion.copy(r[1]);b.scale.copy(r[2])});
+  const mv=movers.find(m=>m.a.isH),sp=mv?mv.sp:Math.hypot(S.mvx||0,S.mvz||0),going=!atk.m&&!(S.rollT>0)&&(mv||(S.run&&S.moving)),ease_=Math.min(1,dt*12);
+  w.run+=((going&&sp>3?1:0)-w.run)*ease_;w.walk+=((going&&sp<=3?1:0)-w.walk)*ease_;
+  if(S.inv>P.inv+.3)P.hurt=.6;P.inv=S.inv||0;P.hurt=Math.max(0,P.hurt-dt);
+  const jump=S.jump>0?1:0,hurt=!jump&&P.hurt>0?1:0,gait=(1-jump)*(1-hurt);
+  A.run.weight=w.run*gait;A.walk.weight=w.walk*gait;A.idle.weight=Math.max(0,1-w.run-w.walk)*gait;A.jump.weight=jump;A.hurt.weight=hurt;
+  A.walk.timeScale=Math.max(.7,sp/2.4);P.mixer.update(dt);
+  if(jump){A.jump.time=(1-S.jump/.5)*A.jump.getClip().duration}if(hurt)A.hurt.time=.6-P.hurt;P.mixer.update(0);
+  /* remember the clean animation pose: the mixer only rewrites bones whose value changed, so it starts from here next frame */
+  P.bones.forEach((b,i)=>{const r=P.rest[i];r[0].copy(b.position);r[1].copy(b.quaternion);r[2].copy(b.scale)});
+  if(!going&&!jump)rig.legs.forEach((l,i)=>pipTurn(P.legs[i],new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),l.rotation.x)));
+  pipTurn(P.head,rig.head.quaternion);
+  rig.body.updateWorldMatrix(true,true);
+  const lift=S.lift&&UPARMS.g.visible;
+  [armR,armL].forEach((a,i)=>{const n=P.arms[i],sh=pipBodyPos(n.up),U=UPARMS.arms[i];let d1,d2;
+    if(lift){const e=U.el.position,h=U.hand.position;d1=e.clone().sub(sh);d2=h.clone().sub(e);n.up.scale.setScalar(.001)} /* the model's arms are too short to hold the treasure up: tuck them away and let the lift's own long arms show */
+    else{d1=a.fore.position.clone().sub(a.shoulder);d2=a.hand.position.clone().sub(a.fore.position)}
+    pipPoint(n.up,n.fore,d1);pipPoint(n.fore,n.hand,d2);
+    if(!lift)a.hand.position.copy(pipBodyPos(n.hand)).addScaledVector(d2.normalize(),.07)}); /* sword, shield and tools ride in the model's hands (not during the lift, or the shield would go up too) */
+  const blink=lids[0].visible?1:0,smile=(S.lift&&UPARMS.grin.visible)||S.cheer>0?1:0;
+  for(const m of[P.body,P.hat])if(m){m.morphTargetInfluences[0]=blink;m.morphTargetInfluences[1]=smile}
+  if(P.hat)P.hat.visible=rig.hat.visible}
+if(T.GLTFLoader&&!/[?&]oldpip\b/.test(location.search))new T.GLTFLoader().load('models/pip.glb',g=>{try{pipInstall(g)}catch(e){console.warn('models/pip.glb not used:',e)}},undefined,()=>{});
+
 hud();S.dirty=false;requestAnimationFrame(frame);
 window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
 })();
