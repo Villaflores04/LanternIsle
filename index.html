@@ -6232,7 +6232,7 @@ function vornInstall(gltf){const root=gltf.scene,v=boss.v,mixer=new T.AnimationM
   /* let the orb swell about its own centre */
   orb.geometry.computeBoundingBox();const c=orb.geometry.boundingBox.getCenter(new T.Vector3());orb.geometry.translate(-c.x,-c.y,-c.z);orb.position.add(c.multiply(orb.scale).applyQuaternion(orb.quaternion));
   const size=orb.scale.clone();
-  v.g.children.forEach(o=>o.visible=false);v.g.add(root);
+  v.g.children.forEach(o=>o.visible=false);root.scale.setScalar(1.5);v.g.add(root);
   v.orb={scale:{setScalar:s=>orb.scale.copy(size).multiplyScalar(s/.26)}}; /* .26 is the resting size the fight code uses */
   act.idle.play();Object.assign(VORNM,{ready:true,root,mixer,act,cur:'idle'})}
 /* called every frame, after the fight code */
