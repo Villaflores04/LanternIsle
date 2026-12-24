@@ -24,6 +24,6 @@ Works on phones (landscape recommended) and desktop.
 
 Progress saves automatically in the browser.
 
-Settings has an **RTX** switch (off by default): toy/vinyl surface shading, glossy water with shoreline foam, ambient occlusion, bloom and ACES tone mapping. No depth of field. It is shader work, not hardware ray tracing.
+Settings has an **RTX** switch (off by default): toy/vinyl surface shading, glossy reflective water with shoreline foam, ambient occlusion, bloom and ACES tone mapping. No depth of field. It is shader work, not hardware ray tracing.
 
-The switch cycles **Off, On, Ultra**. Ultra is for high-end devices: sea reflections, 4096 soft shadows every frame, finer ambient occlusion, 1.5x supersampling, sun rays and a glow around lamps and windows.
+With RTX on, the sea also mirrors the houses, trees, boats and Pip.
