@@ -1562,7 +1562,33 @@ const sparks=[],ringGeo=new T.RingGeometry(.28,.4,32);
 const starGeo=(()=>{const sh=new T.Shape();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?.12:i%4?.34:.6;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}return new T.ShapeGeometry(sh)})();
 function spark(x,z,color){for(const geo of[starGeo,ringGeo]){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,side:T.DoubleSide}));
   m.position.set(x,.6,z);scene.add(m);sparks.push({m,t:0})}}
-function jump(){if(S.playing&&!S.cut&&!S.itemPose&&!S.room&&S.jump<=0){S.jump=.5;S.jumped=true;sfx('hup',.45)}}
+/* a quick rise, a short float at the top and a faster drop. A press just before landing is remembered. */
+const JUP=.28,JDOWN=.24,JDUR=JUP+JDOWN,JH=1;
+function jumpHeight(left){const t=JDUR-left,u=t<JUP?1-t/JUP:(t-JUP)/JDOWN;return JH*Math.max(0,1-u*u)}
+function jump(){if(!S.playing||S.cut||S.itemPose||S.room||S.rollT>0)return;if(S.jump>0){if(S.jump<.14)S.jumpBuf=true;return}
+  S.jump=JDUR;S.landT=0;S.jumpBuf=false;S.jumped=true;sfx('hup',.45);puff(hero.position.x,(S.fy||0)+.08,hero.position.z,1,0xd8c8a8)}
+function jumpLand(){S.landT=.18;const p=hero.position;for(const s of[-.28,.28])puff(p.x+Math.cos(S.face)*s,(S.fy||0)+.05,p.z-Math.sin(S.face)*s,1,0xd8c8a8);if(S.jumpBuf){S.jumpBuf=false;jump()}}
+/* body, arms and legs for the jump and the landing, laid over whatever he was doing */
+function jumpPose(dt){const J=S.jp={air:0,thigh:[0,0],knee:[0,0],cape:0};rig.body.scale.set(1,1,1);
+  const air=S.jump>0,land=!air&&S.landT>0;if(!air&&!land)return;
+  const H=animateHero.H||{},free=!atk.m&&!H.busyR&&!H.busyL&&!S.useK,run=S.moving?1:0;
+  let w,r,l;
+  if(air){const t=JDUR-S.jump,up=t<JUP,f=up?0:sm(Math.min(1,(t-JUP)/JDOWN)),tuck=sm(Math.min(1,t/.11))*(1-.75*f),stretch=Math.max(0,1-t/.16);
+    J.air=1;w=sm(Math.min(1,t/.09));
+    rig.body.scale.set(1-.07*stretch,1+.11*stretch,1-.07*stretch);
+    rig.body.rotation.x+=(run?.2:.05)*(1-f)-.04*f;rig.head.rotation.x+=-.16*(1-f)+.14*f;
+    /* running jump: one knee leads and the other trails; standing jump: both tuck */
+    J.thigh=run?[-1.05*tuck-.2*f,.4*tuck-.3*f]:[-.7*tuck-.22*f,-.55*tuck-.18*f];
+    J.knee=run?[1.35*tuck+.2*f,.8*tuck+.25*f]:[1.2*tuck+.25*f,1*tuck+.2*f];
+    J.cape=.15+.8*f;
+    r=L3([-.54,.78,.14],[-.66,.66,-.02],f);l=L3([.54,.78,.14],[.66,.66,-.02],f);
+    if(run){r=L3(r,[-.52,.6,-.2],.6*(1-f));l=L3(l,[.5,.8,.3],.6*(1-f))}}
+  else{S.landT=Math.max(0,S.landT-dt);const k=S.landT/.18,b=Math.sin(Math.min(1,k*1.15)*Math.PI/2)*(run?.6:1);
+    w=b;rig.body.scale.set(1+.13*b,1-.17*b,1+.13*b);rig.body.rotation.x+=.14*b;rig.head.rotation.x+=.1*b;
+    J.thigh=[-.5*b,-.4*b];J.knee=[.8*b,.65*b];J.cape=.5*k;rig.body.position.y-=.02*b;
+    r=[-.52,.5,.18];l=[.52,.5,.18]}
+  if(free&&lastPose){setArm(armR,L3(lastPose.r,r,w*(armed?.5:1)));if(!(S.guard>.3))setArm(armL,L3(lastPose.l,l,w*(armed?.35:1))) /* gentler with sword and shield, so they stay clear of his face */}
+  rig.legs.forEach((leg,i)=>leg.rotation.x=J.thigh[i]+J.knee[i]*.35)}
 
 /* ---------- input ---------- */
 const keys={},stick={x:0,z:0,id:null};
@@ -1673,7 +1699,7 @@ function frame(now){
     rig.legs.forEach((l,i)=>l.rotation.x=(i?-step:step)*.8);
     rig.body.position.y=moving?Math.abs(step)*.05:Math.sin(time*2.4)*.012;S.moving=moving;
     tails.forEach((t,i)=>{t.rotation.x=(moving?.38:.02)+Math.sin(time*(moving?12:2)+i*2)*(moving?.09:.025)});
-    S.jump=Math.max(0,S.jump-dt);hero.position.y=Math.sin(S.jump/.5*Math.PI)*.9+S.fy;
+    const wasAir=S.jump>0;S.jump=Math.max(0,S.jump-dt);hero.position.y=jumpHeight(S.jump)+S.fy;if(wasAir&&!(S.jump>0))jumpLand();
     S.swing=Math.max(0,S.swing-dt);atk.since+=dt;
     if(atk.m){atk.t+=dt;const p=atk.t/atk.m.dur;
       if(!atk.done&&p>=.34){atk.done=true;strike()}
@@ -5401,14 +5427,15 @@ function pipAnim(dt,time){rig.head.rotation.z=0;if(rig.hat)rig.hat.rotation.z=0;
   if(S.rollEnd>0){S.rollEnd-=dt;const k=Math.max(0,S.rollEnd)/.22,b=Math.sin(k*Math.PI);
     rollOuter.scale.set(1+b*.1,1-b*.14,1+b*.1);rig.body.rotation.x+=b*.25;rig.head.rotation.x-=b*.15;rig.legs.forEach((l,i)=>l.rotation.x+=(i?.3:-.3)*b)}
   else rollOuter.scale.set(1,1,1);
-  if(S.poseFn){S.poseFn(dt,time);return}
-  if(S.itemPose){liftPose();pipIdle.t=0;S.cheer=0;return}
+  if(S.poseFn){rig.body.scale.set(1,1,1);S.jp=null;S.poseFn(dt,time);return}
+  if(S.itemPose){rig.body.scale.set(1,1,1);S.jp=null;S.landT=0;liftPose();pipIdle.t=0;S.cheer=0;return}
   if(S.cheer>0&&!S.lie){S.cheer-=dt;const k=Math.sin(Math.min(1,(1.3-S.cheer)/.25)*Math.PI/2)*(S.cheer<.25?S.cheer/.25:1);setArm(armR,[-.36,.64+.34*k,.05]);setArm(armL,[.36,.64+.34*k,.05]);rig.body.position.y+=Math.abs(Math.sin((1.3-S.cheer)*9))*.08*k;rig.head.rotation.x-=.15*k}
   if(onLogTop(hero.position.x,hero.position.z)){const k=Math.min(1,(S.logK=(S.logK||0)+dt*7));const sw=Math.sin(time*(S.moving?4.5:2.2));
     rig.body.position.y+=.5*k;rig.body.rotation.z=sw*.13*k;rig.head.rotation.z-=sw*.08*k;setArm(armR,[-.62,.7+sw*.08,.05]);setArm(armL,[.62,.7-sw*.08,.05]);
     if(S.moving)rig.legs.forEach((l,i)=>{l.rotation.x*=.5;l.rotation.z=(i?-1:1)*.06});pipIdle.t=0;return}else if(S.logK){S.logK=0;rig.body.rotation.z=0;rig.legs.forEach(l=>l.rotation.z=0)}
+  jumpPose(dt);
   /* idle: kicks in after a few quiet seconds, then cycles through little moments */
-  const H=animateHero.H||{},calm=S.playing&&!S.cut&&!S.menu&&!S.moving&&!atk.m&&!S.aim&&!S.lie&&!(S.guard>.3)&&!S.useK&&hero.position.y<.05&&$('talk').hidden&&!travelling&&S.hp>0;
+  const H=animateHero.H||{},calm=S.playing&&!S.cut&&!S.menu&&!S.moving&&!(S.landT>0)&&!atk.m&&!S.aim&&!S.lie&&!(S.guard>.3)&&!S.useK&&hero.position.y<.05&&$('talk').hidden&&!travelling&&S.hp>0;
   const I=pipIdle;
   if(!calm){I.t=0;if(I.a>=0){I.w=Math.max(0,I.w-dt*7);if(I.w<=0){if(IDLES[I.a].n==='stretch')eyesShut(false);I.a=-1}}}
   else{I.t+=dt;
@@ -6172,14 +6199,14 @@ function pipTurn(b,r){const q=pipParentQ(b);b.quaternion.premultiply(q.clone().i
 function pipPoint(b,child,dir){const to=dir.clone().applyQuaternion(pipParentQ(b).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
   b.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(from,to));b.updateWorldMatrix(false,true)}
 function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByName('mixamorig'+n);if(!b)throw new Error('missing bone '+n);return b};
-  const arms=['Right','Left'].map(s=>({up:B(s+'Arm'),fore:B(s+'ForeArm'),hand:B(s+'Hand')})),legs=[B('RightUpLeg'),B('LeftUpLeg')],head=B('Head');
+  const arms=['Right','Left'].map(s=>({up:B(s+'Arm'),fore:B(s+'ForeArm'),hand:B(s+'Hand')})),legs=[B('RightUpLeg'),B('LeftUpLeg')],knees=[B('RightLeg'),B('LeftLeg')],head=B('Head'),cape=[1,2,3].map(i=>root.getObjectByName('Cape'+i)).filter(Boolean);
   const skins=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});const isHat=o=>{for(;o;o=o.parent)if(/^PipHat/.test(o.name))return true;return false};
   const look=grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.02,skinning:true,morphTargets:true})); /* one material, shaded like the other characters: all of Pip draws in two goes */
   root.updateMatrixWorld(true);
   const meshes=[skins.filter(o=>!isHat(o)),skins.filter(isHat)].map(list=>{if(!list.length)return null;const m=pipMerge(list,look);list[0].parent.parent.add(m);return m});
   skins.forEach(o=>o.parent.remove(o));
   const bones=skins[0].skeleton.bones,rest=bones.map(b=>[b.position.clone(),b.quaternion.clone(),b.scale.clone()]);
-  const mixer=new T.AnimationMixer(root),act={};for(const n of['idle','walk','run','jump','hurt']){const c=gltf.animations.find(a=>a.name===n);if(!c)throw new Error('missing animation '+n);act[n]=mixer.clipAction(c);act[n].play();act[n].weight=n==='idle'?1:0}
+  const mixer=new T.AnimationMixer(root),act={};for(const n of['idle','walk','run','hurt']){const c=gltf.animations.find(a=>a.name===n);if(!c)throw new Error('missing animation '+n);act[n]=mixer.clipAction(c);act[n].play();act[n].weight=n==='idle'?1:0}
   rig.body.add(root);rig.body.updateWorldMatrix(true,true);
   /* the game's arm solver now works with the model's shoulders and arm length (the hand target sits in the palm, just past the wrist) */
   [armR,armL].forEach((a,i)=>{const n=arms[i],s=pipBodyPos(n.up),e=pipBodyPos(n.fore),h=pipBodyPos(n.hand);n.a=s.distanceTo(e);n.b=e.distanceTo(h);
@@ -6190,20 +6217,22 @@ function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByNa
   /* the lift arms take the model's colours: bare upper arm, brown shoulder piece and bracer, dark glove */
   for(const A of UPARMS.arms)for(const[g,col]of[[A.up,0xffd2a8],[A.fore,0x6e3d2c],[A.sho,0x6e3d2c],[A.el,0xffd2a8],[A.hand,0x3f2a20]])g.children.forEach(c=>c.material=mat(col));
   for(const p of[rig.body,armR.hand,armL.hand])for(const c of p.children)if(c.isMesh&&c!==nock)c.layers.set(31);
-  Object.assign(PIPM,{ready:true,root,mixer,act,bones,rest,arms,legs,head,body:meshes[0],hat:meshes[1]})}
+  Object.assign(PIPM,{ready:true,root,mixer,act,bones,rest,arms,legs,knees,cape,head,body:meshes[0],hat:meshes[1]})}
 /* called every frame, after the puppet has been posed */
 function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
   P.bones.forEach((b,i)=>{const r=P.rest[i];b.position.copy(r[0]);b.quaternion.copy(r[1]);b.scale.copy(r[2])});
   const mv=movers.find(m=>m.a.isH),sp=mv?mv.sp:Math.hypot(S.mvx||0,S.mvz||0),going=!atk.m&&!(S.rollT>0)&&(mv||(S.run&&S.moving)),ease_=Math.min(1,dt*12);
   w.run+=((going&&sp>3?1:0)-w.run)*ease_;w.walk+=((going&&sp<=3?1:0)-w.walk)*ease_;
   if(S.inv>P.inv+.3)P.hurt=.6;P.inv=S.inv||0;P.hurt=Math.max(0,P.hurt-dt);
-  const jump=S.jump>0?1:0,hurt=!jump&&P.hurt>0?1:0,gait=(1-jump)*(1-hurt);
-  A.run.weight=w.run*gait;A.walk.weight=w.walk*gait;A.idle.weight=Math.max(0,1-w.run-w.walk)*gait;A.jump.weight=jump;A.hurt.weight=hurt;
+  const J=S.jp||{air:0,thigh:[0,0],knee:[0,0],cape:0},air=J.air,hurt=!air&&P.hurt>0?1:0,gait=1-hurt;
+  A.run.weight=w.run*gait*(1-air);A.walk.weight=w.walk*gait*(1-air);A.idle.weight=air?1-hurt:Math.max(0,1-w.run-w.walk)*gait;A.hurt.weight=hurt; /* the jump is posed below, so it matches the height of the hop */
   A.walk.timeScale=Math.max(.7,sp/2.4);P.mixer.update(dt);
-  if(jump){A.jump.time=(1-S.jump/.5)*A.jump.getClip().duration}if(hurt)A.hurt.time=.6-P.hurt;P.mixer.update(0);
+  if(hurt)A.hurt.time=.6-P.hurt;P.mixer.update(0);
   /* remember the clean animation pose: the mixer only rewrites bones whose value changed, so it starts from here next frame */
   P.bones.forEach((b,i)=>{const r=P.rest[i];r[0].copy(b.position);r[1].copy(b.quaternion);r[2].copy(b.scale)});
-  if(!going&&!jump)rig.legs.forEach((l,i)=>pipTurn(P.legs[i],new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),l.rotation.x)));
+  const rx=a=>new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),a);
+  if(air||S.landT>0){P.legs.forEach((b,i)=>{pipTurn(b,rx(J.thigh[i]));pipTurn(P.knees[i],rx(J.knee[i]))});P.cape.forEach((b,i)=>pipTurn(b,rx(J.cape*(i?.3:.5))))}
+  else if(!going)rig.legs.forEach((l,i)=>pipTurn(P.legs[i],rx(l.rotation.x)));
   pipTurn(P.head,rig.head.quaternion);
   rig.body.updateWorldMatrix(true,true);
   const lift=S.lift&&UPARMS.g.visible;
