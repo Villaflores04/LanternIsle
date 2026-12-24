@@ -6154,7 +6154,8 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY)}catch(_){}SAVE_DATA=n
 /* ---------- Pip's 3D model (models/pip.glb) ----------
    The built-in Pip above still runs underneath as an unseen puppet: every pose the game gives it is copied onto the model's skeleton, so combat,
    items and cutscenes work unchanged. If the file can't be loaded (or the page is opened with ?oldpip) the built-in Pip is shown as before. */
-const PIPM={ready:false,w:{walk:0,run:0},hurt:0,inv:0};
+const PIPM={ready:false,w:{walk:0,run:0},hurt:0,inv:0,air:0};
+const PIP_AIR=[.3,.8]; /* the airborne part of the jump clip, in seconds: the crouch before and the landing after don't fit the game's quick hop */
 function pipMerge(list,mat){const P=[],N=[],C=[],SI=[],SW=[],M=[[],[]],I=[];let base=0;
   for(const s of list){const g=s.geometry,n=g.attributes.position.count,col=s.material.color.clone().convertLinearToSRGB().multiplyScalar(1.08),sw=g.attributes.skinWeight,k=sw.normalized?1/(sw.array instanceof Uint8Array?255:65535):1,dict=s.morphTargetDictionary||{};
     for(let i=0;i<n;i++){const p=g.attributes.position,q=g.attributes.normal,j=g.attributes.skinIndex;P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(q.getX(i),q.getY(i),q.getZ(i));C.push(col.r,col.g,col.b);
@@ -6179,7 +6180,8 @@ function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByNa
   const meshes=[skins.filter(o=>!isHat(o)),skins.filter(isHat)].map(list=>{if(!list.length)return null;const m=pipMerge(list,look);list[0].parent.parent.add(m);return m});
   skins.forEach(o=>o.parent.remove(o));
   const bones=skins[0].skeleton.bones,rest=bones.map(b=>[b.position.clone(),b.quaternion.clone(),b.scale.clone()]);
-  const mixer=new T.AnimationMixer(root),act={};for(const n of['idle','walk','run','jump','hurt']){const c=gltf.animations.find(a=>a.name===n);if(!c)throw new Error('missing animation '+n);act[n]=mixer.clipAction(c);act[n].play();act[n].weight=n==='idle'?1:0}
+  const mixer=new T.AnimationMixer(root),act={};for(const n of['idle','walk','run','jump','hurt']){const c=gltf.animations.find(a=>a.name===n);if(!c)throw new Error('missing animation '+n);if(n==='jump')c.tracks.forEach(t=>{if(/Hips\.position$/.test(t.name))for(let i=3;i<t.values.length;i++)t.values[i]=t.values[i%3]}); /* the game already lifts Pip, so the clip must not hop as well */
+    act[n]=mixer.clipAction(c);act[n].play();act[n].weight=n==='idle'?1:0}
   rig.body.add(root);rig.body.updateWorldMatrix(true,true);
   /* the game's arm solver now works with the model's shoulders and arm length (the hand target sits in the palm, just past the wrist) */
   [armR,armL].forEach((a,i)=>{const n=arms[i],s=pipBodyPos(n.up),e=pipBodyPos(n.fore),h=pipBodyPos(n.hand);n.a=s.distanceTo(e);n.b=e.distanceTo(h);
@@ -6197,13 +6199,16 @@ function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
   const mv=movers.find(m=>m.a.isH),sp=mv?mv.sp:Math.hypot(S.mvx||0,S.mvz||0),going=!atk.m&&!(S.rollT>0)&&(mv||(S.run&&S.moving)),ease_=Math.min(1,dt*12);
   w.run+=((going&&sp>3?1:0)-w.run)*ease_;w.walk+=((going&&sp<=3?1:0)-w.walk)*ease_;
   if(S.inv>P.inv+.3)P.hurt=.6;P.inv=S.inv||0;P.hurt=Math.max(0,P.hurt-dt);
-  const jump=S.jump>0?1:0,hurt=!jump&&P.hurt>0?1:0,gait=(1-jump)*(1-hurt);
-  A.run.weight=w.run*gait;A.walk.weight=w.walk*gait;A.idle.weight=Math.max(0,1-w.run-w.walk)*gait;A.jump.weight=jump;A.hurt.weight=hurt;
-  A.walk.timeScale=Math.max(.7,sp/2.4);P.mixer.update(dt);
-  if(jump){A.jump.time=(1-S.jump/.5)*A.jump.getClip().duration}if(hurt)A.hurt.time=.6-P.hurt;P.mixer.update(0);
+  const jumping=S.jump>0,air=P.air=Math.max(0,Math.min(1,P.air+(jumping?dt/.08:-dt/.12))),hurt=!jumping&&P.hurt>0?1:0,gait=(1-air)*(1-hurt);
+  A.run.weight=w.run*gait;A.walk.weight=w.walk*gait;A.idle.weight=Math.max(0,1-w.run-w.walk)*gait;A.jump.weight=air*(1-hurt);A.hurt.weight=hurt;
+  A.walk.timeScale=Math.max(.7,sp/2.4);
+  /* the jump pose follows the height of the hop; after landing it holds the last pose while it fades out */
+  A.jump.timeScale=0;A.jump.time=jumping?PIP_AIR[0]+(1-S.jump/.5)*(PIP_AIR[1]-PIP_AIR[0]):PIP_AIR[1];
+  if(hurt){A.hurt.timeScale=0;A.hurt.time=.6-P.hurt}
+  P.mixer.update(dt);
   /* remember the clean animation pose: the mixer only rewrites bones whose value changed, so it starts from here next frame */
   P.bones.forEach((b,i)=>{const r=P.rest[i];r[0].copy(b.position);r[1].copy(b.quaternion);r[2].copy(b.scale)});
-  if(!going&&!jump)rig.legs.forEach((l,i)=>pipTurn(P.legs[i],new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),l.rotation.x)));
+  if(!going&&!jumping)rig.legs.forEach((l,i)=>pipTurn(P.legs[i],new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),l.rotation.x*(1-air))));
   pipTurn(P.head,rig.head.quaternion);
   rig.body.updateWorldMatrix(true,true);
   const lift=S.lift&&UPARMS.g.visible;
