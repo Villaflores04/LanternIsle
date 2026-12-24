@@ -6174,7 +6174,7 @@ function pipPoint(b,child,dir){const to=dir.clone().applyQuaternion(pipParentQ(b
 function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByName('mixamorig'+n);if(!b)throw new Error('missing bone '+n);return b};
   const arms=['Right','Left'].map(s=>({up:B(s+'Arm'),fore:B(s+'ForeArm'),hand:B(s+'Hand')})),legs=[B('RightUpLeg'),B('LeftUpLeg')],head=B('Head');
   const skins=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});const isHat=o=>{for(;o;o=o.parent)if(/^PipHat/.test(o.name))return true;return false};
-  const look=grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.02,skinning:true,morphTargets:true})); /* one material, shaded like the other characters: all of Pip draws in two goes */
+  const look=grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.02,skinning:true,morphTargets:true,side:skins.some(o=>o.material.side===T.DoubleSide)?T.DoubleSide:T.FrontSide})); /* one material, shaded like the other characters: all of Pip draws in two goes */
   root.updateMatrixWorld(true);
   const meshes=[skins.filter(o=>!isHat(o)),skins.filter(isHat)].map(list=>{if(!list.length)return null;const m=pipMerge(list,look);list[0].parent.parent.add(m);return m});
   skins.forEach(o=>o.parent.remove(o));
