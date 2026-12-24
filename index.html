@@ -93,6 +93,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
     <div class="mr"><span>Vibration</span><button id="vibB">Vibration on</button></div>
     <div class="mr col"><span>Save slot <small style="font-weight:400">(switching reloads the game)</small></span><div class="seg"><button id="sl1">Slot 1</button><button id="sl2">Slot 2</button><button id="sl3">Slot 3</button></div></div>
     <div class="mr"><span>Graphics</span><button id="qual">Quality: 720p</button></div>
+    <div class="mr"><span>Enhanced shaders</span><button id="rtxB">RTX: Off</button></div>
     <div class="mr col"><span>Full screen</span><div class="seg"><button id="fsOff" class="on">Off</button><button id="fsPor">Portrait</button><button id="fsLan">Landscape</button></div></div>
     <div class="mr col"><span>Chapters <small style="font-weight:400">(loads the start of an act, replaces your save)</small></span><div class="chap" id="chaps"></div><button id="chRestore" hidden>Restore my previous save</button></div>
     <button id="mclose">Resume</button></div>
@@ -141,6 +142,102 @@ const sun=new T.DirectionalLight(0xfff0cf,.72);sun.castShadow=true;
 sun.shadow.mapSize.set(MOBILE&&quality!=='1080p'?1024:2048,MOBILE&&quality!=='1080p'?1024:2048);sun.shadow.bias=-.0008;
 Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:50});
 scene.add(sun,sun.target);
+/* ================= RTX MODE (Settings): toy/vinyl surfaces, glossy water and post-processing =================
+   "RTX" is the name of the switch; this is shader work, not hardware ray tracing. Off draws the game exactly as before.
+   There is no depth of field or tilt-shift anywhere: every pixel stays sharp, and only the bloom glow is blurred.
+   Parts: toyLit (surfaces, below), the uRtx branch of seaMat (water), and rtxRender (ambient occlusion, foam, bloom, ACES). */
+/* the look's fixed values: surface roughness, rim light, shadow tint, water speed and bloom strength */
+const RTX={on:false,rough:.34,rim:.5,tint:.6,water:1,bloom:.32};
+try{RTX.on=localStorage.getItem('lanternIsle.rtx')==='1'}catch(_){}
+const TOY={uRtx:{value:0},uToyRough:{value:.34},uToyRim:{value:.5},uToyTint:{value:.6},uToyDay:{value:1}};
+/* 1. toy/vinyl surface: added to every lit material, and switched by the uRtx uniform so nothing has to recompile */
+function toyLit(sh){Object.assign(sh.uniforms,TOY);
+  sh.fragmentShader=sh.fragmentShader
+    .replace('#include <common>','#include <common>\nuniform float uRtx,uToyRough,uToyRim,uToyTint,uToyDay;')
+    /* smooth painted-plastic sheen */
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,uToyRough,uRtx);')
+    /* warm sunlight, cool blue-violet shade, richer paint */
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    reflectedLight.indirectDiffuse*=mix(vec3(1.0),vec3(.80,.79,1.38),uRtx*uToyTint);
+    reflectedLight.directDiffuse*=mix(vec3(1.0),vec3(1.09,1.02,.90),uRtx);
+    reflectedLight.directSpecular=mix(reflectedLight.directSpecular,min(reflectedLight.directSpecular*1.3,vec3(.11)),uRtx); /* capped, so flat roofs keep their colour */`)
+    /* Fresnel rim: separates figures and props from the ground */
+    .replace('#include <envmap_fragment>',`#include <envmap_fragment>
+    {float fr=pow(1.0-clamp(dot(normal,geometry.viewDir),0.0,1.0),3.0);
+     outgoingLight+=uRtx*uToyRim*uToyDay*fr*(diffuseColor.rgb*.65+vec3(.16,.20,.30));}`)}
+T.MeshStandardMaterial.prototype.onBeforeCompile=toyLit;
+
+/* 3. post-processing */
+const rtxGL2=renderer.capabilities.isWebGL2,rtxOK=rtxGL2||!!renderer.extensions.get('WEBGL_depth_texture');
+let PP=null;
+function rtxSetup(){
+  const half=rtxGL2||renderer.extensions.get('OES_texture_half_float')?T.HalfFloatType:T.UnsignedByteType;
+  const rt=(type,depth)=>new T.WebGLRenderTarget(4,4,{type,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:!!depth,stencilBuffer:false});
+  const main=rt(half,true);main.depthTexture=new T.DepthTexture(4,4,T.UnsignedIntType);
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2)),qs=new T.Scene(),qc=new T.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;qs.add(quad);
+  const pass=(uniforms,frag)=>new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:'varying vec2 v;\n'+frag});
+  /* ambient occlusion from depth: darkens creases and the bases of props. Samples are taken in opposite pairs, so flat slopes stay clean */
+  const ao=pass({tD:{value:main.depthTexture},px:{value:new T.Vector2()},nf:{value:new T.Vector2(1,200)},scale:{value:1}},`
+    uniform sampler2D tD;uniform vec2 px,nf;uniform float scale;
+    float dist(vec2 u){float z=texture2D(tD,u).x*2.0-1.0;return 2.0*nf.x*nf.y/(nf.y+nf.x-z*(nf.y-nf.x));}
+    void main(){float d=dist(v),r=clamp(scale/d,3.0,48.0),a=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.0058))))*3.1416,occ=0.0;
+      for(int i=0;i<6;i++){float t=a+float(i)*.5236,k=.35+.65*fract(float(i)*.618);vec2 o=vec2(cos(t),sin(t))*px*r*k;
+        float d1=dist(v+o),d2=dist(v-o),diff=d-(d1+d2)*.5;occ+=smoothstep(.02,.3,diff)*(1.0-smoothstep(.8,1.8,abs(d-min(d1,d2))));}
+      gl_FragColor=vec4(vec3(clamp(1.0-occ/6.0*1.15,0.0,1.0)),1.0);}`);
+  const bright=pass({tC:{value:main.texture}},`
+    uniform sampler2D tC;
+    void main(){vec3 c=texture2D(tC,v).rgb;float l=max(c.r,max(c.g,c.b))*.4+dot(c,vec3(.2126,.7152,.0722))*.6;
+      if(!(l>=0.0&&l<64.0)){c=vec3(0.0);l=0.0;} /* a broken pixel would otherwise be smeared into a black block */
+      gl_FragColor=vec4(min(c,vec3(1.4))*smoothstep(.82,1.2,l),1.0);}`);
+  const blur=pass({tC:{value:null},dir:{value:new T.Vector2()}},`
+    uniform sampler2D tC;uniform vec2 dir;
+    void main(){vec3 c=texture2D(tC,v).rgb*.227;
+      c+=(texture2D(tC,v+dir*1.385).rgb+texture2D(tC,v-dir*1.385).rgb)*.316;
+      c+=(texture2D(tC,v+dir*3.231).rgb+texture2D(tC,v-dir*3.231).rgb)*.070;
+      gl_FragColor=vec4(c,1.0);}`);
+  const last=pass({tC:{value:main.texture},tD:{value:main.depthTexture},tA:{value:null},tB1:{value:null},tB2:{value:null},px:{value:new T.Vector2()},ax:{value:new T.Vector2()},
+      inv:{value:new T.Matrix4()},world:{value:new T.Matrix4()},uT:{value:0},uBloom:{value:.5}},`
+    uniform sampler2D tC,tD,tA,tB1,tB2;uniform vec2 px,ax;uniform mat4 inv,world;uniform float uT,uBloom;
+    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    vec3 worldAt(vec2 u){vec4 q=inv*vec4(u*2.0-1.0,texture2D(tD,u).x*2.0-1.0,1.0);return(world*vec4(q.xyz/q.w,1.0)).xyz;}
+    float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
+    vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
+    /* light anti-aliasing (the render target has none of its own) */
+    vec3 smoothEdges(){vec3 m=texture2D(tC,v).rgb,a=texture2D(tC,v+px*vec2(-.5,-.5)).rgb,b=texture2D(tC,v+px*vec2(.5,-.5)).rgb,c=texture2D(tC,v+px*vec2(-.5,.5)).rgb,d=texture2D(tC,v+px*vec2(.5,.5)).rgb;
+      float lm=lum(m),lo=min(lm,min(min(lum(a),lum(b)),min(lum(c),lum(d)))),hi=max(lm,max(max(lum(a),lum(b)),max(lum(c),lum(d))));
+      return hi-lo<.08?m:mix(m,(a+b+c+d)*.25,.7);}
+    void main(){vec3 c=smoothEdges();if(!(c.r+c.g+c.b>=0.0))c=texture2D(tC,v+px*2.0).rgb;
+      float ao=(texture2D(tA,v).r*2.0+texture2D(tA,v+ax).r+texture2D(tA,v-ax).r+texture2D(tA,v+vec2(ax.x,-ax.y)).r+texture2D(tA,v+vec2(-ax.x,ax.y)).r)/6.0;
+      c*=mix(vec3(.58,.56,.76),vec3(1.0),ao);
+      /* animated foam where anything solid crosses the sea's surface: shore, rocks, posts, hulls */
+      float z=texture2D(tD,v).x;
+      if(z<1.0){vec3 w=worldAt(v);
+        if(w.z>23.5&&w.z<80.0){float wave=-.135+sin(uT*1.7+w.x*1.9+w.z*1.3)*.022+(n(w.xz*5.0+uT*.7)-.5)*.05;
+          float slope=abs(worldAt(v+vec2(0.0,px.y*2.0)).y-worldAt(v-vec2(0.0,px.y*2.0)).y)+abs(worldAt(v+vec2(px.x*2.0,0.0)).y-worldAt(v-vec2(px.x*2.0,0.0)).y);
+          float foam=smoothstep(.012,.045,slope)*(1.0-smoothstep(.018,.05,abs(w.y-wave)))*(.55+.45*smoothstep(.35,.7,n(w.xz*8.0-uT*.9)));
+          c=mix(c,vec3(.96,1.0,1.0),foam*.85);}}
+      /* soft warm bloom */
+      c+=(texture2D(tB1,v).rgb*.55+texture2D(tB2,v).rgb*.8)*vec3(1.0,.86,.66)*uBloom;
+      /* gentle ACES in linear light, then warmth and vibrance */
+      vec3 lin=pow(max(c,0.0),vec3(2.2));c=mix(c,pow(aces(lin*1.08),vec3(1.0/2.2)),.7);
+      float g=lum(c),sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(g),c,1.0+.28*(1.0-sat));
+      c*=vec3(1.025,1.0,.965);
+      gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`);
+  return{main,a:rt(T.UnsignedByteType),b1:rt(half),b2:rt(half),t1:rt(half),t2:rt(half),quad,qs,qc,ao,bright,blur,last,size:new T.Vector2(),w:0,h:0}}
+function rtxDraw(mat,target){PP.quad.material=mat;renderer.setRenderTarget(target);renderer.render(PP.qs,PP.qc)}
+function rtxRender(){
+  const P=PP||(PP=rtxSetup());renderer.getDrawingBufferSize(P.size);const w=P.size.x,h=P.size.y;
+  if(w!==P.w||h!==P.h){P.w=w;P.h=h;const sz=(t,d)=>t.setSize(Math.max(1,w/d|0),Math.max(1,h/d|0));P.main.setSize(w,h);sz(P.a,2);sz(P.b1,4);sz(P.t1,4);sz(P.b2,8);sz(P.t2,8)}
+  TOY.uToyDay.value=Math.min(1,hemi.intensity/.66);
+  renderer.setRenderTarget(P.main);renderer.render(scene,cam);
+  const A=P.ao.uniforms;A.px.value.set(1/w,1/h);A.nf.value.set(cam.near,cam.far);A.scale.value=.32*cam.projectionMatrix.elements[5]*h*.5;rtxDraw(P.ao,P.a);
+  const B=P.blur.uniforms,glow=(tex,out,tmp)=>{B.tC.value=tex;B.dir.value.set(1/out.width,0);rtxDraw(P.blur,tmp);B.tC.value=tmp.texture;B.dir.value.set(0,1/out.height);rtxDraw(P.blur,out)};
+  rtxDraw(P.bright,P.b1);glow(P.b1.texture,P.b1,P.t1);glow(P.b1.texture,P.b2,P.t2);
+  const L=P.last.uniforms;L.tA.value=P.a.texture;L.tB1.value=P.b1.texture;L.tB2.value=P.b2.texture;L.px.value.set(1/w,1/h);L.ax.value.set(1.5/w,1.5/h);
+  L.inv.value.copy(cam.projectionMatrix).invert();L.world.value.copy(cam.matrixWorld);L.uT.value=waterT.value;L.uBloom.value=RTX.bloom;rtxDraw(P.last,null)}
+function rtxApply(){const on=RTX.on&&rtxOK;TOY.uRtx.value=on?1:0;TOY.uToyRough.value=RTX.rough;TOY.uToyRim.value=RTX.rim;TOY.uToyTint.value=RTX.tint;
+  const b=document.getElementById('rtxB');b.textContent=!rtxOK?'RTX not supported':on?'RTX: On':'RTX: Off';b.disabled=!rtxOK}
 function applyQuality(){pixelBase=qRatio();pixelCap=pixelBase+.01;if(quality!=='Auto'||pixelNow>pixelBase)pixelNow=pixelBase;renderer.setPixelRatio(pixelNow);
   const sz=MOBILE&&quality!=='1080p'?1024:2048;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
   const b=document.getElementById('qual');if(b)b.textContent='Quality: '+quality}
@@ -173,7 +270,7 @@ layout();
 const mats={};
 
 /* ---------- surface detail for every solid prop: fine world-space grain, soft colour variation and contact shading near the ground ---------- */
-const GRAIN={key:'grain1',on:function(sh){sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvWP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
+const GRAIN={key:'grain1',on:function(sh){toyLit(sh);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvWP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;float gh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}float gn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}')
     .replace('#include <color_fragment>','#include <color_fragment>\n{float g1=gn(vWP*9.0);diffuseColor.rgb*=.965+.07*g1;}')}};
 function grainify(m){if(m&&m.isMeshStandardMaterial&&!m.userData.grain){m.userData.grain=1;m.onBeforeCompile=GRAIN.on;m.customProgramCacheKey=()=>GRAIN.key}return m}
@@ -265,14 +362,15 @@ for(let z=0;z<H;z++)for(let x=0;x<W;x++){if(x>=QX-10)break;if(!land[z][x])contin
 
 /* ---------- the sea (south side only) ---------- */
 const sea={uT:wind0()};function wind0(){return{value:0}}
-const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:sea,
+const waterT={value:0}; /* water has its own clock so Settings can change its speed */
+const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT,uRtx:TOY.uRtx},
   vertexShader:`uniform float uT;varying vec2 w;varying float vh;
   void main(){vec3 p=position;vec4 q=modelMatrix*vec4(p,1.0);w=q.xz;
     float d=w.y-(24.8+sin(w.x*.35)*.7+sin(w.x*.13+2.0)*.9);
     float a=smoothstep(.3,3.0,d),b=smoothstep(3.0,12.0,d);
     float hh=(sin(w.x*1.1+uT*1.4)+sin(w.y*1.6-uT*1.9))*.035*a+(sin(dot(w,vec2(.42,.9))*.9-uT*1.1)*.09+sin(dot(w,vec2(-.7,.5))*1.3+uT*1.5)*.05)*b;
     q.y+=hh;vh=hh;gl_Position=projectionMatrix*viewMatrix*q;}`,
-  fragmentShader:`${MOBILE?'#define LITE\n':''}uniform float uT;varying vec2 w;varying float vh;
+  fragmentShader:`${MOBILE?'#define LITE\n':''}uniform float uT,uRtx;varying vec2 w;varying float vh;
   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
   float web(vec2 p){vec2 q=p+vec2(n(p+uT*.25),n(p+7.0-uT*.2))*1.3;float a=n(q*1.3+uT*.15);return pow(1.0-abs(a*2.0-1.0),9.0);}
@@ -314,6 +412,22 @@ const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:se
     float line=.45*smoothstep(.86,.97,roll)*(1.0-smoothstep(.97,1.0,roll))*smoothstep(.4,.75,n(w*vec2(3.5,6.0)+uT*.3))*(1.0-smoothstep(1.5,4.5,d));
     float caps=smoothstep(.78,.92,n(w*.9+vec2(uT*.3,uT*.15)))*smoothstep(.65,.9,n(w*4.0-uT*.5))*smoothstep(4.0,9.0,d)*.55*smoothstep(.0,.1,vh+.02);
     float foam=clamp(rim+lace+line+caps,0.0,1.0);
+    /* RTX toy water: turquoise to rich blue, two scrolling ripple layers, hard glossy highlights */
+    if(uRtx>.5){
+      vec2 u1=w*1.5+vec2(uT*.45,uT*.25),u2=w*3.4+vec2(-uT*.35,uT*.55);
+      float r0=n(u1)*.65+n(u2)*.35;
+      float rx=n(u1+vec2(.12,0.0))*.65+n(u2+vec2(.27,0.0))*.35,rz=n(u1+vec2(0.0,.12))*.65+n(u2+vec2(0.0,.27))*.35;
+      vec3 TN=normalize(vec3((r0-rx)*2.2,1.0,(r0-rz)*2.2)),TV=normalize(cameraPosition-vec3(w.x,-.17,w.y)),TL=normalize(vec3(-.42,.84,.37));
+      c=mix(vec3(.50,.96,.84),vec3(.06,.76,.86),smoothstep(0.0,1.6,d));
+      c=mix(c,vec3(.03,.45,.84),smoothstep(1.2,6.0,d+wob));
+      c=mix(c,vec3(.03,.22,.62),smoothstep(6.0,18.0,d));
+      c*=.90+.22*r0;
+      c=mix(c,vec3(.72,.88,1.0),pow(1.0-max(dot(TN,TV),0.0),4.0)*.6);
+      float nh=max(dot(TN,normalize(TL+TV)),0.0);
+      c+=vec3(1.0,.96,.84)*(pow(nh,260.0)*1.1+pow(nh,60.0)*.07);
+      c+=web(w*1.25)*mix(.30,.03,smoothstep(.3,3.5,d));
+      alpha=mix(.34,.95,smoothstep(0.0,2.4,d));
+    }
     c=mix(c,vec3(.97,1.0,1.0),foam);alpha=max(alpha,foam*.96);
     #ifndef LITE
     float sp=smoothstep(.83,.95,n(w*4.0+vec2(uT*.7,-uT*.5)))*smoothstep(.7,.95,n(w*7.0-uT*.9));c+=sp*.55*(.4+spec);
@@ -685,7 +799,7 @@ for(let i=0;i<8;i++){const a=i*Math.PI/4+Math.PI/8,x=Math.round(OX+16.5+Math.cos
   if(h>1){const o=mesh(g,G.ball,new T.MeshStandardMaterial({color:0x9ff4ff,emissive:0x2fa9c9}),0,h+.5,0);o.scale.setScalar(.28)}}
 for(let z=9;z<=13;z++)for(let x=OX+6;x<=OX+10;x++)if(Math.hypot(x-OX-8,z-11)<2.3)solid[z][x]=true;
 const PX=OX+8,PZ=11,pondR=a=>2.48+Math.sin(a*3+1)*.17+Math.sin(a*5)*.1;
-const pondMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:sea.uT},
+const pondMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT},
   vertexShader:'varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:`uniform float uT;varying vec2 p;
   float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
@@ -763,7 +877,7 @@ function tuftGeo(){const pos=[],col=[],nor=[],root=new T.Color(0x559c35),tip=new
     for(const o of[[0,1,2],[1,0,2]])for(const v of o){pos.push(...p[v]);col.push(k[v].r,k[v].g,k[v].b);nor.push(0,1,0)}}
   const g=new T.BufferGeometry();for(const[n,d]of[['position',pos],['color',col],['normal',nor]])g.setAttribute(n,new T.Float32BufferAttribute(d,3));return g}
 const grassMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.8});
-grassMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,wind);
+grassMat.onBeforeCompile=sh=>{toyLit(sh);Object.assign(sh.uniforms,wind);
   sh.vertexShader='uniform float uT;uniform vec3 uHero;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   vec3 root=instanceMatrix[3].xyz;float k=position.y*3.0;
   transformed.x+=sin(uT*1.8+root.x*.7+root.z*.5)*.07*k;
@@ -855,7 +969,7 @@ const SPECIES={
   rust:{seed:31,dark:0x6e231f,mid:0xbc432a,light:0xf08a3c},
   gold:{seed:47,dark:0xb06a14,mid:0xeaa826,light:0xffe56a,bark:0xcfc4b0}};
 const treeMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.78});
-treeMat.onBeforeCompile=sh=>{sh.uniforms.uT=wind.uT;sh.uniforms.uHero=wind.uHero;
+treeMat.onBeforeCompile=sh=>{toyLit(sh);sh.uniforms.uT=wind.uT;sh.uniforms.uHero=wind.uHero;
   sh.fragmentShader='varying float vSee;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
   if(vSee*.72>fract(52.98*fract(dot(floor(gl_FragCoord.xy*.5),vec2(.06711,.00584)))))discard;`);
   sh.vertexShader='uniform float uT;uniform vec3 uHero;varying float vSee;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -1607,6 +1721,8 @@ $('jmp').onpointerdown=e=>{e.preventDefault();jump()};
 aimBtn('grd','B',()=>{S.holdB=true;pressB()},()=>{S.holdB=false;if(S.aim&&S.aim.src==='B')aimRelease()});
 $('skip').onclick=e=>{e.target.blur();if(S.train)S.skipTrain=true;else S.skip=true;closeTalk()};
 $('qual').onclick=e=>{quality=QORDER[(QORDER.indexOf(quality)+1)%QORDER.length];try{localStorage.setItem('lanternIsle.quality',quality)}catch(_){}applyQuality();renderer.setSize(box.clientWidth,box.clientHeight);e.target.blur()};
+$('rtxB').onclick=e=>{RTX.on=!RTX.on;rtxApply();try{localStorage.setItem('lanternIsle.rtx',RTX.on?'1':'0')}catch(_){}e.target.blur()};
+rtxApply();
 $('mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Sound off':'Sound on';e.target.blur()};
 $('musV').value=Math.round(VOL.m*100);$('sfxV').value=Math.round(VOL.s*100);$('vibB').textContent=VOL.vib?'Vibration on':'Vibration off';
 $('musV').oninput=e=>{VOL.m=e.target.value/100;saveVol()};$('sfxV').oninput=e=>{VOL.s=e.target.value/100;saveVol()};
@@ -1658,7 +1774,7 @@ function frame(now){
   const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut&&!S.itemPose;S.run=run;
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
   if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz<-2.5&&Math.abs(lx-3.2)<.75)S.exitRoom=true}
-  sea.uT.value=time;boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
+  sea.uT.value=time;waterT.value+=dt*(RTX.on?RTX.water:1);boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
   if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<.6&&Math.abs(hx-(SX+24))<1.6)travel('grey')}}
   leaves.forEach((m,i)=>{m.visible=camAt.x>60&&camAt.x<150;if(!m.visible)return;const k=(time*.12+i*.137)%1;m.position.set(camAt.x+((i*7.31)%18)-9+Math.sin(time+i)*.6,4*(1-k),camAt.z+((i*3.77)%14)-8);m.rotation.set(time*2+i,time+i,time*1.5)});
   if(run){
@@ -1726,7 +1842,7 @@ function frame(now){
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
   if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
-  renderer.render(scene,cam);
+  if(RTX.on&&rtxOK)rtxRender();else{renderer.setRenderTarget(null);renderer.render(scene,cam)}
 }
 let globalBake=null;
 /* ---------- build-time optimisation: fewer draw calls, less work per frame ---------- */
@@ -2635,7 +2751,7 @@ function mergeBoxes(list){const P=[],N=[],C=[],I=[],col=new T.Color(),m=new T.Ma
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));
   g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setIndex(I);return g}
 function ditherMat(){const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.7});
-  m.onBeforeCompile=sh=>{sh.uniforms.uFade=FADE;
+  m.onBeforeCompile=sh=>{toyLit(sh);sh.uniforms.uFade=FADE;
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uFade;float bay2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}float bay4(vec2 a){return bay2(.5*a)*.25+bay2(a);}')
       .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uFade>0.&&bay4(gl_FragCoord.xy)<uFade)discard;')};
   m.customProgramCacheKey=()=>'dither';return m}
@@ -3455,7 +3571,7 @@ CH.Bram={skin:'#e0a882',hair:'#7a4a2a',eye:'#3a4a2a',bg:'#3a4a2a',k:'man',voice:
 CH.Hazel={skin:'#f0caa8',hair:'#c9c4b8',eye:'#4a7a4a',bg:'#3a5a3a',k:'girl',voice:520,bow:false,dress:'#5a7a4a'};
 CH.Soldier={skin:'#9d93b3',hair:'#1b1530',eye:'#c7ff4a',bg:'#241c38',k:'hood',voice:150};
 /* the river: flowing water, foam at the banks, stones along the edge */
-const riverMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:sea.uT},
+const riverMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT},
   vertexShader:'varying vec2 p;void main(){vec4 w=modelMatrix*vec4(position,1.0);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:`uniform float uT;varying vec2 p;
   float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
@@ -6159,7 +6275,7 @@ const PIP_AIR=[.3,.8]; /* the airborne part of the jump clip, in seconds: the cr
 /* Pip's own lighting: a soft fill so his face stays readable when the sun is behind him, and a gentle rim that lifts him off the background.
    It follows the sky light, so it dims in dark places. No grain: it is fixed to the world and would crawl over him as he moves. */
 const pipFill={value:1};
-function pipLit(m){m.userData.grain=1;m.onBeforeCompile=sh=>{sh.uniforms.pipFill=pipFill;
+function pipLit(m){m.userData.grain=1;m.onBeforeCompile=sh=>{toyLit(sh);sh.uniforms.pipFill=pipFill;
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float pipFill;')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float rim=pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);totalEmissiveRadiance+=diffuseColor.rgb*pipFill*(0.08+0.2*rim);}')};
   m.customProgramCacheKey=()=>'pip-lit';return m}

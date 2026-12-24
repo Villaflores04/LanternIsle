@@ -23,3 +23,5 @@ Works on phones (landscape recommended) and desktop.
 | Map, bag, settings | Top-left and top-right buttons | |
 
 Progress saves automatically in the browser.
+
+Settings has an **RTX** switch (off by default): toy/vinyl surface shading, glossy water with shoreline foam, ambient occlusion, bloom and ACES tone mapping. No depth of field. It is shader work, not hardware ray tracing.
