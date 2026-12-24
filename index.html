@@ -175,7 +175,7 @@ function rtxSetup(){
   const rt=(type,depth)=>new T.WebGLRenderTarget(4,4,{type,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:!!depth,stencilBuffer:false});
   const main=rt(half,true);main.depthTexture=new T.DepthTexture(4,4,T.UnsignedIntType);
   const quad=new T.Mesh(new T.PlaneGeometry(2,2)),qs=new T.Scene(),qc=new T.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;qs.add(quad);
-  const pass=(uniforms,frag)=>new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:'varying vec2 v;\n'+frag});
+  const pass=(uniforms,frag)=>new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:'precision highp sampler2D; /* phones default to low precision, which turned the depth buffer into steps: stripes across the ground */\nvarying vec2 v;\n'+frag});
   /* ambient occlusion from depth: darkens creases and the bases of props. Samples are taken in opposite pairs, so flat slopes stay clean */
   const ao=pass({tD:{value:main.depthTexture},px:{value:new T.Vector2()},nf:{value:new T.Vector2(1,200)},scale:{value:1}},`
     uniform sampler2D tD;uniform vec2 px,nf;uniform float scale;
