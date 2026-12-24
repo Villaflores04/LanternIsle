@@ -244,9 +244,22 @@ function applyQuality(){pixelBase=qRatio();pixelCap=pixelBase+.01;if(quality!=='
 function resize(){const w=box.clientWidth,h=box.clientHeight;applyQuality();renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 
 /* ---------- screen modes ---------- */
-let mode=null,rotated=false;
+/* A page reload always drops full screen. So while in full screen, a reload (chapters, save slots, restore, play again) instead loads the
+   new game in a frame over this page: the page itself never navigates, and full screen and orientation stay. HOST is that outer page. */
+const HOST=(()=>{try{return window.parent!==window&&window.parent.__lanternHost?window.parent:null}catch(_){return null}})();
+const fsDoc=HOST?HOST.document:document,fsScreen=HOST?HOST.screen:screen;
+let mode=HOST&&HOST.document.fullscreenElement?HOST.__lanternMode:null,rotated=false;
+function restart(){
+  if(HOST||!(mode||document.fullscreenElement)){try{location.reload()}catch(_){}setTimeout(()=>{try{location.href=location.href}catch(_){}},650);return}
+  window.__dead=true;window.__lanternHost=true;window.__lanternMode=mode; /* this copy of the game stops: no more drawing, sound or saving */
+  const f=document.createElement('iframe');f.allow='fullscreen; autoplay';f.title='Lantern Isle';
+  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#0d1f2d;z-index:2147483647';f.onload=()=>f.contentWindow.focus();f.src=location.href;
+  for(const el of document.body.children)el.style.display='none';
+  document.body.appendChild(f);
+  try{muted=true;clearInterval(thT);if(ac)ac.close()}catch(_){}try{renderer.dispose();renderer.forceContextLoss()}catch(_){}}
 const isTouch=()=>matchMedia('(pointer:coarse)').matches;
 function layout(){
+  if(window.__dead)return;
   const vw=document.documentElement.clientWidth,vh=innerHeight,tall=vh>=vw;
   box.style.cssText='';rotated=false;
   if(mode&&isTouch()&&(mode==='portrait')!==tall){ /* the device would not turn, so turn the game */
@@ -255,16 +268,17 @@ function layout(){
   box.classList.toggle('short',box.clientHeight<540);
   updFs();resize()}
 async function enterScreen(m){
-  mode=m;layout();
-  const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
-  try{if(req&&!document.fullscreenElement)await req.call(el)}catch(_){}
-  try{await screen.orientation.lock(m)}catch(_){}
+  mode=m;if(HOST)HOST.__lanternMode=m;layout();
+  const el=fsDoc.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+  try{if(req&&!fsDoc.fullscreenElement)await req.call(el)}catch(_){}
+  try{await fsScreen.orientation.lock(m)}catch(_){}
   layout();setTimeout(layout,400)}
-function leaveScreen(){mode=null;try{screen.orientation.unlock()}catch(_){}
-  try{if(document.fullscreenElement)document.exitFullscreen()}catch(_){}
+function leaveScreen(){mode=null;try{fsScreen.orientation.unlock()}catch(_){}
+  try{if(fsDoc.fullscreenElement)fsDoc.exitFullscreen()}catch(_){}
   layout()}
 addEventListener('resize',layout);
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&mode){mode=null}layout()});
+const fsChange=()=>{if(!fsDoc.fullscreenElement&&mode){mode=null}layout()};
+fsDoc.addEventListener('fullscreenchange',fsChange);if(HOST)addEventListener('pagehide',()=>fsDoc.removeEventListener('fullscreenchange',fsChange));
 layout();
 
 const mats={};
@@ -1723,6 +1737,7 @@ $('skip').onclick=e=>{e.target.blur();if(S.train)S.skipTrain=true;else S.skip=tr
 $('qual').onclick=e=>{quality=QORDER[(QORDER.indexOf(quality)+1)%QORDER.length];try{localStorage.setItem('lanternIsle.quality',quality)}catch(_){}applyQuality();renderer.setSize(box.clientWidth,box.clientHeight);e.target.blur()};
 $('rtxB').onclick=e=>{RTX.on=!RTX.on;rtxApply();try{localStorage.setItem('lanternIsle.rtx',RTX.on?'1':'0')}catch(_){}e.target.blur()};
 rtxApply();
+addEventListener('pointerdown',()=>{if(ac&&ac.state==='suspended')ac.resume()}); /* a game that loaded itself has had no tap yet */
 $('mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Sound off':'Sound on';e.target.blur()};
 $('musV').value=Math.round(VOL.m*100);$('sfxV').value=Math.round(VOL.s*100);$('vibB').textContent=VOL.vib?'Vibration on':'Vibration off';
 $('musV').oninput=e=>{VOL.m=e.target.value/100;saveVol()};$('sfxV').oninput=e=>{VOL.s=e.target.value/100;saveVol()};
@@ -1732,8 +1747,8 @@ $('fsP').onclick=()=>{enterScreen('portrait');(SAVE_DATA?$('cont'):$('go')).oncl
 $('fsL').onclick=()=>{enterScreen('landscape');(SAVE_DATA?$('cont'):$('go')).onclick(true)};
 $('go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch(_){}
   loadSounds();if(ac&&ac.state==='suspended')ac.resume();
-  if(S.won){location.reload();return}
-  if(S.fin){if(S.contFn){const f=S.contFn;S.contFn=null;S.fin=false;$('screen').hidden=true;$('fsrow').hidden=false;if(document.activeElement)document.activeElement.blur();resetControls();S.playing=true;f();return}location.reload();return}$('screen').hidden=true;document.activeElement.blur();S.playing=true;if(!S.began){S.began=true;if(window.__noPro)skipProlog();else prologue()}};
+  if(S.won){restart();return}
+  if(S.fin){if(S.contFn){const f=S.contFn;S.contFn=null;S.fin=false;$('screen').hidden=true;$('fsrow').hidden=false;if(document.activeElement)document.activeElement.blur();resetControls();S.playing=true;f();return}restart();return}$('screen').hidden=true;document.activeElement.blur();S.playing=true;if(!S.began){S.began=true;if(window.__noPro)skipProlog();else prologue()}};
 
 /* ---------- movement ---------- */
 const LOGX=OX+12.5;function onLog(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>13.9&&z<16.05&&x>LOGX-1.2&&x<LOGX+1.2}
@@ -1762,6 +1777,7 @@ function travel(dest){travelling=true;$('fade').style.opacity=1;beep(440,.35,'tr
     $('fade').style.opacity=0;travelling=false},450)}
 const camV=new T.Vector3(),camW=new T.Vector3(),camAt=hero.position.clone(),lhLook=new T.Vector3(LH.x,1.5,LH.z+1);let last=performance.now(),time=0,frameAcc=0,frameN=0,tuneWait=-3,frameNo=0;
 function frame(now){
+  if(window.__dead)return;
   requestAnimationFrame(frame);
   const rawdt=(now-last)/1000;let dt=Math.min(rawdt,.05);if(hitStop>0){hitStop-=dt;dt*=.06}if(S.menu&&!S.cut)dt=0;last=now;time+=dt;
   if(quality==='Auto'&&S.playing&&rawdt<.25&&!document.hidden){frameAcc+=rawdt;frameN++;
@@ -5969,7 +5985,7 @@ function lifeTick(dt,time){const h=hero.position,cut=S.cut;
   if(S.playing&&!cut&&S.hp<=1&&S.maxhp>1){rig.body.position.y+=Math.abs(Math.sin(time*9))*.03;if(Math.random()<dt*1.5)puff(h.x+.2,1.3,h.z+.2,1,0xdff6ff)}}
 
 /* ---------- save slots ---------- */
-[1,2,3].forEach(n=>{const b=$('sl'+n);if(!b)return;b.classList.toggle('on',n===SLOT);b.onclick=e=>{e.stopPropagation();if(n===SLOT)return;ask('Save slot','Switch to slot '+n+'? Your current game stays saved in slot '+SLOT+'.','Switch','Cancel').then(y=>{if(!y)return;try{if(canSave())writeSave();localStorage.setItem('lanternIsle.slot',n)}catch(_){}fade(1,'#0d1f2d');setTimeout(()=>{try{location.reload()}catch(_){}},250)})}});
+[1,2,3].forEach(n=>{const b=$('sl'+n);if(!b)return;b.classList.toggle('on',n===SLOT);b.onclick=e=>{e.stopPropagation();if(n===SLOT)return;ask('Save slot','Switch to slot '+n+'? Your current game stays saved in slot '+SLOT+'.','Switch','Cancel').then(y=>{if(!y)return;try{if(canSave())writeSave();localStorage.setItem('lanternIsle.slot',n)}catch(_){}fade(1,'#0d1f2d');setTimeout(restart,250)})}});
 /* ---------- heart pieces: eight hidden around the isles, four make a new heart ---------- */
 const HPC=[];
 function hpFree(x,z){for(let r=0;r<6;r++)for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){const X=Math.round(x)+dx,Z=Math.round(z)+dz;if(land[Z]&&land[Z][X]&&!solid[Z][X])return[X+.5,Z+.5]}return[x,z]}
@@ -6186,7 +6202,7 @@ function snapshot(){const o={};for(const k of FLAGS)if(S[k]!==undefined)o[k]=S[k
   const pos=S.dun?null:[+hero.position.x.toFixed(2),+hero.position.z.toFixed(2),+S.face.toFixed(3)];
   return{v:SAVE_VER,t:Date.now(),S:o,dun:S.dun||0,pos,world:{chest:chest.open,heart:!!heartP.userData.got,c1:c1.open,c2:c2.open,k1:k1.open,k2:k2.open,kHook:kHook.open,kBoss:kBoss.open,kFins:kFins.open,
     braz:braz.map(b=>b.lit),sconces:sconces.map(b=>b.lit)}}}
-function writeSave(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()));SAVE_DATA=true;const el=$('saved');el.classList.add('on');savedFade=1.4;return true}catch(_){return false}}
+function writeSave(){if(window.__dead)return false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()));SAVE_DATA=true;const el=$('saved');el.classList.add('on');savedFade=1.4;return true}catch(_){return false}}
 function saveTick(dt){if(savedFade>0){savedFade-=dt;if(savedFade<=0)$('saved').classList.remove('on')}
   saveT+=dt;saveEvery+=dt;if(saveT<.8)return;saveT=0;
   if(!canSave())return;
@@ -6259,12 +6275,12 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY)}catch(_){}SAVE_DATA=n
   const box=$('chaps');let armedB=null;
   function doLoad(act,sub,flags,world,pos){try{const cur=localStorage.getItem(SAVE_KEY);if(cur)localStorage.setItem(SAVE_KEY+'.backup',cur);
       localStorage.setItem(SAVE_KEY,JSON.stringify({v:SAVE_VER,t:Date.now(),S:JSON.parse(JSON.stringify(flags)),dun:0,pos:pos,world:world}));sessionStorage.setItem('lanternIsle.auto','1')}catch(_){say('Sorry, this device won’t let the game save, so chapters can’t load here.');return}
-    fade(1,'#0d1f2d');banner('Loading '+act+'…');setTimeout(()=>{try{location.reload()}catch(_){}},250);setTimeout(()=>{try{location.href=location.href}catch(_){}},900);
-    setTimeout(()=>{fade(0);say(act+' · '+sub+' is ready. Close the game and open it again, then press Continue to start it. Your old save was backed up.')},2600)}
+    fade(1,'#0d1f2d');banner('Loading '+act+'…');setTimeout(restart,250);
+    setTimeout(()=>{if(window.__dead)return;fade(0);say(act+' · '+sub+' is ready. Close the game and open it again, then press Continue to start it. Your old save was backed up.')},2600)}
   CH.forEach(([act,sub,flags,world,pos])=>{const b=document.createElement('button');b.innerHTML='<b>'+act+'</b><br>'+sub;box.appendChild(b);
     b.onclick=e=>{e.stopPropagation();e.currentTarget.blur();toggleMenu(false);setTimeout(()=>{ask('Chapters','Load '+act+': '+sub+'? Your current save is backed up first.','Load','Cancel').then(y=>{if(y)doLoad(act,sub,flags,world,pos)})},150)}});
   const rb=$('chRestore');let bk=null;try{bk=localStorage.getItem(SAVE_KEY+'.backup')}catch(_){}rb.hidden=!bk;let armR=false;
-  rb.onclick=e=>{e.stopPropagation();toggleMenu(false);ask('Chapters','Restore the save you had before loading a chapter?','Restore','Cancel').then(y=>{if(!y)return;try{localStorage.setItem(SAVE_KEY,bk);localStorage.removeItem(SAVE_KEY+'.backup');sessionStorage.setItem('lanternIsle.auto','1')}catch(_){}fade(1,'#0d1f2d');setTimeout(()=>{try{location.reload()}catch(_){}},250);setTimeout(()=>{try{location.href=location.href}catch(_){}},900)})};
+  rb.onclick=e=>{e.stopPropagation();toggleMenu(false);ask('Chapters','Restore the save you had before loading a chapter?','Restore','Cancel').then(y=>{if(!y)return;try{localStorage.setItem(SAVE_KEY,bk);localStorage.removeItem(SAVE_KEY+'.backup');sessionStorage.setItem('lanternIsle.auto','1')}catch(_){}fade(1,'#0d1f2d');setTimeout(restart,250)})};
   let auto=null;try{auto=sessionStorage.getItem('lanternIsle.auto');sessionStorage.removeItem('lanternIsle.auto')}catch(_){}
   if(auto&&SAVE_DATA)setTimeout(()=>{const c=$('cont');if(c&&!c.hidden)c.onclick()},350)}
 /* ---------- Pip's 3D model (models/pip.glb) ----------
