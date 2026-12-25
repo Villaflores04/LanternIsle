@@ -147,7 +147,7 @@ scene.add(sun,sun.target);
    There is no depth of field or tilt-shift anywhere: every pixel stays sharp, and only the bloom glow is blurred.
    Parts: toyLit (surfaces, below), the uRtx branch of seaMat (water), and rtxRender (ambient occlusion, foam, bloom, ACES). */
 /* the look's fixed values: surface roughness, rim light, shadow tint, water speed and bloom strength */
-const RTX={level:0 /* 0 off, 1 on */,get on(){return this.level>0},rough:.34,rim:.5,tint:.6,water:1,bloom:.32};
+const RTX={level:0 /* 0 off, 1 on */,get on(){return this.level>0},rough:.34,rim:.5,tint:.6,water:1,bloom:.2};
 try{const v=+localStorage.getItem('lanternIsle.rtx');if(v===1||v===2)RTX.level=1 /* 2 was the old Ultra */}catch(_){}
 const REFL={uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0}};
 const TOY={uRtx:{value:0},uToyRough:{value:.34},uToyRim:{value:.5},uToyTint:{value:.6},uToyDay:{value:1}};
@@ -160,7 +160,7 @@ function toyLit(sh){Object.assign(sh.uniforms,TOY);
     /* warm sunlight, cool blue-violet shade, richer paint */
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     reflectedLight.indirectDiffuse*=mix(vec3(1.0),vec3(.80,.79,1.38),uRtx*uToyTint);
-    reflectedLight.directDiffuse*=mix(vec3(1.0),vec3(1.09,1.02,.90),uRtx);
+    reflectedLight.directDiffuse*=mix(vec3(1.0),vec3(.98,.94,.86),uRtx);
     reflectedLight.directSpecular=mix(reflectedLight.directSpecular,min(reflectedLight.directSpecular*1.3,vec3(.11)),uRtx); /* capped, so flat roofs keep their colour */`)
     /* Fresnel rim: separates figures and props from the ground */
     .replace('#include <envmap_fragment>',`#include <envmap_fragment>
@@ -190,7 +190,7 @@ function rtxSetup(){
     uniform sampler2D tC;
     void main(){vec3 c=texture2D(tC,v).rgb;float l=max(c.r,max(c.g,c.b))*.4+dot(c,vec3(.2126,.7152,.0722))*.6;
       if(!(l>=0.0&&l<64.0)){c=vec3(0.0);l=0.0;} /* a broken pixel would otherwise be smeared into a black block */
-      gl_FragColor=vec4(min(c,vec3(1.4))*smoothstep(.82,1.2,l),1.0);}`);
+      gl_FragColor=vec4(min(c,vec3(1.4))*smoothstep(.98,1.38,l),1.0);}`);
   const blur=pass({tC:{value:null},dir:{value:new T.Vector2()}},`
     uniform sampler2D tC;uniform vec2 dir;
     void main(){vec3 c=texture2D(tC,v).rgb*.227;
@@ -211,7 +211,7 @@ function rtxSetup(){
       return hi-lo<.08?m:mix(m,(a+b+c+d)*.25,.7);}
     void main(){vec3 c=smoothEdges();if(!(c.r+c.g+c.b>=0.0))c=texture2D(tC,v+px*2.0).rgb;
       float ao=(texture2D(tA,v).r*2.0+texture2D(tA,v+ax).r+texture2D(tA,v-ax).r+texture2D(tA,v+vec2(ax.x,-ax.y)).r+texture2D(tA,v+vec2(-ax.x,ax.y)).r)/6.0;
-      c*=mix(vec3(.84,.83,.92),vec3(1.0),ao);
+      c*=mix(vec3(.74,.73,.86),vec3(1.0),ao);
       /* animated foam where anything solid crosses the sea's surface: shore, rocks, posts, hulls */
       float z=texture2D(tD,v).x;
       if(z<1.0){vec3 w=worldAt(v);
@@ -222,8 +222,8 @@ function rtxSetup(){
       /* soft warm bloom */
       c+=(texture2D(tB1,v).rgb*.55+texture2D(tB2,v).rgb*.8)*vec3(1.0,.86,.66)*uBloom;
       /* gentle ACES in linear light, then warmth and vibrance */
-      vec3 lin=pow(max(c,0.0),vec3(2.2));c=mix(c,pow(aces(lin*1.08),vec3(1.0/2.2)),.7);
-      float g=lum(c),sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(g),c,1.0+.28*(1.0-sat));
+      vec3 lin=pow(max(c,0.0),vec3(2.2));c=mix(c,pow(aces(lin*.82),vec3(1.0/2.2)),.7);
+      float g=lum(c),sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(g),c,1.0+.16*(1.0-sat));
       c*=vec3(1.025,1.0,.965);
       gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`);
   /* the sea's mirror image */
@@ -1882,7 +1882,7 @@ function frame(now){
   keeper.body.position.y=Math.sin(time*2)*.015;keeper.head.rotation.z=Math.sin(time*.9)*.06;
   items.forEach(it=>{it.g.rotation.y+=dt*2.5;it.g.position.y=.45+Math.sin(time*3+it.g.position.x)*.08});
   for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;b.v[1]-=12*dt;b.m.position.x+=b.v[0]*dt;b.m.position.y+=b.v[1]*dt;b.m.position.z+=b.v[2]*dt;if(b.t<=0){scene.remove(b.m);bits.splice(i,1)}}
-  if(S.lit){lamp.material.color.set(0xfff2a8);lamp.material.emissive.set(0xffc83d);if(!S.dun&&!S.room)lampLight.intensity=2+Math.sin(time*4)*.4}
+  if(S.lit){lamp.material.color.set(0xfff2a8);lamp.material.emissive.set(0xffc83d);if(!S.dun&&!S.room)lampLight.intensity=RTX.on&&S.inside?(S.inside.dim?.8:1.3):(2+Math.sin(time*4)*.4)*(RTX.on&&hemi.intensity>.5?.3:1) /* RTX: indoors keeps the room's own light, and the lamp stays gentle by day */}
   camAt.lerp(S.won?lhLook:S.camF||(S.inside?camRoom.set(Math.min(S.inside.x0+S.inside.hw-2.3,Math.max(S.inside.x0-S.inside.hw+2.3,hero.position.x)),0,S.inside.z0+.2+Math.min(S.inside.front-2.55,Math.max(-(S.inside.back-2.4),hero.position.z-S.inside.z0-.2))):S.room?camRoom.set(Math.min(RX+1.8,Math.max(RX-1.8,hero.position.x)),0,Math.min(RZ+.6,Math.max(RZ-.6,hero.position.z))):hero.position),1-Math.pow(S.camS||.002,dt));
   const zoom=cam.aspect<.8?1.3:1;
   const lo=S.low=(S.low||0)+((S.cine?1:0)-(S.low||0))*Math.min(1,dt*2.5); /* S.cine: low, level camera for the Kraken's entrance */
