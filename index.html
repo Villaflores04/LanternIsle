@@ -1630,7 +1630,15 @@ function loadSounds(){if(!ac||bus)return;bus=ac.createDynamicsCompressor();bus.c
   for(const name in WAVES){const d=WAVES[name](),b=ac.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);buffers[name]=b}
   /* Pip's recorded sword shouts, one for each slash of the combo; the made-up voice stands in if a file can't load. ?oldvoice keeps it */
   if(!/[?&]oldvoice/.test(location.search))for(const n of[1,2,3])fetch('sounds/pip_slash'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
-    .then(a=>new Promise((ok,no)=>ac.decodeAudioData(a,ok,no))).then(b=>{for(let c=0;c<b.numberOfChannels;c++)normalize(b.getChannelData(c),.85);buffers['pip'+n]=b}).catch(()=>{})}
+    .then(a=>new Promise((ok,no)=>ac.decodeAudioData(a,ok,no))).then(b=>{for(let c=0;c<b.numberOfChannels;c++)normalize(b.getChannelData(c),.85);buffers['pip'+n]=b}).catch(()=>{});
+  /* Flicker's recorded calls: hey, look, uh-oh, ooh, giggle. The old text beeps stand in if a file can't load; ?oldvoice keeps them */
+  if(!/[?&]oldvoice/.test(location.search))for(const n of[1,2,3,4,5])fetch('sounds/flicker'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+    .then(a=>new Promise((ok,no)=>ac.decodeAudioData(a,ok,no))).then(b=>{for(let c=0;c<b.numberOfChannels;c++)normalize(b.getChannelData(c),.8);buffers['flk'+n]=b}).catch(()=>{})}
+/* one call as each of Flicker's lines appears, picked by her mood; a new line cuts off the last one */
+let flkSrc=null;
+function flickerVoice(mood,text){if(flkSrc){try{flkSrc.stop()}catch(_){}flkSrc=null}
+  if(S.fast||muted||!bus)return;const n=/\bLook\b/.test(text)?2:{shock:3,angry:3,smirk:5,sad:4,cry:4}[mood]||1,b=buffers['flk'+n];if(!b)return;
+  const src=ac.createBufferSource(),g=ac.createGain();src.buffer=b;g.gain.value=.6*VOL.s;src.connect(g).connect(bus);src.start();flkSrc=src}
 function sfx(name,volume=.5,delay=0,rate=1){if(muted||!bus||!buffers[name])return;const src=ac.createBufferSource(),g=ac.createGain();
   src.buffer=buffers[name];src.playbackRate.value=rate*(.96+Math.random()*.08);g.gain.value=volume*VOL.s;src.connect(g).connect(bus);src.start(ac.currentTime+delay)}
 
@@ -1666,7 +1674,7 @@ function advance(){
   if(!lines.length){closeTalk();return}
   const s=lines.shift(),m=/^([A-Za-z]+)(?: \[(\w+)\])?: ([\s\S]*)$/.exec(s);
   D.who=m?m[1]:'';D.mood=m?(m[2]||'calm'):'calm';D.full=m?m[3]:s;D.pos=0;D.typing=true;D.open=false;
-  $('talk').hidden=false;$('face').hidden=!D.who;$('who').hidden=!D.who;$('who').textContent=D.who;if(D.who)drawFace(D.who,D.mood,false);pipFace(D.who==='Pip'?D.mood:'calm');paint()}
+  $('talk').hidden=false;$('face').hidden=!D.who;$('who').hidden=!D.who;$('who').textContent=D.who;if(D.who)drawFace(D.who,D.mood,false);pipFace(D.who==='Pip'?D.mood:'calm');paint();if(D.who==='Flicker')flickerVoice(D.mood,D.full)}
 function say(...l){if(S.skip)return Promise.resolve();if(D.done)closeTalk();lines=l;return new Promise(r=>{D.done=r;advance()})}
 const showLine=advance;
 $('talk').onclick=advance;
@@ -2203,7 +2211,7 @@ function tickPro(dt,time){
     shieldG.position.set(bx+(-.05-bx)*gk,by+(.57-by)*gk,bz+(.5-bz)*gk);shieldG.rotation.y=by_*(1-gk);shieldG.rotation.x=-.15*gk;shieldG.scale.setScalar(1-.08*sk*(1-gk))}
   blobShadow.visible=!(S.lie&&S.lieX<-1);
   for(const dm of dummies){if(dm.t>0){dm.t=Math.max(0,dm.t-dt);dm.g.rotation.z=Math.sin(time*34)*.22*dm.t/.45}else dm.g.rotation.z=0}
-  if(D.typing){if(D.pos<D.full.length){const n0=Math.floor(D.pos);D.pos=Math.min(D.full.length,D.pos+dt*(S.fast?400:[26,44,90][VOL.ts==null?1:VOL.ts]));const n1=Math.floor(D.pos);if(n1!==n0){paint();if(n1%3===0&&D.who&&!S.fast)blip(D.who)}}
+  if(D.typing){if(D.pos<D.full.length){const n0=Math.floor(D.pos);D.pos=Math.min(D.full.length,D.pos+dt*(S.fast?400:[26,44,90][VOL.ts==null?1:VOL.ts]));const n1=Math.floor(D.pos);if(n1!==n0){paint();if(n1%3===0&&D.who&&!S.fast&&!(D.who==='Flicker'&&flkSrc))blip(D.who)}}
     const open=D.pos<D.full.length&&Math.floor(time*9)%2===0;if(open!==D.open){D.open=open;drawFace(D.who,D.mood,open)}
     if(S.fast&&D.pos>=D.full.length&&!(S.hold&&S.hold.some(h=>D.full.includes(h)))){D.auto=(D.auto||0)+dt;if(D.auto>.12){D.auto=0;advance()}}}}
 function flameFlick(time){lampLight.intensity=1.35+Math.sin(time*13)*.12+Math.sin(time*31)*.08}
