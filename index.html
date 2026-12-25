@@ -5271,6 +5271,10 @@ async function krDefeated(){const b=kr;b.st='dead';clearOrbs();bossHide();b.warn
   await say('Oru [calm]: The Tide Cup can wait a day. Tonight, Tidecrest feasts in your honor! And Rhea tells me your mast is mended. The storm has passed.','Rhea [smirk]: Fixed and ready, lad. Say the word and we sail for Cinderreach.');
   S.skip=false;uiCut(false);S.cut=false;camTo(null);S.tourney=false;placeTideCast();S.goalText='';hud();playTheme(null)}
 /* ---------- the Water Gun: a spiral sea-shell tank, brass nozzle, coral grip; fires a roaring jet ---------- */
+/* models/watergun.glb replaces the built-in gun and jet; the built-in ones show until it loads, if it fails, or with ?oldgun.
+   In the file the gun points along +X with its nozzle at (0,1,0) and its grip near (-.98,.6,0); its jet is 5.2 long. */
+const WG={src:null,guns:[],fx:null,t:9};
+function wgDress(g){g.children.forEach(o=>{if(o!==g.userData.nozzle)o.visible=false});const m=WG.src.clone();m.scale.setScalar(.6);m.rotation.y=-Math.PI/2;m.position.set(0,-.41,.64);g.add(m);g.userData.nozzle.position.set(0,.19,.64)}
 function waterGunModel(){const g=new T.Group();const shellM=new T.MeshStandardMaterial({color:0x3ab8d8,roughness:.25,metalness:.1}),pearl=new T.MeshStandardMaterial({color:0xe8f8ff,roughness:.15}),brass=new T.MeshStandardMaterial({color:0xd8a83d,roughness:.25,metalness:.7});
   for(let i=0;i<4;i++){const t=new T.Mesh(new T.TorusGeometry(.16-i*.035,.07-i*.012,8,18),i%2?pearl:shellM);t.position.set(0,.12+i*.06,-.05+i*.02);t.rotation.x=Math.PI/2;g.add(t)}
   const tip=new T.Mesh(G.cone,shellM);tip.scale.set(.09,.16,.09);tip.position.set(0,.36,0);g.add(tip);
@@ -5278,18 +5282,20 @@ function waterGunModel(){const g=new T.Group();const shellM=new T.MeshStandardMa
   const flare=new T.Mesh(G.cone,brass);flare.scale.set(.13,.12,.13);flare.rotation.x=-Math.PI/2;flare.position.set(0,.12,.54);g.add(flare);
   for(const z of[.2,.36]){const r=new T.Mesh(new T.TorusGeometry(.075,.018,6,14),brass);r.position.set(0,.12,z);g.add(r)}
   const grip=new T.Mesh(G.box,new T.MeshStandardMaterial({color:0xe87a6a,roughness:.5}));grip.scale.set(.08,.2,.09);grip.position.set(0,-.05,.05);grip.rotation.x=.3;g.add(grip);
-  const gauge=new T.Mesh(G.cyl,new T.MeshBasicMaterial({color:0xffffff}));gauge.scale.set(.06,.02,.06);gauge.position.set(.12,.18,.1);gauge.rotation.z=Math.PI/2;g.add(gauge);const nz=new T.Object3D();nz.position.set(0,.12,.6);g.add(nz);g.userData.nozzle=nz;return g}
+  const gauge=new T.Mesh(G.cyl,new T.MeshBasicMaterial({color:0xffffff}));gauge.scale.set(.06,.02,.06);gauge.position.set(.12,.18,.1);gauge.rotation.z=Math.PI/2;g.add(gauge);const nz=new T.Object3D();nz.position.set(0,.12,.6);g.add(nz);g.userData.nozzle=nz;if(WG.src)wgDress(g);else WG.guns.push(g);return g}
 const heldGun=waterGunModel();heldGun.scale.setScalar(.9);heldGun.position.set(0,-.55,.12);heldGun.rotation.set(-Math.PI/2,0,0);heldGun.visible=false;HP.rig.arms[1].add(heldGun);
 const jetCore=new T.Mesh(G.cyl,new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false})),jetOut=new T.Mesh(G.cyl,new T.MeshBasicMaterial({color:0x6ad8f8,transparent:true,opacity:.55,depthWrite:false}));
 jetCore.visible=jetOut.visible=false;scene.add(jetCore,jetOut);
 const jets=[];S.wT=0;let jetT=0,jetHit=0;
-function sprayWater(){if(S.wT>0)return;S.wT=.6;jetT=.48;jetHit=0;sfx('rustle',.7,0,1.3);sfx('portal',.25,0,2.2)}
+function sprayWater(){if(S.wT>0)return;S.wT=.6;jetT=.48;jetHit=0;if(WG.fx){WG.t=0;WG.fx.mixer.stopAllAction();WG.fx.act.reset().play()}sfx('rustle',.7,0,1.3);sfx('portal',.25,0,2.2)}
 function waterProbe(x,z){if(S.dun===6&&twWaterProbe(x,z))return true;if(S.dun===5){if(mg.st==='up'){const h=mg.head.getWorldPosition(new T.Vector3());if(Math.hypot(x-h.x,z-h.z)<1.2)return true}}for(const e of VOLC){if(!e.dead&&e.g.visible&&Math.hypot(x-e.g.position.x,z-e.g.position.z)<.7)return true}return false}
 function jetTick(dt,time){S.wT=Math.max(0,(S.wT||0)-dt);
+  if(WG.fx){WG.t+=dt;WG.fx.g.visible=WG.t<.6&&!S.cut&&!S.inside;if(WG.fx.g.visible)WG.fx.mixer.update(dt*1.3)}
   if(jetT<=0){jetCore.visible=jetOut.visible=false;return}jetT-=dt;if(S.cut||S.inside){jetT=0;return}
   const p=hero.position,fx=Math.sin(S.face),fz=Math.cos(S.face);let ox=p.x+fx*.75,oz=p.z+fz*.75,oy=p.y+.85;if(heldGun.visible&&heldGun.userData.nozzle){const n=heldGun.userData.nozzle.getWorldPosition(new T.Vector3());ox=n.x;oz=n.z;oy=n.y}let L=.4;for(;L<5.2;L+=.2){const x=ox+fx*L,z=oz+fz*L;if(blocked(x,z,.05)||waterProbe(x,z))break}
   const grow=Math.min(1,(.48-jetT)/.08),shrink=Math.min(1,jetT/.1),len=L*grow,w=.55+Math.sin(time*40)*.08;
   for(const[m,r]of[[jetCore,.1],[jetOut,.24]]){m.visible=true;m.scale.set(r*2*w*shrink+.01,len,r*2*w*shrink+.01);m.position.set(ox+fx*len/2,oy-.05,oz+fz*len/2);m.rotation.order='YXZ';m.rotation.set(Math.PI/2,Math.atan2(fx,fz),0)}
+  if(WG.fx){jetCore.visible=jetOut.visible=false;const f=WG.fx.g;f.position.set(ox,oy-.05,oz);f.rotation.y=Math.atan2(fx,fz)-Math.PI/2;f.scale.set(L/5.2,1.6,1.6) /* stops at walls and monsters */}
   const ex=ox+fx*len,ez=oz+fz*len;if(Math.random()<.9)puff(ex,oy-.2,ez,1,0xdff6ff);if(Math.random()<.5)burst(ex,ez,0x9fe8ff,2);if(Math.random()<.6)puff(ox+fx*Math.random()*len,oy,oz+fz*Math.random()*len,1,0xbff0ff);
   jetHit-=dt;if(jetHit<=0&&grow>=1){jetHit=.065;waterHit(ex,ez)}}
 function waterHit(x,z){if(S.dun===6&&twWater(x,z))return true;if(S.dun===5&&mgWater(x,z))return true;for(const e of VOLC){if(e.dead||!e.g.visible)continue;const q=e.g.position;if(Math.hypot(x-q.x,z-q.z)<.85){const was=e.cool>0;e.cool=5.5;e.crust.visible=true;puff(q.x,.6,q.z,2,0xffffff);if(!was)sfx('rustle',.3,0,2);return true}}if(scorchWater(x,z))return true;return false}
@@ -6461,6 +6467,21 @@ if(T.GLTFLoader&&!/[?&]oldsword\b/.test(location.search)){
     /* slung diagonally across his back, outside the cape: hilt over the right shoulder, blade down to the left hip */
     sheath.position.set(-.24,.98,-.5);sheath.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(.82,.57,0),new T.Vector3(0,0,1),new T.Vector3(.57,-.82,0)));
     swordLook()},undefined,()=>{})}
+/* ---------- the Water Gun's model and jet (models/watergun.glb) ---------- */
+function wgInstall(gltf){const root=gltf.scene,clip=gltf.animations.find(a=>a.name==='spray');if(!clip)throw new Error('missing spray animation');
+  const srgb=c=>c.clone().convertLinearToSRGB(),fxParts=[],gun=new T.Group(),jet=new T.Group(),inner=new T.Group();
+  for(const o of[...root.children])(/^(WaterJet|SplashDrop)/.test(o.name)?fxParts:gun.children).push(o);
+  gun.children.forEach(o=>o.parent=gun);
+  const lit=new Map();gun.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(!lit.has(m))lit.set(m,new T.MeshStandardMaterial({color:srgb(m.color),roughness:m.roughness,metalness:Math.min(.5,m.metalness),side:T.DoubleSide}));o.material=lit.get(m);o.castShadow=o.receiveShadow=false});
+  fxParts.forEach(o=>inner.add(o));const flat=new Map();
+  inner.traverse(o=>{if(!o.isMesh)return;const m=o.material,morph=!!o.morphTargetInfluences,key=m.uuid+morph;
+    if(!flat.has(key))flat.set(key,new T.MeshBasicMaterial({color:srgb(m.color),transparent:true,opacity:m.opacity,depthWrite:false,morphTargets:morph}));
+    o.material=flat.get(key);o.frustumCulled=false});
+  inner.position.y=-1;jet.add(inner);jet.visible=false;scene.add(jet);
+  const mixer=new T.AnimationMixer(inner),act=mixer.clipAction(clip);act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true;
+  WG.src=gun;WG.fx={g:jet,mixer,act};WG.guns.splice(0).forEach(wgDress)}
+if(T.GLTFLoader&&!/[?&]oldgun\b/.test(location.search))new T.GLTFLoader().load('models/watergun.glb',g=>{try{wgInstall(g)}catch(e){console.warn('models/watergun.glb not used:',e)}},undefined,()=>{});
+
 hud();S.dirty=false;requestAnimationFrame(frame);
 window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
 })();

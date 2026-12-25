@@ -29,3 +29,5 @@ Settings has an **RTX** switch (off by default): toy/vinyl surface shading, glos
 With RTX on, the sea also mirrors the houses, trees, boats and Pip.
 
 The steel and Tide swords are models (`models/sword-*.glb`). `?oldsword` shows the built-in ones.
+
+The Water Gun and its jet are `models/watergun.glb`. `?oldgun` shows the built-in ones.
