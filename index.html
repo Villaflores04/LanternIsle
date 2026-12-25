@@ -2152,7 +2152,9 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   def('village',92,[{type:'triangle',vol:.03,dur:.7,seq:mel([77,0,76,74,72,0,69,0,74,0,72,70,69,0,0,0,70,0,72,74,77,0,74,0,72,0,69,72,67,0,0,0,77,0,79,77,76,0,72,0,74,0,77,74,72,0,69,0,70,72,74,72,69,0,67,0,65,0,0,0,0,0,0,0])},
     {type:'sine',vol:.018,dur:.5,seq:arp([C(65),C(60),C(62,'m'),C(58),C(65),C(60),C(58),C(60)],[0,1,2,1,0,1,2,1],8)},{type:'sine',vol:.05,dur:.9,seq:bass([41,36,38,34,41,36,34,36],8)},{drum:1,vol:.012,seq:dr('....h.......h...',4)}]);
   /* Whisperwood and its ruins: hushed, A dorian */
-  def('woods',74,[{type:'sine',vol:.04,dur:1.4,seq:mel([69,0,0,72,0,0,74,0,76,0,0,74,72,0,0,0,67,0,0,69,0,0,72,0,71,0,0,0,0,0,0,0])},{type:'triangle',vol:.016,dur:1.1,seq:arp([C(57,'m'),C(55),C(53),C(52,'m')],[0,2,1,2,0,2,1,2],8)},{type:'sine',vol:.045,dur:1.6,seq:bass([45,43,41,40],8,[1,0,0,0,0,0,0,0])}]);
+  def('woods',74,[{type:'wflute',vol:.03,dur:1.5,seq:mel([69,0,0,72,0,0,74,0,76,0,0,74,72,0,0,0,67,0,0,69,0,0,72,0,71,0,0,0,0,0,0,0])},{type:'wharp',vol:.017,dur:1.8,seq:arp([C(57,'m'),C(55),C(53),C(52,'m')],[0,2,1,2,0,2,1,2],8)},
+    {type:'wpad',vol:.0055,dur:3.6,seq:[C(57,'m'),C(55),C(53),C(52,'m')].flatMap(c=>[c,0,0,0,0,0,0,0])},{type:'wbass',vol:.038,dur:2.8,seq:bass([45,43,41,40],8,[1,0,0,0,0,0,0,0])},
+    {type:'wchime',vol:.0055,dur:2.4,seq:Array.from({length:64},(_,i)=>({6:88,22:93,38:91,54:86})[i]||0)}]);
   def('ruins',66,[{type:'sine',vol:.035,dur:1.6,seq:mel([69,0,0,0,68,0,0,0,65,0,0,0,64,0,0,0,69,0,72,0,71,0,68,0,64,0,0,0,0,0,0,0])},{type:'triangle',vol:.015,dur:1.2,seq:arp([C(57,'m'),C(53),C(50,'m'),C(52)],[0,1,2,1],8)},{type:'sine',vol:.05,dur:2,seq:bass([33,29,26,28],8,[1,0,0,0,0,0,0,0])}]);
   /* Saltmere Shore: breezy beach, D major */
   def('shore',100,[{type:'triangle',vol:.03,dur:.55,seq:mel([74,0,78,0,81,0,78,76,74,0,71,0,69,0,0,0,71,0,74,0,76,0,74,71,69,0,66,0,69,0,0,0])},{type:'sine',vol:.016,dur:.4,seq:arp([C(62),C(55),C(57),C(62)],[0,1,2,1],8)},{type:'sine',vol:.05,dur:.6,seq:bass([38,43,45,38],8,[1,0,0,1,1,0,0,0])},{drum:1,vol:.01,seq:dr('h.hhh.hh',4)}]);
@@ -2179,7 +2181,28 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   def('boss',148,[{type:'square',vol:.012,dur:.22,seq:mel([69,0,72,69,76,0,75,0,74,0,72,0,71,72,74,0,69,0,72,69,77,0,76,0,75,0,76,0,71,0,68,0])},{type:'sawtooth',vol:.01,dur:.18,seq:bass([45,45,41,40],8,[1,1,1,1,1,1,1,1])},{type:'sine',vol:.055,dur:.25,seq:bass([33,33,29,28],8,[1,0,0,1,1,0,1,0])},{drum:1,vol:.02,seq:dr('k.hsk.hsk.hsk.ss',2)}]);
   def('finalboss',138,[{type:'square',vol:.012,dur:.3,seq:mel([74,0,77,0,81,0,80,0,81,0,77,0,74,0,73,0,74,0,77,0,82,0,81,79,77,0,76,0,74,0,0,0])},{type:'sawtooth',vol:.01,dur:.2,seq:arp([C(50,'m'),C(46),C(48),C(45)],[0,1,2,1,0,2,1,2],8)},{type:'sine',vol:.06,dur:.3,seq:bass([26,22,24,21],8,[1,0,1,0,1,0,1,1])},{drum:1,vol:.02,seq:dr('k.h.s.hkk.h.s.ss',2)}]);}
 const mf=m=>440*Math.pow(2,(m-69)/12);
-function tone(f,d,type,vol){if(muted||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type==='flute'?'sine':type==='harp'?'triangle':type;o.frequency.value=f;
+/* Whisperwood's own instruments, played in an echoing space: wooden flute, harp, soft strings, deep bass and far-off chimes */
+let WD=null;
+function woodRoom(){if(WD&&WD.c===ac)return WD;const n=Math.floor(ac.sampleRate*2.4),ir=ac.createBuffer(2,n,ac.sampleRate),nz=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let lp=0;for(let i=0;i<n;i++){lp+=(Math.random()*2-1-lp)*.35;d[i]=lp*Math.pow(1-i/n,3)}}
+  {const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const out=ac.createGain(),send=ac.createGain(),rv=ac.createConvolver();rv.buffer=ir;send.gain.value=.6;out.connect(ac.destination);out.connect(send);send.connect(rv).connect(ac.destination);
+  return WD={c:ac,out,nz}}
+function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*2.1;if(v<=0)return;
+  const to=pan=>{if(!pan||!ac.createStereoPanner)return R.out;const p=ac.createStereoPanner();p.pan.value=pan;p.connect(R.out);return p};
+  const part=(hz,amp,att,len,{wave='sine',pan=0,det=0,hold=0,into=null,vib=0}={})=>{const o=ac.createOscillator(),g=ac.createGain();o.type=wave;o.frequency.value=hz;o.detune.value=det;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+att);if(hold)g.gain.linearRampToValueAtTime(amp*.75,t+len*hold);g.gain.exponentialRampToValueAtTime(.00008,t+len);
+    if(vib){const l=ac.createOscillator(),a=ac.createGain();l.frequency.value=5;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(hz*vib,t+.5);l.connect(a).connect(o.frequency);l.start(t);l.stop(t+len)}
+    o.connect(g).connect(into||to(pan));o.start(t);o.stop(t+len+.05)};
+  if(type==='wflute'){[[1,1],[2,.16],[3,.06]].forEach(([h,a])=>part(f*h,v*a,.09,d,{hold:.55,vib:.007,pan:.12}));
+    const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;bp.type='bandpass';bp.frequency.value=f*2;bp.Q.value=6;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.7,t+.04);g.gain.linearRampToValueAtTime(v*.22,t+.2);g.gain.exponentialRampToValueAtTime(.00008,t+d);src.connect(bp).connect(g).connect(to(.12));src.start(t,Math.random()*.4,Math.min(.6,d))}
+  else if(type==='wharp'){const pan=Math.max(-.55,Math.min(.55,Math.log2(f/330)*.6));[[1,1,1],[2,.32,.55],[3,.14,.32],[4,.06,.2]].forEach(([h,a,k])=>part(f*h,v*a,.006,d*k,{pan}))}
+  else if(type==='wpad'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.connect(R.out);
+    for(const side of[-1,1]){let into=lp;if(ac.createStereoPanner){into=ac.createStereoPanner();into.pan.value=side*.5;into.connect(lp)}part(f,v*.6,d*.35,d,{wave:'triangle',det:side*7,hold:.7,into})}}
+  else if(type==='wbass'){part(f,v,.07,d,{hold:.4});part(f*2,v*.22,.07,d*.6,{wave:'triangle'})}
+  else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
+function tone(f,d,type,vol){if(muted||!ac)return;if(type[0]==='w')return woodTone(f,d,type,vol);const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type==='flute'?'sine':type==='harp'?'triangle':type;o.frequency.value=f;
   if(type==='flute'){const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=5.2;lg.gain.value=f*.012;lfo.connect(lg).connect(o.frequency);lfo.start(t+.15);lfo.stop(t+d+.05);const o2=ac.createOscillator(),g2=ac.createGain();o2.frequency.value=f*2;g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(vol*VOL.m*.5,t+.12);g2.gain.exponentialRampToValueAtTime(.00008,t+d);o2.connect(g2).connect(ac.destination);o2.start(t);o2.stop(t+d+.05)}g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*VOL.m*3.2+.00001,t+(type==='flute'?.12:.05));g.gain.exponentialRampToValueAtTime(.00008,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}
 let th=null,thi=0,thT=0;
 let thArea=null,thName=null,BOSSM=false;
