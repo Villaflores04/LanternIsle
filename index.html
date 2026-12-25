@@ -1627,7 +1627,10 @@ const WAVES={
   hup:()=>voiceWave({len:.17,pitch:[[0,310],[1,400]],vowel:[[0,700,1350,2900],[1,520,1100,2800]],breath:.045})};
 const buffers={};let bus=null;
 function loadSounds(){if(!ac||bus)return;bus=ac.createDynamicsCompressor();bus.connect(ac.destination);
-  for(const name in WAVES){const d=WAVES[name](),b=ac.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);buffers[name]=b}}
+  for(const name in WAVES){const d=WAVES[name](),b=ac.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);buffers[name]=b}
+  /* Pip's recorded sword shouts, one for each slash of the combo; the made-up voice stands in if a file can't load. ?oldvoice keeps it */
+  if(!/[?&]oldvoice/.test(location.search))for(const n of[1,2,3])fetch('sounds/pip_slash'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+    .then(a=>new Promise((ok,no)=>ac.decodeAudioData(a,ok,no))).then(b=>{for(let c=0;c<b.numberOfChannels;c++)normalize(b.getChannelData(c),.85);buffers['pip'+n]=b}).catch(()=>{})}
 function sfx(name,volume=.5,delay=0,rate=1){if(muted||!bus||!buffers[name])return;const src=ac.createBufferSource(),g=ac.createGain();
   src.buffer=buffers[name];src.playbackRate.value=rate*(.96+Math.random()*.08);g.gain.value=volume*VOL.s;src.connect(g).connect(bus);src.start(ac.currentTime+delay)}
 
@@ -1703,7 +1706,7 @@ let dustT=0;function moveDust(dt){if(!S.moving||S.dun||S.inside||hero.position.y
 function startSwing(){softLock();
   atk.from=lastPose?{r:lastPose.r.slice(),d:lastPose.d.slice(),l:lastPose.l.slice(),v:[lastPose.v[0],lastPose.v[1],0,lastPose.v[3]]}:guard();
   atk.n=atk.since<.45?(atk.n+1)%3:0;atk.m=MOVES[atk.n];atk.t=0;atk.done=false;atk.queued=false;
-  S.swing=atk.m.dur;sfx(['slash0','slash1','spin'][atk.n],.5);sfx(['ha','hah','hyah'][atk.n],atk.n===2?.62:.5,.035);
+  S.swing=atk.m.dur;sfx(['slash0','slash1','spin'][atk.n],.5);sfx(buffers['pip'+(atk.n+1)]?'pip'+(atk.n+1):['ha','hah','hyah'][atk.n],atk.n===2?.62:.5,.035);
 }
 /* drop a swing that a message, cutscene, new item or area change has interrupted, so Pip never freezes mid-slash */
 function cancelSwing(){atk.m=null;atk.queued=false;atk.since=9;S.swing=0;trail.visible=false;rig.legs.forEach(l=>l.rotation.x=0);rig.body.position.y=0}
