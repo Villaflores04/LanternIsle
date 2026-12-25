@@ -1549,7 +1549,12 @@ for(const p of[[10,17],[11,17],[22,17],[23,18],[22,8]])drop(OX+p[0],p[1],'mote')
 drop(OX+19,23,'heart');items.forEach((it,i)=>it.sid=i);
 
 const bits=[];
-function burst(x,z,color,n=8){for(let i=0;i<n;i++){const m=part(scene,'box',color,x,.5,z,.14,.14,.14);bits.push({m,v:[Math.random()*4-2,2+Math.random()*3,Math.random()*4-2],t:.6})}}
+/* water splashes are see-through round droplets that stretch the way they fly; everything else still bursts into chips */
+const dropGeo=new T.SphereGeometry(.5,10,8),dropMats={};
+function burst(x,z,color,n=8){const water=color===0x9fe8ff||color===0xbfe8ff;for(let i=0;i<(water?n*2:n);i++){const v=[Math.random()*4-2,2+Math.random()*3,Math.random()*4-2];
+    if(!water){bits.push({m:part(scene,'box',color,x,.5,z,.14,.14,.14),v,t:.6});continue}
+    const m=new T.Mesh(dropGeo,dropMats[color]||(dropMats[color]=new T.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false})));
+    m.position.set(x,.5,z);scene.add(m);bits.push({m,v,t:.6,drop:.05+Math.random()*.07})}}
 
 /* ---------- sound ---------- */
 let ac,muted=false;
@@ -1881,7 +1886,7 @@ function frame(now){
   blobShadow.position.set(hero.position.x,.015,hero.position.z);
   keeper.body.position.y=Math.sin(time*2)*.015;keeper.head.rotation.z=Math.sin(time*.9)*.06;
   items.forEach(it=>{it.g.rotation.y+=dt*2.5;it.g.position.y=.45+Math.sin(time*3+it.g.position.x)*.08});
-  for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;b.v[1]-=12*dt;b.m.position.x+=b.v[0]*dt;b.m.position.y+=b.v[1]*dt;b.m.position.z+=b.v[2]*dt;if(b.t<=0){scene.remove(b.m);bits.splice(i,1)}}
+  for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;b.v[1]-=12*dt;b.m.position.x+=b.v[0]*dt;b.m.position.y+=b.v[1]*dt;b.m.position.z+=b.v[2]*dt;if(b.drop){const d=new T.Vector3(b.v[0],b.v[1],b.v[2]),sp=d.length(),k=b.drop*Math.min(1,b.t/.25);b.m.quaternion.setFromUnitVectors(UP,d.normalize());b.m.scale.set(k,k*(1+sp*.22),k)}if(b.t<=0){scene.remove(b.m);bits.splice(i,1)}}
   if(S.lit){lamp.material.color.set(0xfff2a8);lamp.material.emissive.set(0xffc83d);if(!S.dun&&!S.room)lampLight.intensity=RTX.on&&S.inside?(S.inside.dim?.8:1.3):(2+Math.sin(time*4)*.4)*(RTX.on&&hemi.intensity>.5?.3:1) /* RTX: indoors keeps the room's own light, and the lamp stays gentle by day */}
   camAt.lerp(S.won?lhLook:S.camF||(S.inside?camRoom.set(Math.min(S.inside.x0+S.inside.hw-2.3,Math.max(S.inside.x0-S.inside.hw+2.3,hero.position.x)),0,S.inside.z0+.2+Math.min(S.inside.front-2.55,Math.max(-(S.inside.back-2.4),hero.position.z-S.inside.z0-.2))):S.room?camRoom.set(Math.min(RX+1.8,Math.max(RX-1.8,hero.position.x)),0,Math.min(RZ+.6,Math.max(RZ-.6,hero.position.z))):hero.position),1-Math.pow(S.camS||.002,dt));
   const zoom=cam.aspect<.8?1.3:1;
