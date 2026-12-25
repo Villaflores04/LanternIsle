@@ -5143,9 +5143,10 @@ function tentIdle(t,time,B){const N=t.N,ry=kr.root.rotation.y+Math.PI+t.ang,dx=M
   return pts}
 const _tT=new T.Vector3(),_tD=new T.Vector3(),_tS=new T.Vector3(),_tA=new T.Vector3(),_tN=new T.Vector3(),_tQ=new T.Object3D(),_tY=new T.Vector3(0,1,0);
 function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.bumps.visible=t.tipM.visible=show&&!KRM.ready;if(!show){t.pts=null;return}
-  const B=t.arm?t.arm.b[0].getWorldPosition(new T.Vector3()):tentBase(t),N=t.N,RS=t.RS;let want,twist=t.tw*1.45;
+  if(!KRM.ready||t.st==='idle')t.arm=null;else if(!t.arm){t.arm=krPickArm(t);t.pts=null}
+  const B=tentBase(t),N=t.N,RS=t.RS;let want,twist=t.tw*1.45;
   if(t.st==='warn'||t.st==='slam'||t.st==='rest'){twist=0;const k=t.st==='warn'?0:t.st==='slam'?Math.min(1,1-t.t/.2):1,T2=new T.Vector3(t.tx,.3,t.tz),lift=t.st==='warn'?5.5+Math.sin(time*14)*.3:(1-k)*5.5,M=new T.Vector3((B.x+T2.x)/2,2.4+lift,(B.z+T2.z)/2),TT=t.st==='warn'?new T.Vector3(B.x+(T2.x-B.x)*.5,6.5,B.z+(T2.z-B.z)*.5):T2;
-    want=[];for(let i=0;i<=N;i++){const u=i/N,a=(1-u)*(1-u),b=2*(1-u)*u,c=u*u;want.push(new T.Vector3(B.x*a+M.x*b+TT.x*c,B.y*a+M.y*b+TT.y*c,B.z*a+M.z*b+TT.z*c))}}
+    want=t.arm?krReach(t,k,time):[];if(!t.arm)for(let i=0;i<=N;i++){const u=i/N,a=(1-u)*(1-u),b=2*(1-u)*u,c=u*u;want.push(new T.Vector3(B.x*a+M.x*b+TT.x*c,B.y*a+M.y*b+TT.y*c,B.z*a+M.z*b+TT.z*c))}}
   else{want=tentIdle(t,time,B);if(kr.gait){const w=tentWalk(t,B);want.forEach((q,i)=>q.lerp(w[i],kr.gait.amp))}}
   const dt=Math.max(0,Math.min(.05,time-t.time));t.time=time;
   if(!t.pts||kr.gait)t.pts=want;else{const k=1-Math.exp(-dt*(t.st==='slam'||t.st==='rest'?30:12));t.pts.forEach((p,i)=>p.lerp(want[i],i<3?1:k))}
@@ -5183,15 +5184,25 @@ function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByNam
   const pupil=N('Kraken_Pupil'),glint=N('Kraken_Glint_Big'),lidU=N('Kraken_Lid_Upper'),lidL=N('Kraken_Lid_Lower'),morph=[];pupil.traverse(o=>{if(o.morphTargetInfluences)morph.push(o)});
   const nodes=[...new Set([...bones,N('body'),pupil,glint,lidU,lidL])],rest=nodes.map(b=>[b.position.clone(),b.quaternion.clone(),b.scale.clone()]);
   const wrap=new T.Group();root.rotation.y=Math.PI;root.position.y=.6;wrap.add(root);kr.root.add(wrap);kr.body.visible=false;
-  /* pair each of the model's arms with the built-in tentacle that grows from the same side */
+  /* each arm and the side it grows from; which one attacks is picked per attack */
   const was=[kr.root.rotation.y,kr.root.position.clone()];kr.root.rotation.y=0;kr.root.position.set(0,0,0);kr.root.updateMatrixWorld(true);
-  const free=[...Array(8)].map((_,i)=>{const b=[...Array(12)].map((_,k)=>N('arm'+(i+1)+'_'+String(k+1).padStart(2,'0'))),v=b[0].getWorldPosition(new T.Vector3());return{b,a:Math.atan2(v.x,v.z),len:b.slice(1).map(o=>o.position.length()),w:0}});
-  for(const t of kr.tents){const a=Math.atan2(t.ox,t.oz);let best=0,bd=9;free.forEach((f,i)=>{const d=Math.abs(Math.atan2(Math.sin(f.a-a),Math.cos(f.a-a)));if(d<bd){bd=d;best=i}});t.arm=free.splice(best,1)[0]}
+  const arms=[...Array(8)].map((_,i)=>{const b=[...Array(12)].map((_,k)=>N('arm'+(i+1)+'_'+String(k+1).padStart(2,'0'))),v=b[0].getWorldPosition(new T.Vector3());return{b,a:Math.atan2(v.x,v.z),len:b.slice(1).map(o=>o.position.length()),w:0,pts:null}});
   kr.root.rotation.y=was[0];kr.root.position.copy(was[1]);
   const tinted=[skin,...looks.values()].filter(m=>m===skin||(m.color.b>.2&&m.color.b>m.color.g*1.3)).map(m=>[m,m.color.clone()]);
-  Object.assign(KRM,{ready:true,wrap,mixer,act,cur:'Idle',nodes,rest,eye,eyeMats,pupil,glint,lidU,lidL,morph,
+  Object.assign(KRM,{ready:true,arms,wrap,mixer,act,cur:'Idle',nodes,rest,eye,eyeMats,pupil,glint,lidU,lidL,morph,
     tint(rage){for(const[m,c]of tinted){m.color.copy(c);if(rage)m.color.lerp(new T.Color(0xd01860),.45);m.emissive.setHex(rage?0x38041a:0)}}});
   KRM.tint(kr.p2)}
+/* the free arm on the target's side takes the attack, so arms don't cross each other or reach through the head */
+function krPickArm(t){const p=kpos(),to=Math.atan2(t.tx-p.x,t.tz-p.z),yaw=kr.root.rotation.y,used=kr.tents.filter(o=>o!==t&&o.arm).map(o=>o.arm);let best=null,bd=99;
+  for(const A of KRM.arms){if(used.includes(A))continue;const d=Math.abs(Math.atan2(Math.sin(A.a+yaw-to),Math.cos(A.a+yaw-to)))+A.w*.3;if(d<bd){bd=d;best=A}}return best}
+/* an attacking arm's path: it leaves the body along its own side, rears up there, then comes down on the ring. k: 0 raised, 1 slammed */
+function krReach(t,k,time){const A=t.arm,p=kpos(),B=A.b[0].getWorldPosition(new T.Vector3()),a=A.a+kr.root.rotation.y,ox=Math.sin(a),oz=Math.cos(a),
+    out=(r,y)=>new T.Vector3(B.x+ox*r,y,B.z+oz*r),E=new T.Vector3(t.tx,.3,t.tz),
+    P1=out(2.4,4.2).lerp(out(2.4,2.6),k),P2=out(3.6,6.2).lerp(E.clone().add(new T.Vector3(ox*.6,2,oz*.6)),k),
+    end=out(3.2,6+Math.sin(time*14)*.3).lerp(new T.Vector3(t.tx,6,t.tz),.15).lerp(E,k),pts=[];
+  for(let i=0;i<=t.N;i++){const u=i/t.N,v=1-u,q=B.clone().multiplyScalar(v*v*v).addScaledVector(P1,3*u*v*v).addScaledVector(P2,3*u*u*v).addScaledVector(end,u*u*u);
+    const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);if(i>5&&q.y>1.2&&d<3.1){const f=3.1/(d||1);q.x=p.x+dx*f;q.z=p.z+dz*f} /* stay clear of the head */
+    pts.push(q)}return pts}
 /* bend a bone so that its child lies in the world direction dir */
 function krAim(b,child,dir,k){const to=dir.clone().applyQuaternion(b.parent.getWorldQuaternion(new T.Quaternion()).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
   b.quaternion.premultiply(new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(from,to),k));b.updateWorldMatrix(false,true)}
@@ -5206,7 +5217,7 @@ function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible)return;
   M.nodes.forEach((o,i)=>{const r=M.rest[i];o.position.copy(r[0]);o.quaternion.copy(r[1]);o.scale.copy(r[2])});
   M.mixer.update(dt);
   M.nodes.forEach((o,i)=>{const r=M.rest[i];r[0].copy(o.position);r[1].copy(o.quaternion);r[2].copy(o.scale)});
-  M.wrap.rotation.copy(b.body.rotation);
+  M.wrap.rotation.set(0,0,b.body.rotation.z); /* the clips do their own leaning */
   /* the eye */
   const a=b.lidU.rotation.x,ix=b.iris.position.x,iy=b.iris.position.y;M.lidU.rotation.x=-a;M.lidL.rotation.x=a*.92;
   for(const o of[M.pupil,M.glint]){o.rotation.set(-iy*1.6,-ix*1.6,0);o.visible=a>.07}
@@ -5215,15 +5226,15 @@ function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible)return;
   for(const m of M.eyeMats){m.color.setRGB(.93,.91,.86).multiply(flash);m.emissive.setHex(open&&a>1.2?0xb07000:0x000000)}
   /* attacking arms */
   b.root.updateMatrixWorld(true);
-  for(const t of b.tents){const A=t.arm;A.w+=((t.st!=='idle'?1:0)-A.w)*Math.min(1,dt*12);if(A.w<.01||!t.pts)continue;
-    const P=t.pts,cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+P[i].distanceTo(P[i-1]));
+  for(const A of M.arms){const t=b.tents.find(o=>o.arm===A);if(t&&t.pts)A.pts=t.pts;A.w+=((t?1:0)-A.w)*Math.min(1,dt*12);if(A.w<.01||!A.pts)continue;
+    const P=A.pts,cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+P[i].distanceTo(P[i-1]));
     const total=cum[cum.length-1],own=A.len.reduce((x,y)=>x+y,0),f=1+(Math.max(.8,Math.min(1.7,total/own))-1)*A.w,at=d=>{let i=1;while(i<P.length-1&&cum[i]<d)i++;return P[i-1].clone().lerp(P[i],Math.max(0,Math.min(1,(d-cum[i-1])/(cum[i]-cum[i-1]||1))))};
     let d=0;for(let k=0;k<11;k++){const bone=A.b[k],child=A.b[k+1];child.position.multiplyScalar(f);bone.updateWorldMatrix(false,true);d+=A.len[k]/own*total;
       krAim(bone,child,at(d).sub(bone.getWorldPosition(new T.Vector3())),A.w)}}}
 if(T.GLTFLoader&&!/[?&]oldkraken\b/.test(location.search))new T.GLTFLoader().load('models/kraken.glb',g=>{try{krInstall(g)}catch(e){console.warn('models/kraken.glb not used:',e)}},undefined,()=>{});
 /* phase colours for every purple part of the Kraken */
 function krTint(rage){if(KRM.tint)KRM.tint(rage);const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
-function krReset(){const b=kr;clearOrbs();b.gait=null;b.body.rotation.x=0;b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2});b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
+function krReset(){const b=kr;clearOrbs();b.gait=null;b.body.rotation.x=0;b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2;t.arm=null});if(KRM.arms)KRM.arms.forEach(A=>A.w=0);b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
 /* Kraken eye: eyeOpen(o) only says where the lids SHOULD be (0 = shut, 1 = wide open); eyeAnim() moves them every frame on a spring, so the eye really snaps open (with a little overshoot, pupil flaring then tightening to a slit) and slowly droops shut again.
    The lids are two hemispheres that swing back into the head like a clamshell, so shut = the pink lids meet in a seam and nothing of the eye shows. */
 function eyeOpen(o,snap){kr.eo=o;if(snap){kr.ec=o;kr.ev=0}}
