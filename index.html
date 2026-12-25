@@ -147,9 +147,8 @@ scene.add(sun,sun.target);
    There is no depth of field or tilt-shift anywhere: every pixel stays sharp, and only the bloom glow is blurred.
    Parts: toyLit (surfaces, below), the uRtx branch of seaMat (water), and rtxRender (ambient occlusion, foam, bloom, ACES). */
 /* the look's fixed values: surface roughness, rim light, shadow tint, water speed and bloom strength */
-const RTX={level:0 /* 0 off, 1 on, 2 ultra */,get on(){return this.level>0},get ultra(){return this.level===2},rough:.34,rim:.5,tint:.6,water:1,bloom:.32};
-try{const v=+localStorage.getItem('lanternIsle.rtx');if(v===1||v===2)RTX.level=v}catch(_){}
-/* Ultra, for high-end devices: sea reflections, 4096 soft shadows every frame, finer ambient occlusion, supersampling, sun rays and lamp glow */
+const RTX={level:0 /* 0 off, 1 on */,get on(){return this.level>0},rough:.34,rim:.5,tint:.6,water:1,bloom:.32};
+try{const v=+localStorage.getItem('lanternIsle.rtx');if(v===1||v===2)RTX.level=1 /* 2 was the old Ultra */}catch(_){}
 const REFL={uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0}};
 const TOY={uRtx:{value:0},uToyRough:{value:.34},uToyRim:{value:.5},uToyTint:{value:.6},uToyDay:{value:1}};
 /* 1. toy/vinyl surface: added to every lit material, and switched by the uRtx uniform so nothing has to recompile */
@@ -186,7 +185,7 @@ function rtxSetup(){
       for(int i=0;i<PAIRS;i++){float t=a+float(i)*3.14159/float(PAIRS),k=.35+.65*fract(float(i)*.618);vec2 o=vec2(cos(t),sin(t))*px*r*k;
         float d1=dist(v+o),d2=dist(v-o),diff=d-(d1+d2)*.5;occ+=smoothstep(.02,.3,diff)*(1.0-smoothstep(.8,1.8,abs(d-min(d1,d2))));}
       gl_FragColor=vec4(vec3(clamp(1.0-occ/float(PAIRS)*1.15,0.0,1.0)),1.0);}`.replace(/PAIRS/g,pairs));
-  const ao=makeAO(6),aoFine=makeAO(14);
+  const ao=makeAO(6);
   const bright=pass({tC:{value:main.texture}},`
     uniform sampler2D tC;
     void main(){vec3 c=texture2D(tC,v).rgb;float l=max(c.r,max(c.g,c.b))*.4+dot(c,vec3(.2126,.7152,.0722))*.6;
@@ -199,8 +198,8 @@ function rtxSetup(){
       c+=(texture2D(tC,v+dir*3.231).rgb+texture2D(tC,v-dir*3.231).rgb)*.070;
       gl_FragColor=vec4(c,1.0);}`);
   const last=pass({tC:{value:main.texture},tD:{value:main.depthTexture},tA:{value:null},tB1:{value:null},tB2:{value:null},px:{value:new T.Vector2()},ax:{value:new T.Vector2()},
-      inv:{value:new T.Matrix4()},world:{value:new T.Matrix4()},uT:{value:0},uBloom:{value:.5},uSS:{value:0},uRays:{value:0},tG:{value:null},uGlow:{value:0},op:{value:new T.Vector2()}},`
-    uniform sampler2D tC,tD,tA,tB1,tB2,tG;uniform vec2 px,ax,op;uniform mat4 inv,world;uniform float uT,uBloom,uSS,uRays,uGlow;
+      inv:{value:new T.Matrix4()},world:{value:new T.Matrix4()},uT:{value:0},uBloom:{value:.5}},`
+    uniform sampler2D tC,tD,tA,tB1,tB2;uniform vec2 px,ax;uniform mat4 inv,world;uniform float uT,uBloom;
     float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     vec3 worldAt(vec2 u){vec4 q=inv*vec4(u*2.0-1.0,texture2D(tD,u).x*2.0-1.0,1.0);return(world*vec4(q.xyz/q.w,1.0)).xyz;}
@@ -210,11 +209,9 @@ function rtxSetup(){
     vec3 smoothEdges(){vec3 m=texture2D(tC,v).rgb,a=texture2D(tC,v+px*vec2(-.5,-.5)).rgb,b=texture2D(tC,v+px*vec2(.5,-.5)).rgb,c=texture2D(tC,v+px*vec2(-.5,.5)).rgb,d=texture2D(tC,v+px*vec2(.5,.5)).rgb;
       float lm=lum(m),lo=min(lm,min(min(lum(a),lum(b)),min(lum(c),lum(d)))),hi=max(lm,max(max(lum(a),lum(b)),max(lum(c),lum(d))));
       return hi-lo<.08?m:mix(m,(a+b+c+d)*.25,.7);}
-    /* Ultra draws the scene larger than the screen; average it back down */
-    vec3 resolve(){return(texture2D(tC,v+op*vec2(-.33,-.1)).rgb+texture2D(tC,v+op*vec2(.1,-.33)).rgb+texture2D(tC,v+op*vec2(.33,.1)).rgb+texture2D(tC,v+op*vec2(-.1,.33)).rgb)*.25;}
-    void main(){vec3 c=uSS>.5?resolve():smoothEdges();if(!(c.r+c.g+c.b>=0.0))c=texture2D(tC,v+px*2.0).rgb;
+    void main(){vec3 c=smoothEdges();if(!(c.r+c.g+c.b>=0.0))c=texture2D(tC,v+px*2.0).rgb;
       float ao=(texture2D(tA,v).r*2.0+texture2D(tA,v+ax).r+texture2D(tA,v-ax).r+texture2D(tA,v+vec2(ax.x,-ax.y)).r+texture2D(tA,v+vec2(-ax.x,ax.y)).r)/6.0;
-      c*=mix(vec3(.58,.56,.76),vec3(1.0),ao);
+      c*=mix(vec3(.84,.83,.92),vec3(1.0),ao);
       /* animated foam where anything solid crosses the sea's surface: shore, rocks, posts, hulls */
       float z=texture2D(tD,v).x;
       if(z<1.0){vec3 w=worldAt(v);
@@ -224,26 +221,14 @@ function rtxSetup(){
           c=mix(c,vec3(.96,1.0,1.0),foam*.85);}}
       /* soft warm bloom */
       c+=(texture2D(tB1,v).rgb*.55+texture2D(tB2,v).rgb*.8)*vec3(1.0,.86,.66)*uBloom;
-      /* Ultra: glow around lamps and lit windows */
-      if(uGlow>0.0)c+=texture2D(tG,v).rgb*uGlow;
-      /* Ultra: slow shafts of sunlight, fixed to the world and running along the sun's direction */
-      if(uRays>0.0&&z<1.0){vec3 w=worldAt(v);vec2 q=w.xz-w.y*vec2(-.50,.44);float across=dot(q,vec2(.66,.75));
-        float shaft=smoothstep(.52,.95,n(vec2(across*.55+uT*.05,uT*.03)))*(.6+.4*n(vec2(across*1.7-uT*.04,3.0)));
-        c+=vec3(1.0,.90,.62)*shaft*uRays*(1.0-c.g*.55);}
       /* gentle ACES in linear light, then warmth and vibrance */
       vec3 lin=pow(max(c,0.0),vec3(2.2));c=mix(c,pow(aces(lin*1.08),vec3(1.0/2.2)),.7);
       float g=lum(c),sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(g),c,1.0+.28*(1.0-sat));
       c*=vec3(1.025,1.0,.965);
       gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`);
-  /* warm bright things only: lamp flames and windows */
-  const warm=pass({tC:{value:main.texture}},`
-    uniform sampler2D tC;
-    void main(){vec3 c=texture2D(tC,v).rgb;if(!(c.r+c.g+c.b>=0.0))c=vec3(0.0);
-      float k=smoothstep(.80,.98,c.r)*smoothstep(1.75,2.4,c.r/max(c.b,.01))*smoothstep(.55,.75,c.g);
-      gl_FragColor=vec4(min(c,vec3(1.4))*k,1.0);}`);
-  /* the sea's mirror image, for Ultra */
+  /* the sea's mirror image */
   const mirror=rt(T.UnsignedByteType,true),mcam=new T.PerspectiveCamera();
-  return{main,aoFine,warm,mirror,mcam,g1:rt(half),g2:rt(half),ultra:null,a:rt(T.UnsignedByteType),b1:rt(half),b2:rt(half),t1:rt(half),t2:rt(half),quad,qs,qc,ao,bright,blur,last,size:new T.Vector2(),w:0,h:0}}
+  return{main,mirror,mcam,a:rt(T.UnsignedByteType),b1:rt(half),b2:rt(half),t1:rt(half),t2:rt(half),quad,qs,qc,ao,bright,blur,last,size:new T.Vector2(),w:0,h:0}}
 function rtxDraw(mat,target){PP.quad.material=mat;renderer.setRenderTarget(target);renderer.render(PP.qs,PP.qc)}
 /* draw the scene mirrored in the sea (y=-.17), with the near plane bent onto the water so nothing under it shows */
 const MIR={y:-.17,p:new T.Vector3(),look:new T.Vector3(),up:new T.Vector3(),plane:new T.Plane(),clip:new T.Vector4(),q:new T.Vector4(),col:new T.Color()};
@@ -263,25 +248,21 @@ function rtxMirror(){
   sm_.autoUpdate=auto;sm_.needsUpdate=need;REFL.uRefl.value=P.mirror.texture;REFL.uReflOn.value=1}
 function rtxRender(){
   const P=PP||(PP=rtxSetup());renderer.getDrawingBufferSize(P.size);const w=P.size.x,h=P.size.y;
-  const U=RTX.ultra;
-  if(w!==P.w||h!==P.h||U!==P.ultra){P.w=w;P.h=h;P.ultra=U;const sz=(t,d)=>t.setSize(Math.max(1,w/d|0),Math.max(1,h/d|0));
-    const ss=U?Math.min(1.5,renderer.capabilities.maxTextureSize/Math.max(w,h)):1;P.main.setSize(Math.round(w*ss),Math.round(h*ss));
-    sz(P.a,U?1:2);sz(P.b1,4);sz(P.t1,4);sz(P.b2,8);sz(P.t2,8);sz(P.g1,U?6:64);sz(P.g2,U?6:64);sz(P.mirror,U?2:64)}
-  if(U)rtxMirror();else REFL.uReflOn.value=0;
+  if(w!==P.w||h!==P.h){P.w=w;P.h=h;const sz=(t,d)=>t.setSize(Math.max(1,w/d|0),Math.max(1,h/d|0));
+    P.main.setSize(w,h);sz(P.a,2);sz(P.b1,4);sz(P.t1,4);sz(P.b2,8);sz(P.t2,8);sz(P.mirror,2)}
+  rtxMirror();
   TOY.uToyDay.value=Math.min(1,hemi.intensity/.66);
   renderer.setRenderTarget(P.main);renderer.render(scene,cam);
-  const mw=P.main.width,mh=P.main.height,ao=U?P.aoFine:P.ao,A=ao.uniforms;A.px.value.set(1/mw,1/mh);A.nf.value.set(cam.near,cam.far);A.scale.value=.32*cam.projectionMatrix.elements[5]*mh*.5;rtxDraw(ao,P.a);
+  const mw=P.main.width,mh=P.main.height,ao=P.ao,A=ao.uniforms;A.px.value.set(1/mw,1/mh);A.nf.value.set(cam.near,cam.far);A.scale.value=.32*cam.projectionMatrix.elements[5]*mh*.5;rtxDraw(ao,P.a);
   const B=P.blur.uniforms,glow=(tex,out,tmp)=>{B.tC.value=tex;B.dir.value.set(1/out.width,0);rtxDraw(P.blur,tmp);B.tC.value=tmp.texture;B.dir.value.set(0,1/out.height);rtxDraw(P.blur,out)};
   rtxDraw(P.bright,P.b1);glow(P.b1.texture,P.b1,P.t1);glow(P.b1.texture,P.b2,P.t2);
-  if(U){rtxDraw(P.warm,P.g1);glow(P.g1.texture,P.g1,P.g2);glow(P.g1.texture,P.g1,P.g2)}
-  const L=P.last.uniforms;L.tA.value=P.a.texture;L.tB1.value=P.b1.texture;L.tB2.value=P.b2.texture;L.px.value.set(1/mw,1/mh);L.ax.value.set(1.5/w,1.5/h);L.op.value.set(1/w,1/h);L.uSS.value=U?1:0;L.tG.value=P.g1.texture;L.uGlow.value=U?1.25:0;
-  L.uRays.value=U&&hemi.intensity>.6&&!S.dun&&!S.inside&&!S.room?.2:0;
+  const L=P.last.uniforms;L.tA.value=P.a.texture;L.tB1.value=P.b1.texture;L.tB2.value=P.b2.texture;L.px.value.set(1/mw,1/mh);L.ax.value.set(1.5/w,1.5/h);
   L.inv.value.copy(cam.projectionMatrix).invert();L.world.value.copy(cam.matrixWorld);L.uT.value=waterT.value;L.uBloom.value=RTX.bloom;rtxDraw(P.last,null)}
 function rtxApply(){const on=RTX.on&&rtxOK;TOY.uRtx.value=on?1:0;TOY.uToyRough.value=RTX.rough;TOY.uToyRim.value=RTX.rim;TOY.uToyTint.value=RTX.tint;
-  const b=document.getElementById('rtxB');b.textContent=!rtxOK?'RTX not supported':on?(RTX.ultra?'RTX: Ultra':'RTX: On'):'RTX: Off';b.disabled=!rtxOK;
-  sun.shadow.radius=on&&RTX.ultra?2.5:1;if(!(on&&RTX.ultra))REFL.uReflOn.value=0;applyQuality()}
+  const b=document.getElementById('rtxB');b.textContent=!rtxOK?'RTX not supported':on?'RTX: On':'RTX: Off';b.disabled=!rtxOK;
+  if(!on)REFL.uReflOn.value=0;applyQuality()}
 function applyQuality(){pixelBase=qRatio();pixelCap=pixelBase+.01;if(quality!=='Auto'||pixelNow>pixelBase)pixelNow=pixelBase;renderer.setPixelRatio(pixelNow);
-  const sz=RTX.ultra&&rtxOK?Math.min(4096,renderer.capabilities.maxTextureSize):MOBILE&&quality!=='1080p'?1024:2048;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+  const sz=MOBILE&&quality!=='1080p'?1024:2048;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
   const b=document.getElementById('qual');if(b)b.textContent='Quality: '+quality}
 function resize(){const w=box.clientWidth,h=box.clientHeight;applyQuality();renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 
@@ -483,7 +464,7 @@ const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{u
       c+=vec3(1.0,.96,.84)*(pow(nh,260.0)*1.1+pow(nh,60.0)*.07);
       c+=web(w*1.25)*mix(.30,.03,smoothstep(.3,3.5,d));
       alpha=mix(.34,.95,smoothstep(0.0,2.4,d));
-      /* Ultra: houses, trees, boats and Pip mirrored in the water, broken up by the ripples */
+      /* houses, trees, boats and Pip mirrored in the water, broken up by the ripples */
       if(uReflOn>.5){vec4 rp=uReflM*vec4(w.x,-.17,w.y,1.0);vec2 ru=rp.xy/rp.w+TN.xz*.035;
         vec4 rc=texture2D(uRefl,clamp(ru,.002,.998));
         float amt=rc.a*.55*smoothstep(0.0,.5,k);
@@ -1269,6 +1250,10 @@ function buildHair(head,o,F,skin){const h=o.hair,st=F.hair||'short',hat=!o.nohat
   else if(st==='curly'){for(let i=0;i<14;i++){const a=i/14*Math.PI*2,rr=.24+(i%2)*.08;part(head,'ball',h,Math.cos(a)*rr,.3+(i%3)*.03,Math.sin(a)*rr-.06,.18,.16,.18)}}}
 function add2(p,...a){return part(p,...a)}
 
+/* characters cast no sun shadow: one soft round shade under each keeps them grounded without the clutter */
+const SHADOW_MIN_H=1.3;
+const charShadeMat=new T.MeshBasicMaterial({color:0x10301c,transparent:true,opacity:.22,depthWrite:false}),charShadeGeo=new T.CircleGeometry(.36,24);
+function charShade(g){g.traverse(o=>{if(o.isMesh)o.castShadow=false});const d=new T.Mesh(charShadeGeo,charShadeMat);d.rotation.x=-Math.PI/2;d.position.y=.018;d.userData.shade=d.userData.keep=1;g.add(d)}
 function person(g,o){
   const F=faceSpec(o),skin=F.hero?0xffd7b0:F.stone?o.coat:(o.skin||F.skin||0xffd7b0);
   const body=new T.Group();g.add(body);
@@ -1306,6 +1291,7 @@ function person(g,o){
   part(hat,'cyl',o.band,0,.07,0,.78,.08,.76);
   part(hat,'ball',o.band,0,.36,0,.17,.15,.17);
   const scarf=part(body,'ring',o.scarf,0,.7,0,.4,.38,.55);scarf.rotation.x=Math.PI/2;
+  if(!F.hero)charShade(g);
   return{body,legs,arms,head,hat}}
 /* ---------- Pip's own model, built from his reference sheet: big red cap with rolled brim, gold buckle and blue feather, dark sea-blue curls, big blue eyes, yellow tunic and cape, leather gear and chunky boots.
    Same joints and size as everyone else (legs hinge at .3, head at 1.04), so every animation and the map scale still fit. */
@@ -1544,6 +1530,7 @@ function enemy(x,z,type){const g=group(x,z),big=type==='boss',body=new T.Group()
     if(big){for(let i=-2;i<=2;i++)part(body,'cone',0xd9c2ff,i*.2,.76-Math.abs(i)*.05,-.22,.13,.34-Math.abs(i)*.05,.13);
       for(const[px,py,pz]of[[-.42,.54,-.2],[.4,.56,-.05],[.05,.66,-.33]]){part(body,'cone',0xd9d2c2,px,py,pz,.16,.14,.16);part(body,'ball',0x6d675c,px,py+.07,pz,.06,.03,.06)}}}
   if(big)g.scale.setScalar(2);
+  charShade(g);
   enemies.push({g,body,A,type,die:0,home:[x,z],hp:big?6:type==='crab'?2:1,max:big?6:type==='crab'?2:1,r:big?.8:.4,hurt:0,t:rnd()*6,dx:0,dz:0,kx:0,kz:0,dead:false})}
 
 
@@ -1782,7 +1769,7 @@ $('jmp').onpointerdown=e=>{e.preventDefault();jump()};
 aimBtn('grd','B',()=>{S.holdB=true;pressB()},()=>{S.holdB=false;if(S.aim&&S.aim.src==='B')aimRelease()});
 $('skip').onclick=e=>{e.target.blur();if(S.train)S.skipTrain=true;else S.skip=true;closeTalk()};
 $('qual').onclick=e=>{quality=QORDER[(QORDER.indexOf(quality)+1)%QORDER.length];try{localStorage.setItem('lanternIsle.quality',quality)}catch(_){}applyQuality();renderer.setSize(box.clientWidth,box.clientHeight);e.target.blur()};
-$('rtxB').onclick=e=>{RTX.level=(RTX.level+1)%3;rtxApply();try{localStorage.setItem('lanternIsle.rtx',String(RTX.level))}catch(_){}e.target.blur()};
+$('rtxB').onclick=e=>{RTX.level=(RTX.level+1)%2;rtxApply();try{localStorage.setItem('lanternIsle.rtx',String(RTX.level))}catch(_){}e.target.blur()};
 rtxApply();
 addEventListener('pointerdown',()=>{if(ac&&ac.state==='suspended')ac.resume()}); /* a game that loaded itself has had no tap yet */
 $('mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Sound off':'Sound on';e.target.blur()};
@@ -1904,7 +1891,7 @@ function frame(now){
   if(gk>.002){const e=sm(gk),h=hero.position;cam.position.lerp(camV.set(h.x,h.y+4.8,h.z+8.4),e);camV.set(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo)).lerp(camW.set(h.x,h.y+1,h.z),e);cam.lookAt(camV)}
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
-  if(MOBILE){renderer.shadowMap.autoUpdate=RTX.ultra;renderer.shadowMap.needsUpdate=!(++frameNo&1)||RTX.ultra}
+  if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
   if(RTX.on&&rtxOK)rtxRender();else{renderer.setRenderTarget(null);renderer.render(scene,cam)}
 }
 let globalBake=null;
@@ -1958,7 +1945,12 @@ let globalBake=null;
       m.castShadow=im.castShadow;m.receiveShadow=im.receiveShadow;m.frustumCulled=true;scene.add(m)}
     scene.remove(im)}
   for(const o of scene.children)if(o.isInstancedMesh||o.userData.baked){o.updateMatrix();o.matrixAutoUpdate=false}
-  scene.updateMatrixWorld(true)}
+  scene.updateMatrixWorld(true);
+  /* only tall things (houses, walls, trees, towers) cast sun shadows: small props made the ground too busy */
+  const box=new T.Box3(),one=new T.Matrix4();
+  scene.traverse(m=>{if(!m.isMesh||!m.castShadow)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();box.copy(g.boundingBox);
+    if(m.isInstancedMesh){m.getMatrixAt(0,one);box.applyMatrix4(one)}box.applyMatrix4(m.matrixWorld);
+    if(box.max.y-box.min.y<SHADOW_MIN_H)m.castShadow=false})}
 /* ================= PROLOGUE: portraits, cutscene tools, bedroom, kidnapping, sword gift, training ================= */
 const RX=300,RZ=10,room=new T.Group();room.position.set(RX,0,RZ);room.visible=false;scene.add(room);
 const lampHome=lampLight.position.clone(),lampCol=lampLight.color.getHex();
@@ -6360,7 +6352,7 @@ function pipMerge(list,mat){const P=[],N=[],C=[],SI=[],SW=[],M=[[],[]],I=[];let 
     if(g.index)for(let i=0;i<g.index.count;i++)I.push(base+g.index.getX(i));else for(let i=0;i<n;i++)I.push(base+i);base+=n}
   const g=new T.BufferGeometry(),F=(a,n)=>new T.Float32BufferAttribute(a,n);g.setAttribute('position',F(P,3));g.setAttribute('normal',F(N,3));g.setAttribute('color',F(C,3));
   g.setAttribute('skinIndex',new T.Uint16BufferAttribute(SI,4));g.setAttribute('skinWeight',F(SW,4));g.setIndex(I);g.morphAttributes.position=[F(M[0],3),F(M[1],3)];g.morphTargetsRelative=true;
-  const m=new T.SkinnedMesh(g,mat);m.bind(list[0].skeleton,list[0].bindMatrix);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=false; /* no shadows on Pip himself: they speckled the hat, and on phones (shadows redrawn every other frame) darkened it mid-jump */return m}
+  const m=new T.SkinnedMesh(g,mat);m.bind(list[0].skeleton,list[0].bindMatrix);m.frustumCulled=false;m.castShadow=false;m.receiveShadow=false; /* no shadows on Pip himself: they speckled the hat, and on phones (shadows redrawn every other frame) darkened it mid-jump */return m}
 function pipBodyPos(o){return rig.body.worldToLocal(o.getWorldPosition(new T.Vector3()))}
 function pipParentQ(o){const q=new T.Quaternion();for(let p=o.parent;p&&p!==rig.body;p=p.parent)q.premultiply(p.quaternion);return q}
 /* rotate a bone by r, measured in the body's own directions */
@@ -6430,11 +6422,11 @@ function vornInstall(gltf){const root=gltf.scene,v=boss.v,mixer=new T.AnimationM
   const looks=new Map(),srgb=c=>c.clone().convertLinearToSRGB(); /* the game draws without sRGB output, so convert the colours as Pip's loader does */
   root.traverse(o=>{if(!o.isMesh)return;const m=o.material,key=m.uuid+(o.isSkinnedMesh?'s':'');
     if(!looks.has(key))looks.set(key,grainify(new T.MeshStandardMaterial({color:srgb(m.color).multiplyScalar(1.08),emissive:srgb(m.emissive),roughness:.45,metalness:.02,skinning:!!o.isSkinnedMesh})));
-    o.material=looks.get(key);o.castShadow=o.receiveShadow=true;o.frustumCulled=false});
+    o.material=looks.get(key);o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false});
   /* let the orb swell about its own centre */
   orb.geometry.computeBoundingBox();const c=orb.geometry.boundingBox.getCenter(new T.Vector3());orb.geometry.translate(-c.x,-c.y,-c.z);orb.position.add(c.multiply(orb.scale).applyQuaternion(orb.quaternion));
   const size=orb.scale.clone();
-  v.g.children.forEach(o=>o.visible=false);root.scale.setScalar(1.5);v.g.add(root);
+  v.g.children.forEach(o=>{if(!o.userData.shade)o.visible=false});root.scale.setScalar(1.5);v.g.add(root);
   v.orb={scale:{setScalar:s=>orb.scale.copy(size).multiplyScalar(s/.26)}}; /* .26 is the resting size the fight code uses */
   act.idle.play();Object.assign(VORNM,{ready:true,root,mixer,act,cur:'idle'})}
 /* called every frame, after the fight code */
@@ -6458,12 +6450,12 @@ function vornSkin(dt){const M=VORNM,b=boss;if(!M.ready||S.dun!==1||dt<=0)return;
   M.act[n].timeScale=speed;M.mixer.update(dt)}
 if(T.GLTFLoader&&!/[?&]oldvorn\b/.test(location.search))new T.GLTFLoader().load('models/vorn.glb',g=>{try{vornInstall(g)}catch(e){console.warn('models/vorn.glb not used:',e)}},undefined,()=>{});
 
-hero.traverse(o=>{if(o.isMesh)o.receiveShadow=false}); /* his sword, shield and the built-in Pip too, for the same reason as the model */
+hero.traverse(o=>{if(o.isMesh)o.receiveShadow=o.castShadow=false}); /* his sword, shield and the built-in Pip too, for the same reason as the model */
 if(T.GLTFLoader&&!/[?&]oldsword\b/.test(location.search)){
   const lit=pipLit(new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.25,side:T.DoubleSide})),gem=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const hand={g:sword,glb:{}},back={g:sheath,glb:{}};SW.on.push(hand,back);
   for(const t of['steel','tide'])new T.GLTFLoader().load('models/sword-'+t+'.glb',res=>{
-    const m=res.scene;m.traverse(o=>{if(o.isMesh){o.material=o.name==='glow'?gem:lit;o.userData.glbSword=1;o.castShadow=true;o.receiveShadow=false}});SW.model[t]=m;
+    const m=res.scene;m.traverse(o=>{if(o.isMesh){o.material=o.name==='glow'?gem:lit;o.userData.glbSword=1;o.castShadow=o.receiveShadow=false}});SW.model[t]=m;
     hand.glb[t]=m.clone();sword.add(hand.glb[t]);
     const b=back.glb[t]=m.clone();b.scale.setScalar(.86);b.position.z=-.1;sheath.add(b); /* on his back the model is the whole thing: no scabbard */
     /* slung diagonally across his back, outside the cape: hilt over the right shoulder, blade down to the left hip */
