@@ -2033,7 +2033,15 @@ mesh(shieldG,new T.TorusGeometry(.3,.03,8,24),0x6b3f2a,0,0,.04);part(shieldG,'ba
 shieldG.position.set(0,.5,-.4);shieldG.rotation.y=Math.PI;
 
 /* ---------- sword tiers: plain steel from Garrick, glowing Tide Sword later ---------- */
-function swordTier(t){if(t==='ember'){bladeMat.color.set(0xffc8a0);bladeMat.emissive.set(0xc0400a);fullMat.color.set(0xff9a5a);MOVES.forEach((m,i)=>m.col=i===2?0xffd23d:0xff8a3a);return}const steel=t==='steel';bladeMat.color.set(steel?0xb4d6f2:0x74ccff);bladeMat.emissive.set(steel?0x0c1c30:0x1668a8);fullMat.color.set(steel?0x6f9cc8:0xd6f6ff);MOVES.forEach((m,i)=>m.col=steel?(i===2?0xffe9a6:0xeaf1f7):(i===2?0xffd23d:0x5fe0ff))}
+/* the modelled swords (models/sword-*.glb, blade along +Z like the built-in one). A tier without a model, and ?oldsword, use the built-in sword */
+const SW={tier:'steel',model:{},on:[]};
+function swordClone(t){const m=SW.model[t];return m?m.clone():null}
+function swordLook(){
+  for(const h of SW.on){const t=h.tier||SW.tier;
+    for(const k in h.glb)h.glb[k].visible=k===t;
+    h.g.traverse(o=>{if(o.isMesh&&!o.userData.glbSword)o.layers.set(h.glb[t]?31:0)})} /* layer 31 is never drawn */
+}
+function swordTier(t){SW.tier=t;swordLook();if(t==='ember'){bladeMat.color.set(0xffc8a0);bladeMat.emissive.set(0xc0400a);fullMat.color.set(0xff9a5a);MOVES.forEach((m,i)=>m.col=i===2?0xffd23d:0xff8a3a);return}const steel=t==='steel';bladeMat.color.set(steel?0xb4d6f2:0x74ccff);bladeMat.emissive.set(steel?0x0c1c30:0x1668a8);fullMat.color.set(steel?0x6f9cc8:0xd6f6ff);MOVES.forEach((m,i)=>m.col=steel?(i===2?0xffe9a6:0xeaf1f7):(i===2?0xffd23d:0x5fe0ff))}
 swordTier('steel');
 
 /* ---------- face portraits ---------- */
@@ -2556,10 +2564,11 @@ async function bossDefeated(){const b=boss,v=b.v,p=v.g.position;b.st='dead';clea
   /* the sword in the stone */
   const px=DX+32,pz=15.2,ped=new T.Group();ped.position.set(px,-1.2,pz);scene.add(ped);part(ped,'cyl',0x6d7266,0,.45,0,1.2,.9,1.2);part(ped,'cyl',0x8a8f82,0,.95,0,.9,.12,.9);
   const bl=new T.Mesh(G.box,new T.MeshBasicMaterial({color:0x9fefff}));bl.scale.set(.12,1.2,.04);bl.position.set(0,1.6,0);ped.add(bl);const gd=part(ped,'box',0xffc83d,0,1.05,0,.5,.08,.1);
+  const stone=swordClone('tide');if(stone){stone.rotation.x=Math.PI/2;stone.position.set(0,1.6,0);ped.add(stone);bl.visible=gd.visible=false}
   await tween(1.2,k=>{ped.position.y=-1.2+1.2*ease(k)});flash('#bff6ff');sfx('portal',.6);
   camTo(px,pz,true);await moveTo(HP,px,pz+1.8,2.6);look(HP,px,pz);
   await say('A sword rests in the stone, humming like the sea inside a shell.');
-  await tween(.8,k=>{bl.position.y=1.6+k*.9;bl.material.color.setHex(k>.5?0xffffff:0x9fefff)});flash('#bff6ff');scene.remove(ped);
+  await tween(.8,k=>{bl.position.y=1.6+k*.9;if(stone)stone.position.y=bl.position.y;bl.material.color.setHex(k>.5?0xffffff:0x9fefff)});flash('#bff6ff');scene.remove(ped);
   swordTier('tide');S.dmgMul=2*(S.honed?1.25:1);S.maxhp=6;S.hp=6;S.shards=Math.max(S.shards||0,1);hud();itemGet('tide','Tide Sword');
   await say('You received the Tide Sword! Its blade glows with sea-light and cuts twice as deep. Your maximum health grew by one heart.','Beneath the pedestal lies a shard of green glass, warm as a hand. You found the Moss Shard: one of four pieces of the lighthouse lens.','Flicker [smirk]: One down! Three to go. ...Why do I feel like I\u2019ve held one of these before?');
   await say('Pip [angry]: Beneath the village. All this time, right under our feet.','Pip [calm]: Hold on, Mira. I’m coming.');
@@ -6154,6 +6163,7 @@ function rainTick(dt){const on=!!S.raining&&!S.dun&&!S.inside&&!S.room&&!S.cut;R
 /* ---------- item get: Pip lifts each new treasure high over his head with both hands, light rays behind it, a fanfare ---------- */
 function itemModel(id){const g=new T.Group(),M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.35,metalness:.2},o)),add=(geo,m,x,y,z,sx,sy,sz)=>{const q=new T.Mesh(geo,m);q.position.set(x,y,z);q.scale.set(sx,sy,sz);g.add(q);return q};
   const gold=M(0xffc83d,{metalness:.4,emissive:0x9a6200,emissiveIntensity:.5}),steel=M(0xdfe8f0,{metalness:.5,roughness:.2,emissive:0x8a9bb0,emissiveIntensity:.55}),wood=M(0x8a5a36,{metalness:0});
+  const own=swordClone(id==='sword'?'steel':id);if(own){own.rotation.x=-Math.PI/2;g.add(own);return g}
   if(id==='sword'||id==='tide'||id==='ember'){add(G.box,id==='ember'?M(0xff7a3a,{emissive:0xc03a10,emissiveIntensity:.6}):id==='tide'?M(0x7fd8ff,{emissive:0x2a8ab8,emissiveIntensity:.4}):steel,0,.35,0,.12,.9,.04);add(G.cone,steel,0,.85,0,.12,.14,.04);add(G.box,gold,0,-.12,0,.42,.07,.09);add(G.box,M(0x5a3418),0,-.3,0,.07,.28,.07);add(G.ball,gold,0,-.46,0,.1,.1,.1)}
   else if(id==='shield'){add(G.cyl,wood,0,0,0,.7,.08,.7).rotation.x=Math.PI/2;add(G.cyl,gold,0,0,.05,.74,.03,.74).rotation.x=Math.PI/2;add(G.ball,gold,0,0,.1,.18,.18,.1);add(G.box,M(0xd8483a),0,0,.075,.13,.68,.02)}
   else if(id==='lantern'){add(G.cyl,M(0x2c3440),0,.3,0,.3,.06,.3);add(G.box,M(0xffd98a,{emissive:0xffa040,emissiveIntensity:1}),0,0,0,.26,.42,.26);for(const x of[-1,1])for(const z of[-1,1])add(G.box,M(0x2c3440),x*.14,0,z*.14,.04,.46,.04);add(G.cone,M(0x2c3440),0,.42,0,.34,.2,.34);const r=new T.Mesh(new T.TorusGeometry(.1,.02,6,14),M(0x2c3440));r.position.y=.6;g.add(r)}
@@ -6441,6 +6451,16 @@ function vornSkin(dt){const M=VORNM,b=boss;if(!M.ready||S.dun!==1||dt<=0)return;
 if(T.GLTFLoader&&!/[?&]oldvorn\b/.test(location.search))new T.GLTFLoader().load('models/vorn.glb',g=>{try{vornInstall(g)}catch(e){console.warn('models/vorn.glb not used:',e)}},undefined,()=>{});
 
 hero.traverse(o=>{if(o.isMesh)o.receiveShadow=o.castShadow=false}); /* his sword, shield and the built-in Pip too, for the same reason as the model */
+if(T.GLTFLoader&&!/[?&]oldsword\b/.test(location.search)){
+  const lit=pipLit(new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.25,side:T.DoubleSide})),gem=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const hand={g:sword,glb:{}},back={g:sheath,glb:{}};SW.on.push(hand,back);
+  for(const t of['steel','tide'])new T.GLTFLoader().load('models/sword-'+t+'.glb',res=>{
+    const m=res.scene;m.traverse(o=>{if(o.isMesh){o.material=o.name==='glow'?gem:lit;o.userData.glbSword=1;o.castShadow=o.receiveShadow=false}});SW.model[t]=m;
+    hand.glb[t]=m.clone();sword.add(hand.glb[t]);
+    const b=back.glb[t]=m.clone();b.scale.setScalar(.86);b.position.z=-.1;sheath.add(b); /* on his back the model is the whole thing: no scabbard */
+    /* slung diagonally across his back, outside the cape: hilt over the right shoulder, blade down to the left hip */
+    sheath.position.set(-.24,.98,-.5);sheath.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(.82,.57,0),new T.Vector3(0,0,1),new T.Vector3(.57,-.82,0)));
+    swordLook()},undefined,()=>{})}
 hud();S.dirty=false;requestAnimationFrame(frame);
 window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
 })();

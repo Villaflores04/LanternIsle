@@ -27,3 +27,5 @@ Progress saves automatically in the browser.
 Settings has an **RTX** switch (off by default): toy/vinyl surface shading, glossy reflective water with shoreline foam, ambient occlusion, bloom and ACES tone mapping. No depth of field. It is shader work, not hardware ray tracing.
 
 With RTX on, the sea also mirrors the houses, trees, boats and Pip.
+
+The steel and Tide swords are models (`models/sword-*.glb`). `?oldsword` shows the built-in ones.
