@@ -2,7 +2,7 @@
 
 A 3D Zelda-style adventure that runs in the browser. Play as Pip, explore the islands, clear the dungeons and bring back the light of the Lantern.
 
-The whole game is one file, `index.html`, built with [three.js](https://threejs.org/) r128 (loaded from cdnjs). There is no build step. Pip's model is `models/pip.glb`; it needs the game to be served over http (a double-clicked file shows the built-in Pip). Add `?oldpip` to the address to see the old one. Captain Vorn’s model is `models/vorn.glb`; `?oldvorn` shows the old one.
+The whole game is one file, `index.html`, built with [three.js](https://threejs.org/) r128 (loaded from cdnjs). There is no build step. Pip's model is `models/pip.glb`; it needs the game to be served over http (a double-clicked file shows the built-in Pip). Add `?oldpip` to the address to see the old one. Captain Vorn’s model is `models/vorn.glb`; `?oldvorn` shows the old one. The Kraken is `models/kraken.glb`; `?oldkraken` shows the old one.
 
 ## Play
 
