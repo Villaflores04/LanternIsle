@@ -6379,6 +6379,18 @@ function pipBodyPos(o){return rig.body.worldToLocal(o.getWorldPosition(new T.Vec
 function pipParentQ(o){const q=new T.Quaternion();for(let p=o.parent;p&&p!==rig.body;p=p.parent)q.premultiply(p.quaternion);return q}
 /* rotate a bone by r, measured in the body's own directions */
 function pipTurn(b,r){const q=pipParentQ(b);b.quaternion.premultiply(q.clone().invert().multiply(r).multiply(q))}
+/* the lift gesture: hand open, palm up, fingers fanned and curling a little, thumb held apart (k fades it in) */
+function pipOpenHand(n,side,k){if(!n.thumb||!(k>0))return;n.hand.updateWorldMatrix(false,true);
+  const at=pipBodyPos(n.hand),mid=new T.Vector3();for(const f of n.fingers)mid.add(pipBodyPos(f));mid.divideScalar(n.fingers.length).sub(at);
+  const frame=(f,p)=>{f=f.clone().normalize();p=p.clone().addScaledVector(f,-p.dot(f)).normalize();return new T.Matrix4().makeBasis(f,p,new T.Vector3().crossVectors(f,p))};
+  const palm=new T.Vector3().crossVectors(mid,pipBodyPos(n.thumb).sub(at)).multiplyScalar(n.palm),
+    to=new T.Vector3(side*.95,.2,.25).normalize(),up=new T.Vector3(0,.7,.7);up.addScaledVector(to,-up.dot(to)).normalize();
+  const R=new T.Quaternion().setFromRotationMatrix(frame(to,up).multiply(frame(mid,palm).transpose()));
+  pipTurn(n.hand,new T.Quaternion().slerp(R,k));n.hand.updateWorldMatrix(false,true);if(k<.5)return;
+  const out=pipBodyPos(n.thumb).sub(pipBodyPos(n.hand));out.addScaledVector(to,-out.dot(to)).addScaledVector(up,-out.dot(up)).normalize();
+  const set=(b,d,curl)=>{const tip=b.children[0];if(!tip)return;pipPoint(b,tip,d);pipTurn(tip,new T.Quaternion().setFromAxisAngle(new T.Vector3().crossVectors(d,up).normalize(),curl*k));tip.updateWorldMatrix(false,true)};
+  n.fingers.forEach((f,j)=>{const a=.34-j*.21;set(f,to.clone().multiplyScalar(Math.cos(a)).addScaledVector(out,Math.sin(a)),.12+j*.08)});
+  set(n.thumb,to.clone().multiplyScalar(.45).addScaledVector(out,.85).addScaledVector(up,.3).normalize(),.15)}
 /* swing a bone so that its child lies in direction dir */
 function pipPoint(b,child,dir){const to=dir.clone().applyQuaternion(pipParentQ(b).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
   b.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(from,to));b.updateWorldMatrix(false,true)}
@@ -6396,6 +6408,9 @@ function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByNa
   /* the game's arm solver now works with the model's shoulders and arm length (the hand target sits in the palm, just past the wrist) */
   [armR,armL].forEach((a,i)=>{const n=arms[i],s=pipBodyPos(n.up),e=pipBodyPos(n.fore),h=pipBodyPos(n.hand);n.a=s.distanceTo(e);n.b=e.distanceTo(h);
     a.old=a.shoulder.clone();a.shoulder=s;a.len=(n.a+n.b+.07)/2;a.k=a.len/ARM});
+  /* finger bones, ordered from the thumb side outwards, for the open-handed lift pose */
+  arms.forEach((n,i)=>{const th=n.hand.children.find(c=>/^Glove_Thumb/.test(c.name));if(!th)return;const at=th.position;
+    n.thumb=th;n.palm=i?1:-1;n.fingers=n.hand.children.filter(c=>/^Glove_Finger/.test(c.name)).sort((a,b)=>a.position.distanceTo(at)-b.position.distanceTo(at))});
   /* hide the built-in body by moving it to a layer the camera never draws; gear in his hands and on his back stays */
   const hide=o=>o.traverse(m=>{if(m.isMesh)m.layers.set(31)});
   [rig.head,rig.cape,...rig.legs,armR.upper,armR.fore,armL.upper,armL.fore,fist,openHand].forEach(hide);
@@ -6428,9 +6443,10 @@ function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
       d1=pipBodyPos(n.fore).sub(sh);d2=pipBodyPos(n.hand).sub(pipBodyPos(n.fore));
       /* his own arms at their real length: they need not touch the treasure, raising them is enough */
       blend(side*.3,-.5,.8,lift.reach||0);const up=lift.rise||0,a=d1.clone().normalize(),b=d2.clone().normalize();
-      d1=a.lerp(new T.Vector3(side*.9,1,.4).normalize(),up);d2=b.lerp(new T.Vector3(side*.4,1,.25).normalize(),up)}
+      d1=a.lerp(new T.Vector3(side,.38,.3).normalize(),up);d2=b.lerp(new T.Vector3(side*.85,.6,.45).normalize(),up)} /* arms spread wide, forearms angled up and forward */
     else{d1=a.fore.position.clone().sub(a.shoulder);d2=a.hand.position.clone().sub(a.fore.position)}
     pipPoint(n.up,n.fore,d1);pipPoint(n.fore,n.hand,d2);
+    if(lift)pipOpenHand(n,i?1:-1,lift.rise||0);
     if(!lift)a.hand.position.copy(pipBodyPos(n.hand)).addScaledVector(d2.normalize(),.07)}); /* sword, shield and tools ride in the model's hands (not during the lift, or the shield would go up too) */
   const blink=lids[0].visible?1:0,smile=(S.lift&&UPARMS.grin.visible)||S.cheer>0?1:0;
   for(const m of[P.body,P.hat])if(m){m.morphTargetInfluences[0]=blink;m.morphTargetInfluences[1]=smile}
