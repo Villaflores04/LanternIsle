@@ -5142,8 +5142,8 @@ function tentIdle(t,time,B){const N=t.N,ry=kr.root.rotation.y+Math.PI+t.ang,dx=M
     pts.push(new T.Vector3(B.x+dx*h+dz*w,Math.max(t.radius(u)*.9,y)+floor,B.z+dz*h-dx*w))}
   return pts}
 const _tT=new T.Vector3(),_tD=new T.Vector3(),_tS=new T.Vector3(),_tA=new T.Vector3(),_tN=new T.Vector3(),_tQ=new T.Object3D(),_tY=new T.Vector3(0,1,0);
-function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.bumps.visible=t.tipM.visible=show;if(!show){t.pts=null;return}
-  const B=tentBase(t),N=t.N,RS=t.RS;let want,twist=t.tw*1.45;
+function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.bumps.visible=t.tipM.visible=show&&!KRM.ready;if(!show){t.pts=null;return}
+  const B=t.arm?t.arm.b[0].getWorldPosition(new T.Vector3()):tentBase(t),N=t.N,RS=t.RS;let want,twist=t.tw*1.45;
   if(t.st==='warn'||t.st==='slam'||t.st==='rest'){twist=0;const k=t.st==='warn'?0:t.st==='slam'?Math.min(1,1-t.t/.2):1,T2=new T.Vector3(t.tx,.3,t.tz),lift=t.st==='warn'?5.5+Math.sin(time*14)*.3:(1-k)*5.5,M=new T.Vector3((B.x+T2.x)/2,2.4+lift,(B.z+T2.z)/2),TT=t.st==='warn'?new T.Vector3(B.x+(T2.x-B.x)*.5,6.5,B.z+(T2.z-B.z)*.5):T2;
     want=[];for(let i=0;i<=N;i++){const u=i/N,a=(1-u)*(1-u),b=2*(1-u)*u,c=u*u;want.push(new T.Vector3(B.x*a+M.x*b+TT.x*c,B.y*a+M.y*b+TT.y*c,B.z*a+M.z*b+TT.z*c))}}
   else{want=tentIdle(t,time,B);if(kr.gait){const w=tentWalk(t,B);want.forEach((q,i)=>q.lerp(w[i],kr.gait.amp))}}
@@ -5161,8 +5161,68 @@ function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.
   t.suckers.forEach((s,i)=>{const r=at(s.u,s.sd*.56,.94,_tQ),k=r*.66*s.k;_tQ.scale.set(k,k*.85,k);_tQ.updateMatrix();t.su.setMatrixAt(i,_tQ.matrix)});
   for(let i=0;i<9;i++){const r=at(.1+i*.09,Math.PI+(i%3-1)*.6,.94,_tQ),k=r*(.2+(i%2)*.09);_tQ.scale.set(k,k*.55,k);_tQ.updateMatrix();t.bumps.setMatrixAt(i,_tQ.matrix)}
   t.su.instanceMatrix.needsUpdate=t.bumps.instanceMatrix.needsUpdate=true}
+/* ---------- the Kraken's 3D model (models/kraken.glb) ----------
+   The fight runs exactly as before. The model stands where the built-in Kraken stood, its clips follow the fight's state, the lids and pupil copy
+   the old eye's spring, and an arm that is attacking is bent along the built-in tentacle's path so it lands on the red ring. If the file can't be
+   loaded (or the page is opened with ?oldkraken) the built-in Kraken is shown as before. */
+const KRM={ready:false,cur:null,rise:0,jig:0,inv:0,sweep:null};
+function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByName(n);if(!o)throw new Error('missing '+n);return o},mixer=new T.AnimationMixer(root),act={};
+  for(const n of['Idle','Walk','Turn','Rise','Sweep','Stun','Rage','Jiggle']){const c=gltf.animations.find(a=>a.name==='Kraken_'+n);if(!c)throw new Error('missing animation '+n);
+    const a=act[n]=mixer.clipAction(c);if(n==='Rise'||n==='Sweep'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true}a.weight=n==='Idle'?1:0;a.play()}
+  const skins=[],solid=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);else if(o.isMesh)solid.push(o)});
+  /* the game draws without sRGB output, so convert the colours as Pip's loader does */
+  const srgb=c=>c.clone().convertLinearToSRGB(),looks=new Map();
+  for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;looks.set(m,x)}
+    const col=o.geometry.attributes.color;if(col&&!o.geometry.userData.srgb){o.geometry.userData.srgb=1;const c=new T.Color();for(let i=0;i<col.count;i++){c.setRGB(col.getX(i),col.getY(i),col.getZ(i)).convertLinearToSRGB();col.setXYZ(i,c.r,c.g,c.b)}}
+    o.material=looks.get(m);o.castShadow=o.receiveShadow=false;o.frustumCulled=false}
+  /* all the arms and suckers share one skeleton: draw them in one go */
+  const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.02,skinning:true});skin.userData.grain=1;
+  root.updateMatrixWorld(true);const merged=pipMerge(skins,skin);merged.geometry.morphAttributes={};merged.morphTargetInfluences=undefined;skins[0].parent.add(merged);
+  const bones=skins[0].skeleton.bones;skins.forEach(o=>o.parent.remove(o));
+  const eye=N('Kraken_Eyeball');eye.traverse(o=>{if(o.isMesh)o.material=o.material.clone()});const eyeMats=[];eye.traverse(o=>{if(o.isMesh)eyeMats.push(o.material)});
+  const pupil=N('Kraken_Pupil'),glint=N('Kraken_Glint_Big'),lidU=N('Kraken_Lid_Upper'),lidL=N('Kraken_Lid_Lower'),morph=[];pupil.traverse(o=>{if(o.morphTargetInfluences)morph.push(o)});
+  const nodes=[...new Set([...bones,N('body'),pupil,glint,lidU,lidL])],rest=nodes.map(b=>[b.position.clone(),b.quaternion.clone(),b.scale.clone()]);
+  const wrap=new T.Group();root.rotation.y=Math.PI;root.position.y=.6;wrap.add(root);kr.root.add(wrap);kr.body.visible=false;
+  /* pair each of the model's arms with the built-in tentacle that grows from the same side */
+  const was=[kr.root.rotation.y,kr.root.position.clone()];kr.root.rotation.y=0;kr.root.position.set(0,0,0);kr.root.updateMatrixWorld(true);
+  const free=[...Array(8)].map((_,i)=>{const b=[...Array(12)].map((_,k)=>N('arm'+(i+1)+'_'+String(k+1).padStart(2,'0'))),v=b[0].getWorldPosition(new T.Vector3());return{b,a:Math.atan2(v.x,v.z),len:b.slice(1).map(o=>o.position.length()),w:0}});
+  for(const t of kr.tents){const a=Math.atan2(t.ox,t.oz);let best=0,bd=9;free.forEach((f,i)=>{const d=Math.abs(Math.atan2(Math.sin(f.a-a),Math.cos(f.a-a)));if(d<bd){bd=d;best=i}});t.arm=free.splice(best,1)[0]}
+  kr.root.rotation.y=was[0];kr.root.position.copy(was[1]);
+  const tinted=[skin,...looks.values()].filter(m=>m===skin||(m.color.b>.2&&m.color.b>m.color.g*1.3)).map(m=>[m,m.color.clone()]);
+  Object.assign(KRM,{ready:true,wrap,mixer,act,cur:'Idle',nodes,rest,eye,eyeMats,pupil,glint,lidU,lidL,morph,
+    tint(rage){for(const[m,c]of tinted){m.color.copy(c);if(rage)m.color.lerp(new T.Color(0xd01860),.45);m.emissive.setHex(rage?0x38041a:0)}}});
+  KRM.tint(kr.p2)}
+/* bend a bone so that its child lies in the world direction dir */
+function krAim(b,child,dir,k){const to=dir.clone().applyQuaternion(b.parent.getWorldQuaternion(new T.Quaternion()).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
+  b.quaternion.premultiply(new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(from,to),k));b.updateWorldMatrix(false,true)}
+/* called every frame, after the fight has moved */
+function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible)return;
+  if(b.inv>M.inv+.1)M.jig=.66;M.inv=b.inv;M.jig=Math.max(0,M.jig-dt);M.rise=Math.max(0,M.rise-dt);
+  const g=b.gait,n=g?(g.turn?'Turn':'Walk'):M.rise>0?'Rise':M.jig>0?'Jiggle':b.st==='stun'||b.st==='dead'?'Stun':b.st==='rage'?'Rage':b.sweep?'Sweep':'Idle';
+  if(n!==M.cur||(n==='Sweep'&&b.sweep!==M.sweep)){const a=M.act[n];if(n!=='Idle')a.reset().play();M.cur=n}M.sweep=b.sweep;
+  for(const k in M.act){const a=M.act[k];a.weight+=((k===M.cur?1:0)-a.weight)*Math.min(1,dt*10);if(a.weight<.002)a.weight=0}
+  /* steps follow the ground covered, so the arms don't skate */
+  if(g){const a=M.act[g.turn?'Turn':'Walk'];a.time=(((g.c%1)+1)%1)*a.getClip().duration;a.timeScale=0}
+  M.nodes.forEach((o,i)=>{const r=M.rest[i];o.position.copy(r[0]);o.quaternion.copy(r[1]);o.scale.copy(r[2])});
+  M.mixer.update(dt);
+  M.nodes.forEach((o,i)=>{const r=M.rest[i];r[0].copy(o.position);r[1].copy(o.quaternion);r[2].copy(o.scale)});
+  M.wrap.rotation.copy(b.body.rotation);
+  /* the eye */
+  const a=b.lidU.rotation.x,ix=b.iris.position.x,iy=b.iris.position.y;M.lidU.rotation.x=-a;M.lidL.rotation.x=a*.92;
+  for(const o of[M.pupil,M.glint]){o.rotation.set(-iy*1.6,-ix*1.6,0);o.visible=a>.07}
+  for(const o of M.morph)o.morphTargetInfluences[0]=Math.max(0,Math.min(1,(b.pup.scale.x-.13)/.2));
+  const open=b.st==='eye'||b.st==='rage',flash=b.iris.material.color;
+  for(const m of M.eyeMats){m.color.setRGB(.93,.91,.86).multiply(flash);m.emissive.setHex(open&&a>1.2?0xb07000:0x000000)}
+  /* attacking arms */
+  b.root.updateMatrixWorld(true);
+  for(const t of b.tents){const A=t.arm;A.w+=((t.st!=='idle'?1:0)-A.w)*Math.min(1,dt*12);if(A.w<.01||!t.pts)continue;
+    const P=t.pts,cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+P[i].distanceTo(P[i-1]));
+    const total=cum[cum.length-1],own=A.len.reduce((x,y)=>x+y,0),f=1+(Math.max(.8,Math.min(1.7,total/own))-1)*A.w,at=d=>{let i=1;while(i<P.length-1&&cum[i]<d)i++;return P[i-1].clone().lerp(P[i],Math.max(0,Math.min(1,(d-cum[i-1])/(cum[i]-cum[i-1]||1))))};
+    let d=0;for(let k=0;k<11;k++){const bone=A.b[k],child=A.b[k+1];child.position.multiplyScalar(f);bone.updateWorldMatrix(false,true);d+=A.len[k]/own*total;
+      krAim(bone,child,at(d).sub(bone.getWorldPosition(new T.Vector3())),A.w)}}}
+if(T.GLTFLoader&&!/[?&]oldkraken\b/.test(location.search))new T.GLTFLoader().load('models/kraken.glb',g=>{try{krInstall(g)}catch(e){console.warn('models/kraken.glb not used:',e)}},undefined,()=>{});
 /* phase colours for every purple part of the Kraken */
-function krTint(rage){const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
+function krTint(rage){if(KRM.tint)KRM.tint(rage);const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
 function krReset(){const b=kr;clearOrbs();b.gait=null;b.body.rotation.x=0;b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2});b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
 /* Kraken eye: eyeOpen(o) only says where the lids SHOULD be (0 = shut, 1 = wide open); eyeAnim() moves them every frame on a spring, so the eye really snaps open (with a little overshoot, pupil flaring then tightening to a slit) and slowly droops shut again.
    The lids are two hemispheres that swing back into the head like a clamshell, so shut = the pink lids meet in a seam and nothing of the eye shows. */
@@ -5184,7 +5244,7 @@ function eyeAnim(dt,time){const k=kr;if(!k.lidU)return;dt=Math.min(dt,.033);
   const glow=o>.85?(.62+Math.sin(time*9)*.18)*(k.st==='eye'||k.st==='rage'?1:.5):0;k.halo.material.opacity=glow*.5;k.ring.material.emissiveIntensity=glow*1.1;k.iris.visible=o>.04;
   const pu=1+Math.min(.07,Math.abs(k.ev)*.015);k.eyeG.scale.set(pu,pu,1)}
 async function krakenRise(){const b=kr,R=b.root,c=T_C(),x=KSEA[0],z0=KSEA[1],z1=KHOME[1];b.started=true;b.gait=null;R.visible=true;R.position.set(x,-4,z0);R.rotation.y=0;/* back to us: it faces the way it will walk */
-  b.body.rotation.set(0,0,0);S.cine=true;camTo(x,z0-1.1,true);eyeOpen(0,true);
+  b.body.rotation.set(0,0,0);S.cine=true;camTo(x,z0-1.1,true);eyeOpen(0,true);KRM.rise=1.6;
   /* clear its path (the camera is out at sea while this happens) */
   for(const id of['lio','fen']){const w=W6[id];w.g.position.set(TX+WBENCH[id][0],0,WBENCH[id][1])}
   hero.position.set(c.x-7.5,0,c.z+5);
@@ -5219,7 +5279,7 @@ async function krakenRise(){const b=kr,R=b.root,c=T_C(),x=KSEA[0],z0=KSEA[1],z1=
   await say('Flicker [shock]: Pip! Its EYE! Everything else is rubber, but the eye is soft! Hit it with an arrow, then get it while it’s reeling!','Pip [angry]: ...Right. I’m new here, but I’ve done this before.','Oru [shock]: The lamp-boy?! Lad, get back!');
   S.skip=false;uiCut(false);S.cut=false;camTo(null);krReset();bossShow('The Kraken');banner('The Kraken');playTheme('train');
   if(S.bow&&S.eqA!=='bow'&&S.eqB!=='bow'){S.eqB='bow';S.grdL=null}hud()}
-function krEyePos(){return kr.eyeG.getWorldPosition(new T.Vector3())}
+function krEyePos(){return (KRM.ready?KRM.eye:kr.eyeG).getWorldPosition(new T.Vector3())}
 function krArrowCheck(p){if(!kr.started||kr.st==='dead'||kr.st==='off'||!inTide())return false;const e=krEyePos();if(Math.hypot(p.x-e.x,p.z-e.z)<1.3){krArrow();return true}const k=kpos();if(Math.hypot(p.x-k.x,p.z-k.z)<2.6){sfx('clang',.3);return true}return false}
 function krArrow(){const b=kr;if(b.st==='eye'){b.st='stun';b.t=b.p2?2.3:3.2;eyeOpen(.35);banner('Bullseye! The Kraken slumps onto the sand!');sfx('boom',.7);atk.shake=.35;b.tents.forEach(t=>{if(t.st==='warn'||t.st==='slam'){t.st='idle';t.t=2}});b.warn.forEach(w=>w.visible=false);b.sweep=null;b.sweepW.visible=false}else{sfx('clang',.4);if(!S.krHint){S.krHint=true;flickerSay('Flicker [calm]: Wait until the eye opens wide and glows!')}}}
 function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;const e=krEyePos();if(!hit(e.x,e.z,1.4))return;
@@ -5229,7 +5289,7 @@ function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;co
 function krRage(){const b=kr;b.p2=true;b.st='rage';b.t=3.0;b.sweep=null;b.sweepW.visible=false;b.warn.forEach(w=>w.visible=false);b.tents.forEach(t=>{t.st='idle';t.t=2+Math.random()});clearOrbs();b.root.position.y=0;b.lean=0;b.nova=7;b.nT=0;
   banner('PHASE 2');sfx('boom',1);atk.shake=.8;eyeOpen(1);krTint(true);$('bossfill').style.background='#ff5a7a';$('bossname').textContent='The Kraken · Enraged';
   if(!S.krP2Hint){S.krP2Hint=true;flickerSay('Flicker [shock]: It’s sweeping the whole ring now! When you see the big red arc, JUMP!')}}
-function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);if(b.st==='off'||b.st==='dead')return;
+function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);krModel(dt);if(b.st==='off'||b.st==='dead')return;
   b.t-=dt;b.inv=Math.max(0,b.inv-dt);const idle=S.playing&&!S.cut&&$('talk').hidden;
   const br=1+Math.sin(time*2.2)*.03;b.body.scale.set(br,1/br,br);b.beard.forEach((d,i)=>{d.rotation.x=Math.sin(time*4+i)*.4;d.rotation.z=Math.sin(time*3+i*2)*.3});
   const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.16,Math.min(.16,dx*.03));kr.iris.position.y=Math.max(-.1,Math.min(.1,-dz*.012));if(b.st==='stun'){kr.iris.position.x=Math.sin(time*4)*.15;kr.iris.position.y=Math.cos(time*4)*.1}
