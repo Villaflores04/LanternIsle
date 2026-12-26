@@ -5199,7 +5199,7 @@ const KSTEP=2.76; /* ground covered by one cycle of the model's walk clip */
 const KRM={ready:false,cur:null,yaw:0,spin:0,turning:false,ph:0,rise:0,jig:0,inv:0,sweep:null};
 /* clean wet cartoon skin: round lilac spots of two sizes over the crown and the backs of the arms (stuck to the body), a pale pink
    underside, and a warm lift where it meets the sand. Only light colours on the purple: dark patches read as scorched */
-const KRRAGE={value:0}; /* 0 coral peach, 1 the enraged hot red */
+const KRRAGE={value:0}; /* 0 pink peach, 1 the enraged hot red */
 function krSkin(m,face,bare,part){const lid=/Lid/.test(part),lip=/LidLip/.test(part);m.roughness=.34;m.customProgramCacheKey=()=>'krskin'+(face?'face':'')+(bare?'bare':'')+(lip?'lip':lid?'lid':'');m.extensions={derivatives:true};
   /* face: the head mesh, whose eye ring stays smooth. It's in that mesh's own coordinates, the eye centred at (0,2.65) on the front */
   const plain=bare?'*0.':face?'*smoothstep(2.15,2.4,max(length(vKrP.xy-vec2(0.,2.65)),vKrP.z>0.?0.:9.))':''; /* bare: lids and the like, colour only */
@@ -5215,18 +5215,18 @@ float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i+
 `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float skin=step(diffuseColor.g*1.25,diffuseColor.b); /* the model's purple: skin, lids and suckers, not the eye */
    float shade=clamp(max(diffuseColor.r,diffuseColor.b)/.68,.6,1.18),pale=smoothstep(.34,.55,diffuseColor.g);
-   vec3 coral=mix(vec3(.93,.40,.29),vec3(.86,.13,.11),uKrRage)*shade;
-   coral=mix(coral,mix(vec3(1.,.77,.62),vec3(1.,.55,.45),uKrRage),pale); /* suckers */
+   vec3 coral=mix(vec3(.976,.549,.537),vec3(.86,.13,.11),uKrRage)*shade;
+   coral=mix(coral,mix(vec3(.976,.71,.675),vec3(1.,.55,.45),uKrRage),pale); /* suckers */
    diffuseColor.rgb=mix(diffuseColor.rgb,coral,skin);
    float top=smoothstep(-.05,.55,vKrUp),tip=1.-smoothstep(3.6,5.6,length(vKrP.xz))*.8;
    float big=krDots(vKrP*1.7,.62),h1=krDome;krDome=0.;float small=krDots(vKrP*3.9+7.3,.45),dots=max(big,small*.85)*top*tip${plain};
    krBump=max(h1/1.7,krDome/3.9)*top*tip*skin${plain};
    diffuseColor.rgb*=mix(vec3(1.),vec3(.92,.80,.80),smoothstep(.2,.9,vKrUp)*.45*skin);
-   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.86,.68),vec3(1.,.66,.45),uKrRage),dots*.9*skin);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.70,.54),smoothstep(.05,-.75,vKrUp)*.65*skin);
-   ${lid?`diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.86,.68),vec3(1.,.66,.45),uKrRage)*${lip?'.86':'1.'},skin); /* lids: the cream of the spots, their lip a shade deeper */`:''}
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.976,.71,.675),vec3(1.,.60,.54),uKrRage),dots*.9*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.976,.71,.675),smoothstep(.05,-.75,vKrUp)*.65*skin);
+   ${lid?`diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.976,.71,.675),vec3(1.,.60,.54),uKrRage)*${lip?'.86':'1.'},skin); /* lids: the peach pearl of the spots, their lip a shade deeper */`:''}
    ${face?`float brow=step(3.45,vKrP.y)*step(abs(vKrP.x),1.7)*step(1.3,vKrP.z)*step(vKrP.z,1.98)*smoothstep(1.5,1.56,length(vKrP.xy-vec2(0.,2.65)));
-   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.55,.17,.13),vec3(.42,.02,.05),uKrRage),brow*skin); /* the eyebrow, a darker rust so the eye reads */`:''}}`)
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.83,.37,.39),vec3(.42,.02,.05),uKrRage),brow*skin); /* the eyebrow, a slightly darker pink peach */`:''}}`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   {vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1),hh=krBump*.55;
    normal=normalize(abs(det)*normal-sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2));}`);};
