@@ -2180,9 +2180,9 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   def('tide',116,[{type:'waccord',vol:.031,dur:.4,seq:bars((x,y,i)=>part(i)===1?at(tune,(i-4)%4):part(i)===3?at(ending,i-20):[])},
     {type:'wviolin',vol:.04,dur:.45,seq:bars((x,y,i)=>part(i)===2?at(chorus,i-12):[])},
     {type:'waccord',vol:.011,dur:1,seq:bars((x,y,i)=>part(i)===2?[[x[1],x[2]],0,0,0,[y[1],y[2]]]:[])},
-    {type:'wgtr',vol:.022,dur:.45,seq:bars((x,y,i)=>{const u=x.map(n=>n+12),v=y.map(n=>n+12);return i===23?[u]:[0,0,u,0,0,u,v,v]})},
-    {type:'wdbass',vol:.07,dur:.55,seq:bars((x,y,i)=>i===23?[x[0]-12]:[x[0]-12,0,0,0,y[2]-12,0,y[0]-12,0])},
-    {drum:1,vol:.016,seq:bars((x,y,i)=>part(i)===0?(i<2?[]:[0,0,'h',0,0,0,'h']):i===23?['k']:['k',0,'h',0,'s',0,'h',part(i)===2?'h':0])}])}
+    {type:'wgtr',vol:.022,dur:.45,seq:bars((x,y,i)=>{const u=x.map(n=>n+12),v=y.map(n=>n+12);return i===23?[u]:[0,0,u,0,0,0,v,0]})},
+    {type:'wdbass',vol:.07,dur:.55,seq:bars((x,y,i)=>i===23?[x[0]-12]:[x[0]-12,0,0,0,y[2]-12,0,0,0])},
+    {drum:1,vol:.016,seq:bars((x,y,i)=>part(i)===0?['k',0,'h',0,'h',0,'h']:i===23?['k']:['k',0,'h',0,'s',0,'h',part(i)===2?'h':0])}])}
   /* Greyhaven: stone town in the hills, E minor */
   def('town',84,[{type:'wmand',vol:.065,dur:.9,seq:mel([76,0,0,79,0,0,83,0,84,0,0,83,79,0,76,0,79,0,0,81,83,0,86,0,81,0,0,0,78,0,74,0,
       76,0,0,79,0,0,83,86,84,0,83,0,81,0,84,0,83,0,0,81,78,0,75,0,76,0,0,0,0,0,0,0])},
