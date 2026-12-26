@@ -2238,11 +2238,13 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   def('fort',104,[{type:'whorn',vol:.056,dur:.75,seq:tune},
     {type:'wdbass',vol:.075,dur:.5,seq:[[38,45],[38,45],[46,41],[45,40],[38,45],[43,38],[46,41],[45,40]].flatMap(([r,f])=>[r,0,0,0,f,0,0,0])},
     {type:'wsnare',vol:.016,dur:.14,seq:[0,0,1,0,0,0,1,1]}])}
-  /* down the mine: banjo over double bass, with woodblock knocks like picks on rock, 8 bars round */
-  {const tune=[64,0,67,64,71,0,69,67,64,0,67,69,71,0,67,0,72,0,71,67,64,0,67,0,69,0,66,69,74,0,0,0,76,0,74,71,69,0,71,0,74,0,71,67,62,0,67,0,69,0,72,69,76,0,72,0,71,0,69,66,63,0,66,0];
-  def('mine',108,[{type:'wbanjo',vol:.05,dur:.6,seq:tune},
-    {type:'wdbass',vol:.065,dur:.5,seq:[40,40,36,38,40,43,45,35].flatMap(r=>[r,0,0,r,0,0,r+7,0])},
-    {type:'wblock',vol:.016,dur:.09,seq:[0,0,1,0,0,0,2,0]}])}
+  /* a miners' work song on banjo and double bass, with pick strikes, shovelfuls of soil and falling stones, 8 bars round */
+  {const tune=[64,0,0,64,67,0,64,0,71,0,69,0,67,0,64,0,64,0,0,64,67,0,69,0,71,0,69,67,66,0,0,0,76,0,0,76,74,0,71,0,72,0,0,72,71,0,67,0,69,0,72,0,71,0,69,66,64,0,0,0,59,0,0,0];
+  def('mine',104,[{type:'wbanjo',vol:.05,dur:.65,seq:tune},
+    {type:'wdbass',vol:.065,dur:.55,seq:[40,40,40,35,40,36,45,35].flatMap(r=>[r,0,0,0,r+7,0,0,0])},
+    {type:'wpick',vol:.016,dur:.22,seq:[0,0,1,0,0,0,1,0]},
+    {type:'wshovel',vol:.03,dur:.3,seq:[0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0]},
+    {type:'wrock',vol:.035,dur:.8,seq:Array.from({length:64},(_,i)=>i===30||i===62?1:0)}])}
   def('tower',72,[{type:'sine',vol:.032,dur:1.3,seq:mel([83,0,0,81,0,0,78,0,74,0,0,0,73,0,0,0,78,0,0,79,0,0,81,0,76,0,0,0,0,0,0,0])},{type:'triangle',vol:.016,dur:1.0,seq:arp([C(59,'m'),C(55),C(52,'m'),C(54)],[0,1,2,1],8)},{type:'sine',vol:.05,dur:1.8,seq:bass([35,31,28,30],8,[1,0,0,0,0,0,0,0])}]);
   /* the black-mist homecoming: a classical lament for flute and harp */
   def('lament',60,[{type:'flute',vol:.05,dur:2.2,seq:mel([74,0,0,0,77,0,76,0,74,0,0,0,73,0,0,0,74,0,76,0,77,0,79,0,81,0,0,0,0,0,0,0,82,0,0,0,81,0,79,0,77,0,0,0,76,0,74,0,73,0,0,0,76,0,0,0,74,0,0,0,0,0,0,0])},
@@ -2308,6 +2310,12 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
       g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*a,t+.004);g.gain.exponentialRampToValueAtTime(.00008,t+d*k);o.connect(g).connect(lp);o.start(t);o.stop(t+d*k+.05)})}
   else if(type==='wbanjo'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(5000,t);lp.frequency.exponentialRampToValueAtTime(1500,t+d*.5);lp.connect(to(.15));
     part(f,v*.5,.002,d,{wave:'sawtooth',into:lp});part(f,v*.45,.002,d*.6,{wave:'square',into:lp,det:7});part(f*3,v*.12,.002,d*.25,{into:lp})}
+  else if(type==='wpick'){[[2150,1,1],[3420,.55,.6],[5100,.25,.3]].forEach(([hz,a,k])=>part(hz*(.98+Math.random()*.04),v*a*.6,.001,d*k,{pan:.4}));
+    const src=ac.createBufferSource(),hp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;hp.type='highpass';hp.frequency.value=2500;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.00008,t+.04);src.connect(hp).connect(g).connect(to(.4));src.start(t,Math.random()*.5,.05)}
+  else if(type==='wshovel'){const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;bp.type='bandpass';bp.Q.value=1.2;bp.frequency.setValueAtTime(500,t);bp.frequency.exponentialRampToValueAtTime(1900,t+d);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.05);g.gain.linearRampToValueAtTime(v*.5,t+d*.6);g.gain.exponentialRampToValueAtTime(.00008,t+d);src.connect(bp).connect(g).connect(to(-.4));src.start(t,Math.random()*.4,d+.02)}
+  else if(type==='wrock'){for(let k=0;k<7;k++){const at=t+k*d/9+Math.random()*.05,src=ac.createBufferSource(),lp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;lp.type='lowpass';lp.frequency.value=250+Math.random()*700;
+      g.gain.setValueAtTime(v*(1-k/9),at);g.gain.exponentialRampToValueAtTime(.00008,at+.09);src.connect(lp).connect(g).connect(to(Math.random()-.5));src.start(at,Math.random()*.5,.1)}}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
