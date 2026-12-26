@@ -5197,15 +5197,24 @@ function tPose(t,time){krShadow(t);const show=kr.root.visible;t.mesh.visible=t.s
    loaded (or the page is opened with ?oldkraken) the built-in Kraken is shown as before. */
 const KSTEP=2.76; /* ground covered by one cycle of the model's walk clip */
 const KRM={ready:false,cur:null,yaw:0,spin:0,turning:false,ph:0,rise:0,jig:0,inv:0,sweep:null};
-/* clean wet skin in the model's own colours, a touch softer than glossy plastic: the crown catches a little warm sky light and the
-   underside picks up the glow of the sand, so it sits in the scene. No patches or grime (those read as scorched) */
+/* clean wet cartoon skin: round lilac spots of two sizes over the crown and the backs of the arms (stuck to the body), a pale pink
+   underside, and a warm lift where it meets the sand. Only light colours on the purple: dark patches read as scorched */
 function krSkin(m){m.roughness=.34;m.customProgramCacheKey=()=>'krskin';
   m.onBeforeCompile=sh=>{toyLit(sh);
-    sh.vertexShader='varying vec3 vKrW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvKrW=(modelMatrix*vec4(transformed,1.)).xyz;');
-    sh.fragmentShader='varying vec3 vKrW;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    sh.vertexShader='varying vec3 vKrP;varying vec3 vKrW;varying float vKrUp;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvKrP=position;vKrW=(modelMatrix*vec4(transformed,1.)).xyz;vKrUp=normalize(mat3(modelMatrix)*objectNormal).y;');
+    sh.fragmentShader=`varying vec3 vKrP;varying vec3 vKrW;varying float vKrUp;
+vec3 krH3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
+/* a scatter of round dots, one per cell at most: 1 inside, 0 outside, soft-edged */
+float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i++){vec3 c=b+vec3(mod(float(i),2.),mod(floor(float(i)/2.),2.),floor(float(i)/4.)),h=krH3(c);
+  if(h.x<keep){float r=.2+.22*h.y;v=max(v,1.-smoothstep(r-.035,r+.015,length(p-c-.5-(h.zxy-.5)*.3)));}}return v;}
+`+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float skin=step(diffuseColor.g*1.25,diffuseColor.b); /* only the purple skin, not the pale suckers */
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.08+vec3(.05,.01,.02),smoothstep(2.,6.,vKrW.y)*skin);
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.9+vec3(.2,.11,.07),smoothstep(1.3,0.,vKrW.y)*.55*skin);}`);};
+   float top=smoothstep(-.05,.55,vKrUp),tip=1.-smoothstep(3.6,5.6,length(vKrP.xz))*.8;
+   float dots=max(krDots(vKrP*1.7,.62),krDots(vKrP*3.9+7.3,.45)*.85)*top*tip;
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.85+vec3(.04,0.,.1),smoothstep(.2,.9,vKrUp)*.35*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.58,.90),dots*.88*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.52,.72),smoothstep(.05,-.75,vKrUp)*.6*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.9+vec3(.2,.11,.07),smoothstep(1.3,0.,vKrW.y)*.45*skin);}`);};
   return m}
 /* soft shade where it meets the ground: one under the body, and small ones that follow the arms (all in one draw) */
 function krContacts(){const n=KRM.arms.length*4+1,m=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:SAND.dust,color:0x2a1830,transparent:true,depthWrite:false,opacity:.85}),n);m.frustumCulled=false;m.renderOrder=-1;scene.add(m);return m}
