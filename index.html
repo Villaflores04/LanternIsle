@@ -2219,7 +2219,12 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   const piano=prog.flatMap(c=>{const up=[c[1],c[2],c[0]+12];return[c[0]-12,0,up,0,c[2]-12,0,up,0]});
   def('inside',100,[{type:'wmarimba',vol:.055,dur:.8,seq:tune},{type:'wpiano',vol:.02,dur:1,seq:piano}])}
   /* dungeons */
-  def('cave',70,[{type:'sine',vol:.03,dur:1.4,seq:mel([84,0,0,0,0,0,79,0,0,0,0,0,82,0,0,0,0,0,77,0,0,0,0,0,0,0,0,0,0,0,0,0])},{type:'triangle',vol:.016,dur:1.4,seq:arp([C(48,'m7'),C(44),C(46),C(43)],[0,2,1,3],8)},{type:'sine',vol:.05,dur:2,seq:bass([36,32,34,31],8,[1,0,0,0,0,0,0,0])},{drum:1,vol:.008,seq:dr('...........t....',4)}]);
+  /* glockenspiel drips in the dark, then a duduk answers, over a slow double bass, 6 bars round */
+  {const tune=[84,0,0,79,0,0,87,0,0,0,84,0,80,0,0,0,77,0,0,80,0,0,84,0];
+  const answer=[67,0,0,65,62,0,0,0,63,0,67,0,72,0,0,70,71,0,0,0,67,0,0,0];
+  def('cave',70,[{type:'wbell',vol:.03,dur:2,seq:[...tune,...Array(24).fill(0)]},
+    {type:'wduduk',vol:.032,dur:1.6,seq:[...Array(24).fill(0),...answer]},
+    {type:'wdbass',vol:.055,dur:2.4,seq:[36,44,41,43,36,43].flatMap(r=>[r,0,0,0,0,r,0,0])}])}
   def('coral',78,[{type:'sine',vol:.035,dur:1.0,seq:mel([76,0,79,0,83,0,81,0,79,0,0,0,76,0,74,0,72,0,76,0,79,0,78,0,76,0,0,0,0,0,0,0])},{type:'triangle',vol:.016,dur:.8,seq:arp([C(52,'m'),C(48),C(55),C(50)],[0,1,2,3,2,1],8)},{type:'sine',vol:.045,dur:1.2,seq:bass([40,36,43,38],8,[1,0,0,0,0,0,1,0])}]);
   def('fort',104,[{type:'square',vol:.01,dur:.35,seq:mel([62,0,62,65,69,0,67,65,64,0,62,0,61,0,0,0,62,0,65,0,70,0,69,67,65,0,64,0,62,0,0,0])},{type:'sine',vol:.055,dur:.4,seq:bass([38,38,34,33],8,[1,0,1,0,1,0,1,1])},{drum:1,vol:.016,seq:dr('k.s.k.s.k.sss.s.',2)}]);
   def('mine',90,[{type:'triangle',vol:.028,dur:.6,seq:mel([64,0,0,67,66,0,64,0,62,0,0,0,59,0,0,0,64,0,0,67,71,0,69,67,66,0,0,0,64,0,0,0])},{type:'sawtooth',vol:.008,dur:.4,seq:bass([40,40,36,38],8,[1,0,1,0,0,1,0,0])},{type:'sine',vol:.05,dur:.6,seq:bass([28,28,24,26],8,[1,0,0,0,1,0,0,0])},{drum:1,vol:.013,seq:dr('k...t...k.k.t...',2)}]);
@@ -2281,6 +2286,8 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
   else if(type==='wpiano'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(4500,t);lp.frequency.exponentialRampToValueAtTime(900,t+d*.7);lp.connect(to(.2));
     [[1,1,1],[2,.4,.6],[3,.16,.4],[4,.07,.25]].forEach(([h,a,k])=>part(f*h,v*a,.004,d*k,{into:lp,det:h*2-2}));part(f,v*.4,.004,d,{into:lp,det:5})}
   else if(type==='wbell'){[[1,1,1],[2,.45,.7],[2.76,.3,.45],[5.4,.1,.15]].forEach(([h,a,k])=>part(f*h,v*a,.004,d*k,{pan:-.35}))}
+  else if(type==='wduduk'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(1500,f*4);lp.connect(to(.2));
+    part(f,v*.45,.07,d,{wave:'sawtooth',into:lp,hold:.75,vib:.008});part(f,v*.6,.07,d,{wave:'triangle',into:lp,hold:.75,det:5})}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
