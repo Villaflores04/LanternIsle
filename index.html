@@ -1923,6 +1923,8 @@ function frame(now){
   cam.position.set(camAt.x,(13.5-7.2*lo)*zoom+S.camY,camAt.z+(11+6*lo)*zoom);cam.lookAt(camAt.x,.3+1.6*lo+S.camY+(S.tilt||0),camAt.z-.3*(1-lo));
   const gk=S.getK=(S.getK||0)+((S.lift&&!S.lift.down?1:0)-(S.getK||0))*Math.min(1,dt*4);
   if(gk>.002){const e=sm(gk),h=hero.position;cam.position.lerp(camV.set(h.x,h.y+4.8,h.z+8.4),e);camV.set(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo)).lerp(camW.set(h.x,h.y+1,h.z),e);cam.lookAt(camV)}
+  const nk=S.nearK=(S.nearK||0)+((S.near?1:0)-(S.nearK||0))*Math.min(1,dt*2.2);
+  if(nk>.002){const e=sm(nk);cam.position.lerp(camV.set(camAt.x+.2,5.8,camAt.z+5.4),e);camV.set(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo)).lerp(camW.set(camAt.x,1.25,camAt.z),e);cam.lookAt(camV)}
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
   if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
@@ -3147,12 +3149,25 @@ function festTick(dt,time){grellTick(dt,time);
 function fireAt(x,z){const g=new T.Group();g.position.set(x,0,z);scene.add(g);for(const[c,s,y]of[[0xff6a2a,.7,.45],[0xffb347,.5,.55],[0xfff0a0,.28,.5]]){const m=new T.Mesh(G.cone,basic(c));m.scale.set(s,s*1.6,s);m.position.y=y;g.add(m)}(S.fires=S.fires||[]).push(g);return g}
 function flickerSay(...l){if(S.flicker)setTimeout(()=>{if(S.playing&&!S.cut&&$('talk').hidden)say(...l)},700)}
 
+/* the quilt over him in bed: k=0 up to his chin's chest, 1 down to his lap as he sits, 2 kicked back to the foot */
+let bedQ=null;
+function bedQuilt(){if(!bedQ){const g=new T.Group(),M=c=>new T.MeshStandardMaterial({color:c,roughness:.9,side:T.DoubleSide}),half=(c,r,len,z)=>{const geo=new T.CylinderGeometry(r,r,len,20,1,false,Math.PI/2,Math.PI);geo.rotateX(Math.PI/2);const m=new T.Mesh(geo,M(c));m.position.z=z;m.castShadow=m.receiveShadow=true;g.add(m);return m};
+    half(0x4565a8,1,1,0);half(0xfff1d2,1.035,.13,-.5);for(const[x,z,c]of[[-.45,-.15,0xef8a6a],[.1,.18,0xffd23d],[.5,-.22,0x6c85c2]]){const q=new T.Mesh(new T.BoxGeometry(.34,.04,.3),M(c));q.position.set(x*.8,Math.sqrt(1-x*x*.64),z);q.rotation.z=-Math.asin(x*.8);g.add(q)}
+    room.add(g);bedQ=g}
+  const g=bedQ;g.visible=true;return{g,set(k){const a=Math.min(1,k),b=Math.max(0,k-1);g.position.set(-3.2-.1*b,.76,-1.62+.62*a+.25*b);g.scale.set(.74,.5-.3*a-.06*b,1.3-.55*a-.2*b)}}}
 async function wakeV2(){
   fadeEl.style.transition='none';fade(1);void fadeEl.offsetWidth;fadeEl.style.transition='';
   S.cut=true;S.room=true;room.visible=true;uiCut(true);mood('dawn');
   lampLight.position.set(RX-1.5,1.15,RZ-2.9);lampLight.color.set(0xffd2a0);lampLight.intensity=.9;
   hero.position.set(RX-3.2,.92,RZ-1.72);S.face=0;S.lieX=-Math.PI/2;S.lie=()=>{rig.body.rotation.x=S.lieX};rig.hat.visible=false;eyesShut(true);armed=false;if(ROOMX.cap)ROOMX.cap.visible=true;
-  camAt.set(RX-2.4,0,RZ-.6);camTo(RX-2.2,RZ-.8,true);S.goalText='';hud();
+  /* he pivots about his hips, not his feet: (hx,hz) is where they rest on the mattress */
+  const hip=.45,hx=RX-3.2,hz=RZ-1.72-hip,sit=(ang,y=.92)=>{S.lieX=ang;hero.position.set(hx,y-hip*Math.cos(ang),hz-hip*Math.sin(ang))};sit(-Math.PI/2);S.knee=0;
+  const Q=bedQuilt();Q.set(0);S.near=true;S.nearK=1;
+  /* one pose for the whole scene, its numbers eased toward each new one */
+  const now={ax:.2,ay:.45,az:.12,hx:.05,hz:.22,leg:0},to=Object.assign({},now),pose=o=>Object.assign(to,o);
+  S.poseFn=(dt,t)=>{for(const k in now)now[k]+=(to[k]-now[k])*Math.min(1,dt*9);const r=S.rub?Math.sin(t*15)*.035:0,br=Math.sin(t*2.1)*.012;
+    setArm(armR,[-now.ax,now.ay+r+br,now.az]);setArm(armL,[now.ax,now.ay-r+br,now.az]);rig.head.rotation.x=now.hx;rig.head.rotation.z=now.hz;rig.legs.forEach(l=>l.rotation.x=now.leg)};
+  camAt.set(RX-2.6,0,RZ-2.6);camTo(RX-2.6,RZ-2.6,true);S.goalText='';hud();
   playTheme('fest');await wait(.4);fade(0);banner('The Lantern Festival');
   /* sleeping: little Zs drift up from the pillow, a rooster crows outside */
   const zs=[];const zt=canvasTex(64,64,(x,w,h)=>{x.fillStyle='#fff';x.strokeStyle='#17324a';x.lineWidth=6;x.font='bold 54px Georgia';x.textAlign='center';x.strokeText('z',32,48);x.fillText('z',32,48)});
@@ -3164,22 +3179,38 @@ async function wakeV2(){
   const M_=mkMira(RX+3.2,RZ-2.6);look(M_,RX,RZ);sfx('door',.6);await wait(.3);
   await moveTo(M_,RX-1.7,RZ-1.6,3.2);look(M_,RX-3.2,RZ-1.8);
   await say('Mira [smirk]: Pip! PIP! Wake up, sleepyhead!');
-  for(let k=0;k<2;k++){M_.rig.arms[1].rotation.x=-1.4;rig.body.rotation.z=.08;await wait(.15);M_.rig.arms[1].rotation.x=0;rig.body.rotation.z=0;await wait(.15)}
+  /* shaken: he only mumbles and turns his head away */
+  for(let k=0;k<2;k++){M_.rig.arms[1].rotation.x=-1.4;rig.body.rotation.z=.08;pose({hz:-.3});await wait(.18);M_.rig.arms[1].rotation.x=0;rig.body.rotation.z=0;pose({hz:.25});await wait(.22)}
   await say('Mira [calm]: It’s the Lantern Festival! The whole village is already outside!');
-  /* Pip sits up, rubs his eyes and stretches with a big yawn */
-  await tween(.7,k=>{S.lieX=-Math.PI/2+(Math.PI/2-.1)*ease(k);hero.position.y=.92-.18*ease(k);hero.position.z=RZ-1.72-.35*ease(k)});
-  S.poseFn=(dt,t)=>{const ph=S.wk||0;if(ph===1){const r=Math.sin(t*14)*.03;setArm(armR,[-.12,1.0+r,.3]);setArm(armL,[.12,1.0-r,.3]);rig.head.rotation.x=.1}else if(ph===2){setArm(armR,[-.42,.94,-.05]);setArm(armL,[.42,.94,-.05]);rig.head.rotation.x=-.25;rig.body.rotation.x=S.lieX-.12}};
-  S.wk=1;await wait(.9);S.wk=2;eyesShut(true);sfx('hup',.3,0,.6);puff(hero.position.x,1.6,hero.position.z+.3,1,0xffffff);await wait(1.0);S.wk=0;S.poseFn=null;eyesShut(false);
+  /* the eyes: a peek, shut again, then two slow blinks */
+  pose({hz:0,hx:0});await wait(.35);for(const[open,d]of[[1,.28],[0,.5],[1,.35],[0,.14],[1,.3],[0,.14],[1,.4]]){eyesShut(!open);await wait(d)}
+  /* sits up, the quilt sliding down to his lap */
+  pose({ax:.34,ay:.5,az:-.12,hx:.18,leg:-1.45});sfx('hup',.25,0,.75);
+  await tween(1.2,k=>{const e=ease(k);sit(-Math.PI/2+(Math.PI/2-.06)*e);Q.set(e)});
+  await wait(.3);
+  /* rubs his eyes */
+  eyesShut(true);pose({ax:.13,ay:1.0,az:.3,hx:.14});S.rub=true;await wait(1.2);S.rub=false;
+  /* a big stretch and yawn */
+  pose({ax:.5,ay:1.12,az:-.06,hx:-.3});sfx('hup',.3,0,.6);await tween(.5,k=>sit(-.06-.16*ease(k)));puff(hero.position.x,1.9,hero.position.z+.35,1,0xffffff);await wait(.8);
+  pose({ax:.34,ay:.5,az:.05,hx:0});await tween(.4,k=>sit(-.22+.22*ease(k)));eyesShut(false);await wait(.25);
   await say('Pip [sleepy]: Mmh... Mira? The sun is barely up...','Mira [smirk]: Dad is running the sparring ring this year. Win it and Dov takes you out on his boat. Hurry, or I eat your festival bun!','Pip [shock]: Not the bun! I’m coming!');
-  /* Mira dashes back out; Pip hops off the bed and grabs his cap from the stand */
+  /* Mira dashes back out */
   moveTo(M_,RX+3.2,RZ-2.7,4.5).then(()=>{M_.g.visible=false;sfx('door',.5)});
-  const x0=hero.position.x,z0=hero.position.z,y0=hero.position.y,l0=S.lieX;
-  await tween(.8,k=>{const e=ease(k);hero.position.x=x0+(RX-1.95-x0)*e;hero.position.z=z0+(RZ-.7-z0)*e;hero.position.y=y0*(1-e)+Math.sin(k*Math.PI)*.5;S.lieX=l0*(1-e)});
-  S.lie=null;hero.position.set(RX-1.95,0,RZ-.7);rig.body.rotation.x=0;sfx('hup',.5);
+  /* swings round to the edge of the bed and lets his legs hang */
+  S.lie=null;rig.body.rotation.x=0;const px=hero.position.x,pz=hero.position.z,py=hero.position.y,ex=RX-2.52,ez=RZ-1.95;S.lie=()=>{rig.body.rotation.x=S.lieX};
+  pose({ax:.42,ay:.42,az:-.05});
+  await tween(.8,k=>{const e=ease(k);S.face=Math.PI/2*e;hero.position.set(px+(ex-px)*e,py+Math.sin(k*Math.PI)*.12,pz+(ez-pz)*e);S.knee=1.45*e;Q.set(1+e)});
+  await wait(.45);
+  /* pushes off, hops down and lands with a little dip */
+  pose({ax:.45,ay:.85,az:.05,hx:.12,leg:-.5});sfx('hup',.5);const fx=RX-1.95,fz=RZ-1.25;
+  await tween(.5,k=>{hero.position.set(ex+(fx-ex)*k,py*(1-k*k)+Math.sin(k*Math.PI)*.42,ez+(fz-ez)*k);S.knee=1.45*(1-k)+Math.sin(k*Math.PI)*.5});
+  S.lie=null;rig.body.rotation.x=0;hero.position.set(fx,0,fz);pose({ax:.45,ay:.45,leg:0,hx:.2});puff(fx,.1,fz,1,0xfff1d2);
+  await tween(.3,k=>{const d=Math.sin(k*Math.PI);S.knee=d*.7;hero.position.y=-d*.07});hero.position.y=0;S.knee=0;S.poseFn=null;Q.set(2);
+  S.near=false;camTo(RX-.4,RZ-.9); /* back out to follow him to his cap */
   await moveTo(HP,RX+1.75,RZ-2.2,3);look(HP,RX+2.2,RZ-2.75);await wait(.2);
   S.poseFn=()=>{setArm(armR,[-.2,1.0,.25])};await wait(.35);if(ROOMX.cap)ROOMX.cap.visible=false;rig.hat.visible=true;sfx('hup',.4,0,1.4);S.poseFn=null;await wait(.25);
   look(HP,RX+1.75,RZ+3);S.cheer=1.0;await wait(.6);
-  camTo(null);S.cut=false;uiCut(false);S.goalText='Head outside to the festival. The door is behind you.';hud();
+  S.near=false;Q.g.visible=false;S.lie=null;S.knee=0;S.rub=false;eyesShut(false);camTo(null);S.cut=false;uiCut(false);S.goalText='Head outside to the festival. The door is behind you.';hud();
   await until(()=>S.exitRoom||S.skip)}
 
 function festCast(){
@@ -3204,7 +3235,7 @@ function festCast(){
 
 async function festivalV2(){
   S.cut=true;uiCut(true);fade(1);sfx('door',.7);await wait(.6);
-  S.room=false;room.visible=false;lampLight.intensity=0;lampLight.position.copy(lampHome);lampLight.color.set(lampCol);S.lie=null;rig.body.rotation.x=0;
+  S.room=false;room.visible=false;lampLight.intensity=0;lampLight.position.copy(lampHome);lampLight.color.set(lampCol);S.lie=null;rig.body.rotation.x=0;S.near=false;S.nearK=0;S.knee=0;S.rub=false;S.poseFn=null;if(bedQ)bedQ.visible=false;eyesShut(false);S.face=0;
   mood('day');festG.visible=true;hero.position.set(12,0,21.5);S.face=0;camAt.set(14,0,22);camTo(15,22.3);
   const F=festCast();playTheme('fest');fade(0);banner('Lantern Village');
   await moveTo(HP,14.4,22.3,3);look(HP,15.4,22.9);look(F.mira,14.4,22.3);
@@ -6601,11 +6632,14 @@ function pipLit(m){m.userData.grain=1;m.onBeforeCompile=sh=>{toyLit(sh);sh.unifo
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float pipFill;')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float rim=pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);totalEmissiveRadiance+=diffuseColor.rgb*pipFill*(0.08+0.2*rim);}')};
   m.customProgramCacheKey=()=>'pip-lit';return m}
+/* closed eyes for a model that has no Blink shape: the eye's layers sink into the face and the lash line drops to a sleeping curve */
+function pipShut(part,x,y,z){if(/^v2_(white|irisrim|iris|irislow|pupil|glint)$/.test(part))return[0,0,-.14];
+  if(part==='v2_lid')return[0,(1.035-(y-1.11)*.55)-y,.012];return[0,0,0]}
 function pipMerge(list,mat){const P=[],N=[],C=[],SI=[],SW=[],M=[[],[]],I=[];let base=0;
   for(const s of list){const g=s.geometry,n=g.attributes.position.count,col=s.material.color.clone().convertLinearToSRGB().multiplyScalar(1.08),sw=g.attributes.skinWeight,k=sw.normalized?1/(sw.array instanceof Uint8Array?255:65535):1,dict=s.morphTargetDictionary||{};
     for(let i=0;i<n;i++){const p=g.attributes.position,q=g.attributes.normal,j=g.attributes.skinIndex;P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(q.getX(i),q.getY(i),q.getZ(i));C.push(col.r,col.g,col.b);
       SI.push(j.getX(i),j.getY(i),j.getZ(i),j.getW(i));SW.push(sw.getX(i)*k,sw.getY(i)*k,sw.getZ(i)*k,sw.getW(i)*k);
-      ['Blink','Smile'].forEach((name,m)=>{const a=dict[name]!==undefined&&g.morphAttributes.position[dict[name]];M[m].push(a?a.getX(i):0,a?a.getY(i):0,a?a.getZ(i):0)})}
+      ['Blink','Smile'].forEach((name,m)=>{const a=dict[name]!==undefined&&g.morphAttributes.position[dict[name]];let d=a?[a.getX(i),a.getY(i),a.getZ(i)]:[0,0,0];if(!a&&m===0&&dict.Blink===undefined)d=pipShut(s.material.name,p.getX(i),p.getY(i),p.getZ(i));M[m].push(...d)})}
     if(g.index)for(let i=0;i<g.index.count;i++)I.push(base+g.index.getX(i));else for(let i=0;i<n;i++)I.push(base+i);base+=n}
   const g=new T.BufferGeometry(),F=(a,n)=>new T.Float32BufferAttribute(a,n);g.setAttribute('position',F(P,3));g.setAttribute('normal',F(N,3));g.setAttribute('color',F(C,3));
   g.setAttribute('skinIndex',new T.Uint16BufferAttribute(SI,4));g.setAttribute('skinWeight',F(SW,4));g.setIndex(I);g.morphAttributes.position=[F(M[0],3),F(M[1],3)];g.morphTargetsRelative=true;
@@ -6629,9 +6663,13 @@ function pipOpenHand(n,side,k){if(!n.thumb||!(k>0))return;n.hand.updateWorldMatr
 /* swing a bone so that its child lies in direction dir */
 function pipPoint(b,child,dir){const to=dir.clone().applyQuaternion(pipParentQ(b).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
   b.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(from,to));b.updateWorldMatrix(false,true)}
+/* a one-piece model keeps its cap as separate materials: mark those so it can come off (the gold is shared with the tunic, so split it by height) */
+function pipSplitHat(skins){for(const o of skins.slice()){const n=o.material.name;if(/^(v2_(red|cream|feather|featherrib)|hat_thread_)/.test(n))o.userData.hat=1;
+  else if(n==='v2_gold'&&o.geometry.index){const g=o.geometry,p=g.attributes.position,ix=g.index,hi=[],lo=[];for(let i=0;i<ix.count;i+=3){const t=[ix.getX(i),ix.getX(i+1),ix.getX(i+2)];(p.getY(t[0])>1.14?hi:lo).push(...t)}
+    if(hi.length&&lo.length){const h=o.clone(),part=list=>{const c=g.clone();c.setIndex(list);return c};h.geometry=part(hi);o.geometry=part(lo);h.userData={hat:1};h.bind(o.skeleton,o.bindMatrix);o.parent.add(h);skins.push(h)}}}}
 function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByName('mixamorig'+n);if(!b)throw new Error('missing bone '+n);return b};
   const arms=['Right','Left'].map(s=>({up:B(s+'Arm'),fore:B(s+'ForeArm'),hand:B(s+'Hand')})),legs=[B('RightUpLeg'),B('LeftUpLeg')],head=B('Head');
-  const skins=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});const isHat=o=>{for(;o;o=o.parent)if(/^PipHat/.test(o.name))return true;return false};
+  const skins=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});pipSplitHat(skins);const isHat=o=>{if(o.userData.hat)return true;for(;o;o=o.parent)if(/^PipHat/.test(o.name))return true;return false};
   const look=pipLit(new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.02,skinning:true,morphTargets:true,side:skins.some(o=>o.material.side===T.DoubleSide)?T.DoubleSide:T.FrontSide})); /* one material: all of Pip draws in one or two goes */
   root.updateMatrixWorld(true);
   const meshes=[skins.filter(o=>!isHat(o)),skins.filter(isHat)].map(list=>{if(!list.length)return null;const m=pipMerge(list,look);list[0].parent.parent.add(m);return m});
@@ -6652,7 +6690,7 @@ function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByNa
   /* the lift arms take the model's colours: bare upper arm, brown shoulder piece and bracer, dark glove */
   for(const A of UPARMS.arms)for(const[g,col]of[[A.up,0xffd2a8],[A.fore,0x6e3d2c],[A.sho,0x6e3d2c],[A.el,0xffd2a8],[A.hand,0x3f2a20]])g.children.forEach(c=>c.material=mat(col));
   for(const p of[rig.body,armR.hand,armL.hand])for(const c of p.children)if(c.isMesh&&c!==nock)c.layers.set(31);
-  Object.assign(PIPM,{ready:true,root,mixer,act,bones,rest,arms,legs,head,body:meshes[0],hat:meshes[1]})}
+  Object.assign(PIPM,{ready:true,root,mixer,act,bones,rest,arms,legs,shins:[B('RightLeg'),B('LeftLeg')],head,body:meshes[0],hat:meshes[1]})}
 /* called every frame, after the puppet has been posed */
 function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
   pipFill.value=Math.min(1,hemi.intensity/.66);
@@ -6670,6 +6708,7 @@ function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
   /* remember the clean animation pose: the mixer only rewrites bones whose value changed, so it starts from here next frame */
   P.bones.forEach((b,i)=>{const r=P.rest[i];r[0].copy(b.position);r[1].copy(b.quaternion);r[2].copy(b.scale)});
   if(!going&&!jumping)rig.legs.forEach((l,i)=>pipTurn(P.legs[i],new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),l.rotation.x*(1-air))));
+  if(S.knee)P.shins.forEach(b=>pipTurn(b,new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),S.knee)));
   pipTurn(P.head,rig.head.quaternion);
   rig.body.updateWorldMatrix(true,true);
   const lift=S.lift;
