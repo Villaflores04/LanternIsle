@@ -5197,23 +5197,57 @@ function tPose(t,time){krShadow(t);const show=kr.root.visible;t.mesh.visible=t.s
    loaded (or the page is opened with ?oldkraken) the built-in Kraken is shown as before. */
 const KSTEP=2.76; /* ground covered by one cycle of the model's walk clip */
 const KRM={ready:false,cur:null,yaw:0,spin:0,turning:false,ph:0,rise:0,jig:0,inv:0,sweep:null};
+/* clean wet cartoon skin: round lilac spots of two sizes over the crown and the backs of the arms (stuck to the body), a pale pink
+   underside, and a warm lift where it meets the sand. Only light colours on the purple: dark patches read as scorched */
+function krSkin(m,face){m.roughness=.34;m.customProgramCacheKey=()=>'krskin'+(face?'face':'');m.extensions={derivatives:true};
+  /* face: the head mesh, whose eye ring stays smooth. It's in that mesh's own coordinates, the eye centred at (0,2.65) on the front */
+  const plain=face?'*smoothstep(2.15,2.4,max(length(vKrP.xy-vec2(0.,2.65)),vKrP.z>0.?0.:9.))':'';
+  m.onBeforeCompile=sh=>{toyLit(sh);
+    sh.vertexShader='varying vec3 vKrP;varying vec3 vKrW;varying float vKrUp;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvKrP=position;vKrW=(modelMatrix*vec4(transformed,1.)).xyz;vKrUp=normalize(mat3(modelMatrix)*objectNormal).y;');
+    sh.fragmentShader=`varying vec3 vKrP;varying vec3 vKrW;varying float vKrUp;
+float krBump=0.;
+vec3 krH3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
+/* a scatter of round dots, one per cell at most: 1 inside, 0 outside, soft-edged */
+float krDome=0.;
+float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i++){vec3 c=b+vec3(mod(float(i),2.),mod(floor(float(i)/2.),2.),floor(float(i)/4.)),h=krH3(c);
+  if(h.x<keep){float r=.2+.22*h.y;float d=length(p-c-.5-(h.zxy-.5)*.3),q=clamp(d/r,0.,1.);v=max(v,1.-smoothstep(r-.035,r+.015,d));krDome=max(krDome,(1.-q*q)*r);}}return v;}
+`+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  {float skin=step(diffuseColor.g*1.25,diffuseColor.b); /* only the purple skin, not the pale suckers */
+   float top=smoothstep(-.05,.55,vKrUp),tip=1.-smoothstep(3.6,5.6,length(vKrP.xz))*.8;
+   float big=krDots(vKrP*1.7,.62),h1=krDome;krDome=0.;float small=krDots(vKrP*3.9+7.3,.45),dots=max(big,small*.85)*top*tip${plain};
+   krBump=max(h1/1.7,krDome/3.9)*top*tip*skin${plain};
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.85+vec3(.04,0.,.1),smoothstep(.2,.9,vKrUp)*.35*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.58,.90),dots*.88*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.52,.72),smoothstep(.05,-.75,vKrUp)*.6*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.9+vec3(.2,.11,.07),smoothstep(1.3,0.,vKrW.y)*.45*skin);}`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  {vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1),hh=krBump*.55;
+   normal=normalize(abs(det)*normal-sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2));}`);};
+  return m}
+/* soft shade where it meets the ground: one under the body, and small ones that follow the arms (all in one draw) */
+function krContacts(){const n=KRM.arms.length*4+1,m=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:SAND.dust,color:0x2a1830,transparent:true,depthWrite:false,opacity:.85}),n);m.frustumCulled=false;m.renderOrder=-1;scene.add(m);return m}
+const krM4=new T.Matrix4(),krQ=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2),krV=new T.Vector3(),krS=new T.Vector3();
+function krGround(){const M=KRM,b=kr;if(!M.contacts)return;M.contacts.visible=b.root.visible&&b.root.position.y>-.4;if(!M.contacts.visible)return;let i=0;
+  const put=(x,z,d)=>{krM4.compose(krV.set(x,.04+i*.0004,z),krQ,krS.set(d,d,1));M.contacts.setMatrixAt(i++,krM4)};put(b.root.position.x,b.root.position.z,7.5);
+  for(const A of M.arms)for(const j of[2,4,6,8]){const o=A.b[j].getWorldPosition(new T.Vector3()),h=Math.max(0,1-(o.y-.3)/2.2);put(o.x,o.z,(2.1-j*.13)*h+.001)}
+  M.contacts.instanceMatrix.needsUpdate=true}
 function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByName(n);if(!o)throw new Error('missing '+n);return o},mixer=new T.AnimationMixer(root),act={};
   for(const n of['Idle','Walk','Turn','Rise','Sweep','Stun','Rage','Jiggle']){const c=gltf.animations.find(a=>a.name==='Kraken_'+n);if(!c)throw new Error('missing animation '+n);
     const a=act[n]=mixer.clipAction(c);if(n==='Rise'||n==='Sweep'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true}a.weight=n==='Idle'?1:0;a.play()}
   const skins=[],solid=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);else if(o.isMesh)solid.push(o)});
   /* the game draws without sRGB output, so convert the colours as Pip's loader does */
   const srgb=c=>c.clone().convertLinearToSRGB(),looks=new Map();
-  for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;looks.set(m,x)}
+  for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;if(x.vertexColors&&!/Lid|Sclera|Pupil|Glint/.test(m.name))krSkin(x,/Hide/.test(m.name));looks.set(m,x)}
     const col=o.geometry.attributes.color;if(col&&!o.geometry.userData.srgb){o.geometry.userData.srgb=1;const c=new T.Color();for(let i=0;i<col.count;i++){c.setRGB(col.getX(i),col.getY(i),col.getZ(i)).convertLinearToSRGB();col.setXYZ(i,c.r,c.g,c.b)}}
-    o.material=looks.get(m);o.castShadow=o.receiveShadow=false;o.frustumCulled=false}
+    o.material=looks.get(m);o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false}
   /* all the arms and suckers share one skeleton: draw them in one go */
-  const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.02,skinning:true});skin.userData.grain=1;
-  root.updateMatrixWorld(true);const merged=pipMerge(skins,skin);merged.geometry.morphAttributes={};merged.morphTargetInfluences=undefined;skins[0].parent.add(merged);
+  const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.02,skinning:true});skin.userData.grain=1;krSkin(skin);
+  root.updateMatrixWorld(true);const merged=pipMerge(skins,skin);merged.geometry.morphAttributes={};merged.morphTargetInfluences=undefined;merged.castShadow=true;merged.frustumCulled=false;skins[0].parent.add(merged);
   const bones=skins[0].skeleton.bones;skins.forEach(o=>o.parent.remove(o));
   const eye=N('Kraken_Eyeball');eye.traverse(o=>{if(o.isMesh)o.material=o.material.clone()});const eyeMats=[];eye.traverse(o=>{if(o.isMesh)eyeMats.push(o.material)});
   const pupil=N('Kraken_Pupil'),glint=N('Kraken_Glint_Big'),lidU=N('Kraken_Lid_Upper'),lidL=N('Kraken_Lid_Lower'),morph=[];pupil.traverse(o=>{if(o.morphTargetInfluences)morph.push(o)});
   const nodes=[...new Set([...bones,N('body'),pupil,glint,lidU,lidL])],rest=nodes.map(b=>[b.position.clone(),b.quaternion.clone(),b.scale.clone()]);
-  const wrap=new T.Group();root.rotation.y=Math.PI;root.position.y=.6;wrap.add(root);kr.root.add(wrap);kr.body.visible=false;
+  const wrap=new T.Group();root.rotation.y=Math.PI;root.position.y=-.1; /* low enough that the arms rest on the sand */wrap.add(root);kr.root.add(wrap);kr.body.visible=false;
   /* each arm and the side it grows from; which one attacks is picked per attack */
   const was=[kr.root.rotation.y,kr.root.position.clone()];kr.root.rotation.y=0;kr.root.position.set(0,0,0);kr.root.updateMatrixWorld(true);
   const arms=[...Array(8)].map((_,i)=>{const b=[...Array(12)].map((_,k)=>N('arm'+(i+1)+'_'+String(k+1).padStart(2,'0'))),v=b[0].getWorldPosition(new T.Vector3());return{b,a:Math.atan2(v.x,v.z),len:b.slice(1).map(o=>o.position.length()),w:0,pts:null}});
@@ -5221,7 +5255,7 @@ function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByNam
   const tinted=[skin,...looks.values()].filter(m=>m===skin||(m.color.b>.2&&m.color.b>m.color.g*1.3)).map(m=>[m,m.color.clone()]);
   Object.assign(KRM,{ready:true,arms,wrap,body:N('body'),mixer,act,cur:'Idle',nodes,rest,eye,eyeMats,pupil,glint,lidU,lidL,morph,
     tint(rage){for(const[m,c]of tinted){m.color.copy(c);if(rage)m.color.lerp(new T.Color(0xd01860),.45);m.emissive.setHex(rage?0x38041a:0)}}});
-  KRM.tint(kr.p2)}
+  KRM.contacts=krContacts();KRM.tint(kr.p2)}
 /* the free arm on the target's side takes the attack, so arms don't cross each other or reach through the head */
 function krPickArm(t){const p=kpos(),to=Math.atan2(t.tx-p.x,t.tz-p.z),yaw=kr.root.rotation.y,used=kr.tents.filter(o=>o!==t&&o.arm).map(o=>o.arm);let best=null,bd=99;
   for(const A of KRM.arms){if(used.includes(A))continue;const d=Math.abs(Math.atan2(Math.sin(A.a+yaw-to),Math.cos(A.a+yaw-to)))+A.w*.3;if(d<bd){bd=d;best=A}}return best}
@@ -5241,7 +5275,7 @@ function krReach(t,k,time){const A=t.arm,p=kpos(),B=A.b[0].getWorldPosition(new 
 function krAim(b,child,dir,k){const to=dir.clone().applyQuaternion(b.parent.getWorldQuaternion(new T.Quaternion()).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
   b.quaternion.premultiply(new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(from,to),k));b.updateWorldMatrix(false,true)}
 /* called every frame, after the fight has moved */
-function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible)return;
+function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible){if(M.contacts)M.contacts.visible=false;return}
   if(b.inv>M.inv+.1)M.jig=.66;M.inv=b.inv;M.jig=Math.max(0,M.jig-dt);M.flash=Math.max(0,(M.flash||0)-dt);M.rise=Math.max(0,M.rise-dt);
   /* how far it turned this frame (a sudden jump, as on a reset, doesn't count) */
   const yaw=b.root.rotation.y;let dy=Math.atan2(Math.sin(yaw-M.yaw),Math.cos(yaw-M.yaw));M.yaw=yaw;if(Math.abs(dy)>.5)dy=0;
@@ -5410,7 +5444,7 @@ function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;co
 function krRage(){const b=kr;krWaveEnd();b.waveT=3;b.p2=true;b.st='rage';b.t=3.0;b.sweep=null;b.sweepW.visible=false;b.warn.forEach(w=>w.visible=false);b.tents.forEach(t=>{t.st='idle';t.t=2+Math.random()});clearOrbs();b.root.position.y=0;b.lean=0;b.nova=7;b.nT=0;
   banner('PHASE 2');sfx('boom',1);atk.shake=.8;eyeOpen(1);krTint(true);$('bossfill').style.background='#ff5a7a';$('bossname').textContent='The Kraken · Enraged';
   if(!S.krP2Hint){S.krP2Hint=true;flickerSay('Flicker [shock]: It’s sweeping the whole ring now! When you see the big red arc, JUMP!')}}
-function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);krModel(dt);krStuckTick(dt);if(b.st==='off'||b.st==='dead')return;
+function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);krModel(dt);krGround();krStuckTick(dt);if(b.st==='off'||b.st==='dead')return;
   b.t-=dt;b.inv=Math.max(0,b.inv-dt);const idle=S.playing&&!S.cut&&$('talk').hidden;
   const br=1+Math.sin(time*2.2)*.03;b.body.scale.set(br,1/br,br);b.beard.forEach((d,i)=>{d.rotation.x=Math.sin(time*4+i)*.4;d.rotation.z=Math.sin(time*3+i*2)*.3});
   const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.16,Math.min(.16,dx*.03));kr.iris.position.y=Math.max(-.1,Math.min(.1,-dz*.012));if(b.st==='stun'){kr.iris.position.x=Math.sin(time*4)*.15;kr.iris.position.y=Math.cos(time*4)*.1}
