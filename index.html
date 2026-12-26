@@ -2241,6 +2241,13 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
     {type:'wshing',vol:.02,dur:1,seq:Array.from({length:64},(_,i)=>i===0||i===32?1:0)},
     {type:'wslash',vol:.055,dur:.26,seq:Array.from({length:64},(_,i)=>[12,28,44,56].includes(i)?1:0)},
     {type:'wclang',vol:.018,dur:.45,seq:Array.from({length:64},(_,i)=>[14,30,46,58,60,62].includes(i)?1:0)}])}
+  /* lantern festival: a fiddle dance with strummed guitar, frame drum and hand claps, 8 bars round (replaces the plain 'fest' above) */
+  {const prog=[C(60),C(53),C(60),C(55),C(57,'m'),C(53),C(55),C(60)];
+  const tune=[72,76,79,76,81,79,76,72,77,81,84,81,79,0,77,0,76,79,84,79,76,0,72,0,74,77,79,77,74,0,71,74,81,0,81,84,81,79,76,0,77,0,77,81,77,76,74,0,74,76,77,79,81,83,84,86,84,0,79,0,84,0,0,0];
+  def('fest',132,[{type:'wfiddle',vol:.03,dur:.42,seq:tune},
+    {type:'wgtr',vol:.016,dur:.3,seq:prog.flatMap(c=>{const u=c.slice(0,3).map(n=>n+12);return[c[0],0,u,0,c[2]-12,0,u,u]})},
+    {type:'wframe',vol:.035,dur:.25,seq:[1,0,2,0,1,0,2,2]},
+    {type:'wclap',vol:.022,dur:.12,seq:[0,0,1,0,0,0,1,0]}])}
   /* dungeons */
   /* a dungeon run: driving double bass and frame drum, glockenspiel leads then duduk takes over, 8 bars round */
   {const tune=[84,0,87,84,79,0,84,0,86,0,87,86,84,0,79,0,80,0,84,80,87,0,84,0,83,0,86,0,83,0,79,0];
@@ -2406,6 +2413,11 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
       sweep('bandpass',3.5,700,5200,1400,v*2.2,.045,d);sweep('bandpass',1,250,1600,500,v*1.1,.045,d*.8);sweep('highpass',.7,5000,9000,6000,v*.5,.03,d*.45);
       part(5200,v*.09,.04,d*.7);part(7750,v*.05,.04,d*.5)}
     else{noise('highpass',.7,4000,4000,v*1.6,.001,.05,.1);[[1180,.6],[1870,.5],[2790,.4],[4310,.3],[6150,.18]].forEach(([hz,a],n)=>part(hz*(.97+Math.random()*.06),v*a,.001,d*(1-n*.13),{pan:.15}))}}  /* blade on blade */
+  else if(type==='wfiddle'){const wood=ac.createBiquadFilter(),air=ac.createBiquadFilter(),lp=ac.createBiquadFilter();wood.type='peaking';wood.frequency.value=480;wood.Q.value=1.5;wood.gain.value=6;air.type='peaking';air.frequency.value=2800;air.Q.value=1.2;air.gain.value=6;lp.type='lowpass';lp.frequency.value=5500;wood.connect(air).connect(lp).connect(to(.2));
+    const held=d>.3;part(f,v*.45,.025,d,{wave:'sawtooth',into:wood,hold:.7,vib:held?.008:0,det:-4});part(f,v*.2,.035,d,{wave:'sawtooth',into:wood,hold:.7,det:7});part(f,v*.3,.02,d,{wave:'triangle',into:wood,hold:.7});
+    const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;bp.type='bandpass';bp.frequency.value=3200;g.gain.setValueAtTime(v*.22,t);g.gain.exponentialRampToValueAtTime(.00008,t+.05);src.connect(bp).connect(g).connect(to(.2));src.start(t,Math.random()*.5,.06)}
+  else if(type==='wclap'){for(const at of[0,.011,.023]){const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=1.3;
+      g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.00008,t+at+(at>.02?d:.012));src.connect(bp).connect(g).connect(to(-.35));src.start(t+at,Math.random()*.6,d+.02)}}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
@@ -3286,7 +3298,6 @@ async function act3Start(){
 
 /* ================= PROLOGUE v2: festival morning, festival games, the lens shatters, Flicker ================= */
 MOODS.dusk=[0xffa36a,.58,0xffc9a0,0x5a4a3a,.56,0x4a3a6a];
-THEMES.fest={bpm:132,type:'triangle',vol:.035,dur:.3,seq:[[67],0,[71],[74],[72],0,[71],[67],[69],0,[72],[76],[74],0,[72],[71]]};
 CH.Flicker={skin:'#ffe39a',hair:'#ffb347',eye:'#3a2410',bg:'#5a3a1a',k:'sprite',voice:900};
 CH.Grell={skin:'#9d93b3',hair:'#1b1530',eye:'#ffb21e',bg:'#3a1a24',k:'hood',voice:160};
 CH.Juggler={skin:'#fdf6ff',hair:'#140a24',eye:'#c24bff',bg:'#5a3a6a',k:'witch',voice:400};
