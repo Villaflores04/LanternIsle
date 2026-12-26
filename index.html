@@ -2149,9 +2149,16 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   const C=(r,q)=>q==='m'?[r,r+3,r+7]:q==='7'?[r,r+4,r+7,r+10]:q==='m7'?[r,r+3,r+7,r+10]:[r,r+4,r+7];
   const def=(n,bpm,tr)=>{THEMES[n]={bpm,tr}};
   /* Lantern Village: warm and homey, F major */
-  def('village',92,[{type:'wflute',vol:.026,dur:.8,seq:mel([77,0,76,74,72,0,69,0,74,0,72,70,69,0,0,0,70,0,72,74,77,0,74,0,72,0,69,72,67,0,0,0,77,0,79,77,76,0,72,0,74,0,77,74,72,0,69,0,70,72,74,72,69,0,67,0,65,0,0,0,0,0,0,0])},
-    {type:'wlute',vol:.015,dur:.9,seq:arp([C(65),C(60),C(62,'m'),C(58),C(65),C(60),C(58),C(60)],[0,1,2,1,0,1,2,1],8)},{type:'wpad',vol:.004,dur:3,seq:[C(65),C(60),C(62,'m'),C(58),C(65),C(60),C(58),C(60)].flatMap(c=>[c,0,0,0,0,0,0,0])},
-    {type:'wbass',vol:.036,dur:1.2,seq:bass([41,36,38,34,41,36,34,36],8)},{type:'wchime',vol:.004,dur:1.6,seq:Array.from({length:64},(_,i)=>({14:89,30:91,46:86,62:84})[i]||0)},{drum:1,vol:.01,seq:dr('....h.......h...',4)}]);
+  /* one long song: 4 bars of intro, the tune on mandolin, the same tune again on cello, 4 bars of ending, then round again */
+  {const F=C(65),Cm=C(60),Dm=C(62,'m'),Bb=C(58),verse=[F,Cm,Dm,Bb,F,Cm,Bb,Cm],prog=[F,Cm,Bb,Cm,...verse,...verse,F,Cm,Bb,F],roots=[41,36,34,36,41,36,38,34,41,36,34,36,41,36,38,34,41,36,34,36,41,36,34,41];
+  const tune=[77,0,76,74,72,0,69,0,74,0,72,70,69,0,0,0,70,0,72,74,77,0,74,0,72,0,69,72,67,0,0,0,77,0,79,77,76,0,72,0,74,0,77,74,72,0,69,0,70,72,74,72,69,0,67,0,65,0,0,0,0,0,0,0],ending=[77,0,0,0,76,0,74,0,72,0,0,0,69,0,0,0,70,0,72,0,74,0,76,0,77],part=i=>i<4?0:i<12?1:i<20?2:3,at=(m,i)=>m.slice(i*8,i*8+8);
+  const bars=f=>prog.flatMap((c,i)=>{const o=f(c,i);return Array.from({length:8},(_,k)=>o[k]||0)});
+  def('village',92,[{type:'wmand',vol:.052,dur:.8,seq:bars((c,i)=>part(i)===1?at(tune,i-4):part(i)===3?at(ending,i-20):[])},
+    {type:'wcellol',vol:.034,dur:.75,seq:bars((c,i)=>part(i)===2?at(tune,i-12).map(n=>n&&n-12):[])},
+    {type:'wlute',vol:.015,dur:.9,seq:bars((c,i)=>i===23?[c[0]]:[0,1,2,1,0,1,2,1].map(k=>c[k]))},{type:'wpad',vol:.004,dur:3,seq:bars((c,i)=>[c])},
+    {type:'wbass',vol:.036,dur:1.2,seq:bars((c,i)=>[roots[i],0,0,0,i===23?0:roots[i]])},
+    {type:'wchime',vol:.0045,dur:1.4,seq:bars((c,i)=>part(i)===2?[at(tune,i-12)[0]+12]:i===3?[0,0,0,0,84]:i===23?[89]:[])},
+    {drum:1,vol:.01,seq:bars((c,i)=>part(i)===1||part(i)===2?[0,0,0,0,'h']:[])}])}
   /* Whisperwood and its ruins: hushed, A dorian */
   def('woods',74,[{type:'wflute',vol:.03,dur:1.5,seq:mel([69,0,0,72,0,0,74,0,76,0,0,74,72,0,0,0,67,0,0,69,0,0,72,0,71,0,0,0,0,0,0,0])},{type:'wharp',vol:.017,dur:1.8,seq:arp([C(57,'m'),C(55),C(53),C(52,'m')],[0,2,1,2,0,2,1,2],8)},
     {type:'wpad',vol:.0055,dur:3.6,seq:[C(57,'m'),C(55),C(53),C(52,'m')].flatMap(c=>[c,0,0,0,0,0,0,0])},{type:'wbass',vol:.038,dur:2.8,seq:bass([45,43,41,40],8,[1,0,0,0,0,0,0,0])},
