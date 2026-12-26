@@ -2300,7 +2300,18 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
     {type:'wtaiko',vol:.04,dur:.35,seq:roots.flatMap((r,i)=>i%8===7?[1,0,1,0,1,1,1,1]:[1,0,0,1,1,0,1,0])},
     {type:'wsnare',vol:.016,dur:.13,seq:[0,0,1,0,0,0,1,0]},
     {type:'wclang',vol:.016,dur:.5,seq:Array.from({length:128},(_,i)=>i===0||i===64?1:0)}])}
-  def('finalboss',138,[{type:'square',vol:.012,dur:.3,seq:mel([74,0,77,0,81,0,80,0,81,0,77,0,74,0,73,0,74,0,77,0,82,0,81,79,77,0,76,0,74,0,0,0])},{type:'sawtooth',vol:.01,dur:.2,seq:arp([C(50,'m'),C(46),C(48),C(45)],[0,1,2,1,0,2,1,2],8)},{type:'sine',vol:.06,dur:.3,seq:bass([26,22,24,21],8,[1,0,1,0,1,0,1,1])},{drum:1,vol:.02,seq:dr('k.h.s.hkk.h.s.ss',2)}]);}
+  /* the last fight: pipe organ thunders for 8 bars, then a choir rises over it for 8, with war drums and timpani */
+  {const organ=[74,0,74,73,74,0,77,0,76,0,74,0,73,0,69,0,74,0,74,73,74,0,81,0,79,0,77,76,73,0,0,0,82,0,81,79,81,0,77,0,79,0,77,76,77,0,74,0,76,0,79,0,82,0,85,0,86,0,0,0,81,0,0,0];
+  const sing=[74,77,77,74,79,74,76,73,81,77,82,81,79,82,81,76].flatMap(n=>[n,0,0,0]);
+  const run=[[62,65,69],[58,62,65],[55,58,62],[57,61,64],[62,65,69],[58,62,65],[55,58,62],[57,61,64]].flatMap(([a,c,e])=>[a,c,e,a+12,e,c,e,c]);
+  const rest=Array(64).fill(0),roots=[38,45,38,45,43,38,45,38,38,46,43,45,38,46,43,45];
+  def('finalboss',138,[{type:'worglead',vol:.026,dur:.5,seq:[...organ,...rest]},
+    {type:'wchoir',vol:.034,dur:1.1,seq:[...rest,...sing]},
+    {type:'worglead',vol:.011,dur:.25,seq:[...rest,...run]},
+    {type:'wsbass',vol:.038,dur:.22,seq:roots.flatMap(r=>[r,r,r,r+12,r,r,r+12,r])},
+    {type:'wtaiko',vol:.042,dur:.4,seq:roots.flatMap((r,i)=>i%8===7?[1,1,1,1,2,1,2,1]:[1,0,2,1,1,0,2,0])},
+    {type:'wtimp',vol:.035,dur:.9,seq:roots.flatMap(r=>[r,0,0,0,0,0,0,0])},
+    {type:'wclang',vol:.016,dur:.6,seq:Array.from({length:128},(_,i)=>i===0||i===64?1:0)}])}}
 const mf=m=>440*Math.pow(2,(m-69)/12);
 /* The richer instruments for some areas' music, played in an echoing space: wooden flute, harp, soft strings, deep bass and far-off chimes */
 let WD=null;
@@ -2462,6 +2473,10 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
     part(f,v*.4,.008,d,{wave:'sawtooth',into:lp,hold:.6,det:-9});part(f,v*.35,.008,d,{wave:'square',into:lp,hold:.6,det:9})}
   else if(type==='wsbass'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.Q.value=5;lp.frequency.setValueAtTime(1400,t);lp.frequency.exponentialRampToValueAtTime(220,t+d);lp.connect(to(0));
     part(f,v*.6,.006,d,{wave:'sawtooth',into:lp});part(f,v*.6,.006,d)}
+  else if(type==='worglead'){[[.5,.35],[1,1],[2,.55],[3,.3],[4,.22],[6,.1],[8,.07]].forEach(([h,a])=>part(f*h,v*a*.8,.015,d,{hold:.85,det:h*2-4,pan:-.15}));part(f,v*.25,.015,d,{wave:'square',hold:.85,det:8,pan:.2})}
+  else if(type==='wchoir'){const out=ac.createGain();out.connect(to(0));const mouth=[[750,5,1],[1150,7,.6],[2800,9,.18]].map(([hz,q,a])=>{const bp=ac.createBiquadFilter(),g=ac.createGain();bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=q;g.gain.value=a*3.2;bp.connect(g).connect(out);return bp});  /* 'aah' */
+    for(const[oct,det,a]of[[1,-11,.3],[1,0,.35],[1,12,.3],[.5,5,.35]]){const g=ac.createGain(),o=ac.createOscillator(),l=ac.createOscillator(),am=ac.createGain();o.type='sawtooth';o.frequency.value=f*oct;o.detune.value=det;l.frequency.value=4.6+Math.random();am.gain.value=f*oct*.009;l.connect(am).connect(o.frequency);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*a,t+.12);g.gain.linearRampToValueAtTime(v*a*.85,t+d*.75);g.gain.exponentialRampToValueAtTime(.00008,t+d);o.connect(g);mouth.forEach(m=>g.connect(m));o.start(t);o.stop(t+d+.05);l.start(t);l.stop(t+d+.05)}}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
