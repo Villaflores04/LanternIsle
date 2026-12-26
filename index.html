@@ -2207,15 +2207,11 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
     {type:'wtimp',vol:.04,dur:.8,seq:bars((c,i)=>{const r=c[0]-12;return[[r,0,0,0,r,0,r,r],[r,0,0,0,r],[r,0,0,r,r,0,r],i===23?[r]:[r]][part(i)]})},
     {type:'wsnare',vol:.02,dur:.16,seq:bars((c,i)=>i===3||i===22?[1,1,1,1,1,1,1,1]:i<2||i>=20?[]:part(i)===2?[0,0,1,0,1,0,1,1]:[0,0,1,0,0,0,1,0])}])}
   /* inside cosy shops and the inn */
-  /* guitar and bass set the room, clarinet plays a cheerful tune, music box answers, round again with no pauses */
-  {const F=C(65),Cm=C(60),G=C(55),prog=[Cm,G,Cm,F,G,Cm,F,Cm,G,Cm];
-  const tune=[76,0,79,81,79,0,76,0,77,0,81,84,81,0,77,0,79,0,83,86,83,81,79,77,76,0,79,0,72,0,0,0];
-  const answer=[81,0,84,81,77,79,81,0,79,0,84,79,76,77,79,0,74,0,79,0,83,81,79,74,76,0,74,0,72,0,0,0];
-  const bars=f=>prog.flatMap((c,i)=>{const o=f(c,i);return Array.from({length:8},(_,n)=>o[n]||0)}),at=(m,k)=>m.slice(k*8,k*8+8);
-  def('inside',100,[{type:'wclar',vol:.025,dur:.65,seq:bars((c,i)=>i===1?[0,0,0,0,0,67,71,74]:i>1&&i<6?at(tune,i-2):[])},
-    {type:'wmbox',vol:.031,dur:1.3,seq:bars((c,i)=>i===5?[0,0,0,0,0,76,77,79]:i>5?at(answer,i-6):[])},
-    {type:'wgtr',vol:.023,dur:.8,seq:bars(c=>[c[0],c[1],c[2],c[1],c[0]+12,c[1],c[2],c[1]])},
-    {type:'wdbass',vol:.062,dur:.8,seq:bars((c,i)=>i?[c[0]-12,0,0,0,c[2]-24]:[])}])}
+  /* two instruments only: a marimba tune over a piano, 6 bars round */
+  {const F=C(53),Cm=C(60),G=C(55),Am=C(57,'m'),prog=[Cm,Am,F,G,F,Cm];
+  const tune=[84,0,0,83,84,0,79,0,81,0,0,79,76,0,0,0,77,77,0,81,0,79,77,0,79,0,74,0,0,71,74,0,81,0,0,79,81,0,84,0,79,0,76,74,72,0,0,0];
+  const piano=prog.flatMap(c=>{const up=[c[1],c[2],c[0]+12];return[c[0]-12,0,up,0,c[2]-12,0,up,0]});
+  def('inside',100,[{type:'wmarimba',vol:.055,dur:.8,seq:tune},{type:'wpiano',vol:.02,dur:1,seq:piano}])}
   /* dungeons */
   def('cave',70,[{type:'sine',vol:.03,dur:1.4,seq:mel([84,0,0,0,0,0,79,0,0,0,0,0,82,0,0,0,0,0,77,0,0,0,0,0,0,0,0,0,0,0,0,0])},{type:'triangle',vol:.016,dur:1.4,seq:arp([C(48,'m7'),C(44),C(46),C(43)],[0,2,1,3],8)},{type:'sine',vol:.05,dur:2,seq:bass([36,32,34,31],8,[1,0,0,0,0,0,0,0])},{drum:1,vol:.008,seq:dr('...........t....',4)}]);
   def('coral',78,[{type:'sine',vol:.035,dur:1.0,seq:mel([76,0,79,0,83,0,81,0,79,0,0,0,76,0,74,0,72,0,76,0,79,0,78,0,76,0,0,0,0,0,0,0])},{type:'triangle',vol:.016,dur:.8,seq:arp([C(52,'m'),C(48),C(55),C(50)],[0,1,2,3,2,1],8)},{type:'sine',vol:.045,dur:1.2,seq:bass([40,36,43,38],8,[1,0,0,0,0,0,1,0])}]);
@@ -2276,9 +2272,8 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
   else if(type==='wkalimba'){part(f,v,.004,d,{pan:-.2});part(f*2,v*.1,.004,d*.4,{pan:-.2});part(f*5.4,v*.16,.002,.09,{pan:-.2})}
   else if(type==='wtrumpet'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(f*2,t);lp.frequency.linearRampToValueAtTime(Math.min(3000,f*7),t+.05);lp.frequency.linearRampToValueAtTime(f*4,t+d);lp.connect(to(.15));
     part(f,v*.6,.03,d,{wave:'sawtooth',into:lp,hold:.75,vib:.004});part(f,v*.25,.03,d,{wave:'square',into:lp,hold:.75,det:6})}
-  else if(type==='wclar'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(2400,f*5);lp.connect(to(-.2));
-    part(f,v*.5,.05,d,{wave:'square',into:lp,hold:.75,vib:.003});part(f,v*.4,.05,d,{into:lp,hold:.75})}
-  else if(type==='wmbox'){part(f,v,.003,d,{pan:.3});part(f*3,v*.18,.002,d*.3,{pan:.3});part(f*6.27,v*.08,.001,.07,{pan:.3})}
+  else if(type==='wpiano'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(4500,t);lp.frequency.exponentialRampToValueAtTime(900,t+d*.7);lp.connect(to(.2));
+    [[1,1,1],[2,.4,.6],[3,.16,.4],[4,.07,.25]].forEach(([h,a,k])=>part(f*h,v*a,.004,d*k,{into:lp,det:h*2-2}));part(f,v*.4,.004,d,{into:lp,det:5})}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
