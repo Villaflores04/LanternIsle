@@ -5210,7 +5210,9 @@ float krBump=0.;
 vec3 krH3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
 /* a scatter of round dots, one per cell at most: 1 inside, 0 outside, soft-edged */
 float krDome=0.;
-float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i++){vec3 c=b+vec3(mod(float(i),2.),mod(floor(float(i)/2.),2.),floor(float(i)/4.)),h=krH3(c);
+float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i++){vec3 c=b+vec3(mod(float(i),2.),mod(floor(float(i)/2.),2.),floor(float(i)/4.)),g=p-c-.5;
+  if(dot(g,g)>.49)continue; /* too far for this cell's dot to reach: don't hash it */
+  vec3 h=krH3(c);
   if(h.x<keep){float r=.2+.22*h.y;float d=length(p-c-.5-(h.zxy-.5)*.3),q=clamp(d/r,0.,1.);v=max(v,1.-smoothstep(r-.035,r+.015,d));krDome=max(krDome,(1.-q*q)*r);}}return v;}
 `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float skin=step(diffuseColor.g*1.25,diffuseColor.b); /* the model's purple: skin, lids and suckers, not the eye */
@@ -5219,8 +5221,8 @@ float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i+
    coral=mix(coral,mix(vec3(.976,.71,.675),vec3(1.,.55,.45),uKrRage),pale); /* suckers */
    diffuseColor.rgb=mix(diffuseColor.rgb,coral,skin);
    float top=smoothstep(-.05,.55,vKrUp),tip=1.-smoothstep(3.6,5.6,length(vKrP.xz))*.8;
-   float big=krDots(vKrP*1.7,.62),h1=krDome;krDome=0.;float small=krDots(vKrP*3.9+7.3,.45),dots=max(big,small*.85)*top*tip${plain};
-   krBump=max(h1/1.7,krDome/3.9)*top*tip*skin${plain};
+   float dots=0.,kw=top*tip${plain}*skin;
+   if(kw>0.){float big=krDots(vKrP*1.7,.62),h1=krDome;krDome=0.;float small=krDots(vKrP*3.9+7.3,.45);dots=max(big,small*.85)*kw;krBump=max(h1/1.7,krDome/3.9)*kw;} /* spots only where they can show */
    diffuseColor.rgb*=mix(vec3(1.),vec3(.92,.80,.80),smoothstep(.2,.9,vKrUp)*.45*skin);
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.976,.71,.675),vec3(1.,.60,.54),uKrRage),dots*.9*skin);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.976,.71,.675),smoothstep(.05,-.75,vKrUp)*.65*skin);
@@ -5246,7 +5248,7 @@ function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByNam
   const srgb=c=>c.clone().convertLinearToSRGB(),looks=new Map();
   for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;if(!/Sclera|Pupil|Glint/.test(m.name))krSkin(x,/Hide/.test(m.name),!x.vertexColors||/Lid/.test(m.name),m.name);looks.set(m,x)}
     const col=o.geometry.attributes.color;if(col&&!o.geometry.userData.srgb){o.geometry.userData.srgb=1;const c=new T.Color();for(let i=0;i<col.count;i++){c.setRGB(col.getX(i),col.getY(i),col.getZ(i)).convertLinearToSRGB();col.setXYZ(i,c.r,c.g,c.b)}}
-    o.material=looks.get(m);o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false}
+    o.material=looks.get(m);o.castShadow=!/Spot|Lid|Eyeball|Pupil|Glint/.test(o.name+m.name); /* those sit inside the body's own shadow */o.receiveShadow=false;o.frustumCulled=false}
   /* all the arms and suckers share one skeleton: draw them in one go */
   const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.02,skinning:true});skin.userData.grain=1;krSkin(skin);
   root.updateMatrixWorld(true);const merged=pipMerge(skins,skin);merged.geometry.morphAttributes={};merged.morphTargetInfluences=undefined;merged.castShadow=true;merged.frustumCulled=false;skins[0].parent.add(merged);
