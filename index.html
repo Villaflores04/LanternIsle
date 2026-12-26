@@ -1902,7 +1902,7 @@ function frame(now){
   camAt.lerp(S.won?lhLook:S.camF||(S.inside?camRoom.set(Math.min(S.inside.x0+S.inside.hw-2.3,Math.max(S.inside.x0-S.inside.hw+2.3,hero.position.x)),0,S.inside.z0+.2+Math.min(S.inside.front-2.55,Math.max(-(S.inside.back-2.4),hero.position.z-S.inside.z0-.2))):S.room?camRoom.set(Math.min(RX+1.8,Math.max(RX-1.8,hero.position.x)),0,Math.min(RZ+.6,Math.max(RZ-.6,hero.position.z))):hero.position),1-Math.pow(S.camS||.002,dt));
   const zoom=cam.aspect<.8?1.3:1;
   const lo=S.low=(S.low||0)+((S.cine?1:0)-(S.low||0))*Math.min(1,dt*2.5); /* S.cine: low, level camera for the Kraken's entrance */
-  cam.position.set(camAt.x,(13.5-7.2*lo)*zoom+S.camY,camAt.z+(11+6*lo)*zoom);cam.lookAt(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo));
+  cam.position.set(camAt.x,(13.5-7.2*lo)*zoom+S.camY,camAt.z+(11+6*lo)*zoom);cam.lookAt(camAt.x,.3+1.6*lo+S.camY+(S.tilt||0),camAt.z-.3*(1-lo));
   const gk=S.getK=(S.getK||0)+((S.lift&&!S.lift.down?1:0)-(S.getK||0))*Math.min(1,dt*4);
   if(gk>.002){const e=sm(gk),h=hero.position;cam.position.lerp(camV.set(h.x,h.y+4.8,h.z+8.4),e);camV.set(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo)).lerp(camW.set(h.x,h.y+1,h.z),e);cam.lookAt(camV)}
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
@@ -5332,7 +5332,7 @@ function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.
     else if(t.st==='warn'){b.warn[wi].material.opacity=.4+Math.sin(time*20)*.25;b.warn[wi].scale.setScalar(1+(1-t.t)*.15);if(t.t<=0){t.st='slam';t.t=.2}}
     else if(t.st==='slam'&&t.t<=0){t.st='rest';t.t=1.2;b.warn[wi].visible=false;sfx('boom',.6);atk.shake=.28;burst(t.tx,t.tz,0xf2d9a0,16);ringFX(t.tx,t.tz,0xf2d9a0,1.3);if(Math.hypot(hero.position.x-t.tx,hero.position.z-t.tz)<1.4&&hero.position.y<.5)hurt({x:t.tx,z:t.tz})}
     else if(t.st==='rest'&&t.t<=0){t.st='idle';t.t=(b.p2?.9:1.8)+Math.random()}})}}
-async function krDefeated(){const b=kr;b.st='dead';clearOrbs();bossHide();b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;S.cut=true;uiCut(true);S.skip=false;playTheme('sorrow');camTo(KHOME[0],KHOME[1]+4,true);
+async function krDefeated(){const b=kr;b.st='dead';b.sweep=null;b.tents.forEach(t=>{t.st='idle';t.arm=null});/* drop any attack it was in the middle of */clearOrbs();bossHide();b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;S.cut=true;uiCut(true);S.skip=false;playTheme('sorrow');camTo(KHOME[0],KHOME[1]+4,true);
   eyeOpen(0);await say('The Kraken gives a long, gurgling groan. Its great eye squeezes shut.');
   b.st='off';const R=b.root,x=R.position.x,c=T_C(),z0=R.position.z,z1=KSEA[1]+1,y0=R.position.y,yaw0=R.rotation.y,lean0=b.body.rotation.x;
   const wade=z=>1.3*Math.max(0,Math.min(1,(z-shore(x)+1.5)/5));
@@ -5340,17 +5340,17 @@ async function krDefeated(){const b=kr;b.st='dead';clearOrbs();bossHide();b.warn
   /* it heaves itself up and swings round to face the sea (the face is the front, so it runs face first) */
   S.cine=true;camTo(x,z0-1.1,true);const turnBy=Math.atan2(Math.sin(Math.PI-yaw0),Math.cos(Math.PI-yaw0));
   await tween(1.2,k=>{const e=ease(k),amp=k>=1?0:Math.min(1,k*7,(1-k)*7);b.gait=k>=1?null:{c:e,amp,A:GDUTY*turnBy/2,turn:true};
-    R.rotation.y=yaw0+turnBy*e;R.position.y=y0*(1-e)+(KRM.ready?0:Math.abs(Math.sin(e*Math.PI*2))*.25*amp);b.body.rotation.x=lean0*(1-e)});
+    R.rotation.y=yaw0+turnBy*e;S.tilt=2*e;camTo(x,z0-1.1+4.1*e,true); /* ease back and up: it's coming our way */R.position.y=y0*(1-e)+(KRM.ready?0:Math.abs(Math.sin(e*Math.PI*2))*.25*amp);b.body.rotation.x=lean0*(1-e)});
   /* then it runs for it: six long, fast, bouncing strides down the beach and into the water */
-  const STEPS=6,stride=KRM.ready?KSTEP*1.3:(z1-z0)/STEPS,hop=KRM.ready?0:1,roll=KRM.ready?.25:1;let beat=0;sfx('portal',.35,0,.5);
-  await tween(3.6,k=>{const e=k*k*(3-2*k)*.3+k*.7,z=z0+(z1-z0)*e,cyc=(z-z0)/stride,amp=k>=1?0:Math.min(1,k*8,(1-k)*8);
+  const STEPS=6,stride=KRM.ready?KSTEP:(z1-z0)/STEPS,hop=KRM.ready?0:1,roll=KRM.ready?.25:1;let beat=0;sfx('portal',.35,0,.5);
+  await tween(KRM.ready?5.5:3.6,k=>{const e=k*k*(3-2*k)*.3+k*.7,z=z0+(z1-z0)*e,cyc=(z-z0)/stride,amp=k>=1?0:Math.min(1,k*8,(1-k)*8);
     b.gait=k>=1?null:{c:cyc,amp,A:GDUTY*stride/2,turn:false};
-    R.position.set(x,Math.abs(Math.sin(cyc*Math.PI*2))*.55*amp*hop-wade(z),z);b.body.rotation.z=Math.sin(cyc*Math.PI*2)*.12*amp*roll;b.body.rotation.x=-.18*amp;camTo(x,z-1.1,true);
+    R.position.set(x,Math.abs(Math.sin(cyc*Math.PI*2))*.55*amp*hop-wade(z),z);b.body.rotation.z=Math.sin(cyc*Math.PI*2)*.12*amp*roll;b.body.rotation.x=-.18*amp;camTo(x,z+3,true);
     const n=Math.floor(cyc*2);if(n!==beat&&k<1){beat=n;sfx('boom',.3);atk.shake=KRM.ready?.08:.16;for(let i=0;i<4;i++){const bx=x+(i%2?1:-1)*(1.6+Math.random()*1.6),bz=z+(Math.random()-.5)*4;burst(bx,bz,bz>shore(x)-.5?0xbfe8ff:0xf2d9a0,6)}}});
   b.gait=null;b.body.rotation.set(0,0,0);
   const gun=waterGunModel();gun.position.set(KSEA[0],1,KSEA[1]-2);gun.scale.setScalar(1.6);scene.add(gun);
   await say('Just before it vanishes under the waves, a tentacle flings something back onto the beach. It lands on the sand with a heavy THUD.');
-  S.cine=false;camTo(KHOME[0],KHOME[1]+8,true);const ys=R.position.y;
+  S.cine=false;S.tilt=0;camTo(KHOME[0],KHOME[1]+8,true);const ys=R.position.y;
   await tween(1.2,k=>{R.position.y=ys-4*k;if(Math.random()<.6)burst(x+(Math.random()-.5)*5,z1+(Math.random()-.5)*3,0xbfe8ff,5);gun.position.set(KSEA[0],1+Math.sin(k*Math.PI)*4,KSEA[1]-2-(KSEA[1]-2-(KHOME[1]+2.4))*k);gun.rotation.y+=.25;gun.rotation.x=k*6.28});
   R.visible=false;R.rotation.y=0;burst(KSEA[0],KHOME[1]+2.4,0xf2d9a0,14);
   gun.position.set(KSEA[0],.22,KHOME[1]+2.4);gun.rotation.set(0,.6,Math.PI/2);for(let i=0;i<5;i++)puff(KSEA[0]+(Math.random()-.5),.1,KHOME[1]+2.4,1,0xf2d9a0);
