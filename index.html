@@ -2163,12 +2163,13 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   def('woods',74,[{type:'wflute',vol:.03,dur:1.5,seq:mel([69,0,0,72,0,0,74,0,76,0,0,74,72,0,0,0,67,0,0,69,0,0,72,0,71,0,0,0,0,0,0,0])},{type:'wharp',vol:.017,dur:1.8,seq:arp([C(57,'m'),C(55),C(53),C(52,'m')],[0,2,1,2,0,2,1,2],8)},
     {type:'wpad',vol:.0055,dur:3.6,seq:[C(57,'m'),C(55),C(53),C(52,'m')].flatMap(c=>[c,0,0,0,0,0,0,0])},{type:'wbass',vol:.038,dur:2.8,seq:bass([45,43,41,40],8,[1,0,0,0,0,0,0,0])},
     {type:'wchime',vol:.0055,dur:2.4,seq:Array.from({length:64},(_,i)=>({6:88,22:93,38:91,54:86})[i]||0)}]);
-  /* two instruments only: a Celtic harp tune over long cello notes, 6 bars round */
+  /* a Celtic harp tune over long cello notes, with a deep bell tolling, 6 bars round */
   {const prog=[C(57,'m'),C(53),C(50,'m'),C(52),C(57,'m'),C(52)];
-  const tune=[69,0,0,72,76,0,0,0,77,0,76,0,72,0,0,0,74,0,0,77,81,0,0,0,80,0,76,0,71,0,0,0,81,0,0,76,72,0,69,0,71,0,72,71,68,0,0,0];
+  const tune=[69,0,0,72,76,0,0,76,77,0,76,0,72,0,0,72,74,0,0,77,81,0,0,81,80,0,76,0,71,0,0,0,81,0,0,76,72,0,69,0,71,0,72,71,68,0,0,0];
   def('ruins',66,[{type:'wharp',vol:.062,dur:2.2,seq:tune},
-    {type:'wharp',vol:.019,dur:1.6,seq:prog.flatMap(c=>[c[0],0,c[2],0,c[0]+12,0,c[2],0])},
-    {type:'wcello',vol:.03,dur:3.8,seq:[45,41,38,40,45,40].flatMap(r=>[r,0,0,0,0,0,0,0])}])}
+    {type:'wharp',vol:.019,dur:1.6,seq:prog.flatMap(c=>[0,0,c[2],0,c[0]+12,0,c[2],0])},
+    {type:'wcellol',vol:.027,dur:3.75,seq:[45,41,38,40,45,40].flatMap(r=>[r,0,0,0,0,0,0,0])},
+    {type:'wbell',vol:.014,dur:3.2,seq:Array.from({length:48},(_,i)=>({0:69,16:74,32:69,46:64})[i]||0)}])}
   /* Saltmere Shore: breezy beach, D major */
   def('shore',100,[{type:'wpan',vol:.026,dur:.85,seq:mel([78,0,81,0,0,78,76,74,79,0,0,83,81,0,79,0,76,0,81,0,79,78,76,0,78,0,0,0,74,0,0,0,
       83,0,0,81,78,0,81,0,79,0,83,0,86,0,83,0,81,0,79,78,76,0,73,0,74,0,0,0,0,0,0,0])},
@@ -2279,6 +2280,7 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
     part(f,v*.6,.03,d,{wave:'sawtooth',into:lp,hold:.75,vib:.004});part(f,v*.25,.03,d,{wave:'square',into:lp,hold:.75,det:6})}
   else if(type==='wpiano'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(4500,t);lp.frequency.exponentialRampToValueAtTime(900,t+d*.7);lp.connect(to(.2));
     [[1,1,1],[2,.4,.6],[3,.16,.4],[4,.07,.25]].forEach(([h,a,k])=>part(f*h,v*a,.004,d*k,{into:lp,det:h*2-2}));part(f,v*.4,.004,d,{into:lp,det:5})}
+  else if(type==='wbell'){[[1,1,1],[2,.45,.7],[2.76,.3,.45],[5.4,.1,.15]].forEach(([h,a,k])=>part(f*h,v*a,.004,d*k,{pan:-.35}))}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
