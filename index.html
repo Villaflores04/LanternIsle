@@ -3209,6 +3209,7 @@ async function wakeV2(){
   S.near=false;camTo(RX-.4,RZ-.9); /* back out to follow him to his cap */
   await moveTo(HP,RX+1.75,RZ-2.2,3);look(HP,RX+2.2,RZ-2.75);await wait(.2);
   S.poseFn=()=>{setArm(armR,[-.2,1.0,.25])};await wait(.35);if(ROOMX.cap)ROOMX.cap.visible=false;rig.hat.visible=true;sfx('hup',.4,0,1.4);S.poseFn=null;await wait(.25);
+  await moveTo(HP,RX+1.75,RZ-1.55,2.4); /* step clear of the wardrobe: the spot by the cap stand is solid, and he couldn't walk out of it */
   look(HP,RX+1.75,RZ+3);S.cheer=1.0;await wait(.6);
   S.near=false;Q.g.visible=false;S.lie=null;S.knee=0;S.rub=false;eyesShut(false);camTo(null);S.cut=false;uiCut(false);S.goalText='Head outside to the festival. The door is behind you.';hud();
   await until(()=>S.exitRoom||S.skip)}
