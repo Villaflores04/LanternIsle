@@ -2224,6 +2224,11 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   const answer=[74,0,78,83,0,0,81,0,79,78,0,74,76,0,79,78,0,74,73,0,0,70,0,0];
   def('night',72,[{type:'wairy',vol:.032,dur:2.8,seq:[...tune,...answer]},
     {type:'wpiano',vol:.019,dur:1.6,seq:chords.flatMap(([a,b,c,d])=>[a,b,c,d,c,b])}])}
+  /* dread: a theremin wailing by half steps over a slow double bass, with a great gong, 6 bars round (replaces the plain 'dread' above) */
+  {const tune=[64,0,0,0,65,0,0,0,63,0,0,0,0,0,0,0,64,0,0,0,70,0,0,0,69,0,0,0,65,0,0,0,71,0,0,0,72,0,0,0,65,0,0,0,63,0,0,0];
+  def('dread',62,[{type:'wtheremin',vol:.028,dur:2.4,seq:tune},
+    {type:'wdbass',vol:.06,dur:1.5,seq:[40,39,40,41,40,35].flatMap(r=>[r,0,0,0,0,r,0,0])},
+    {type:'wgong',vol:.03,dur:6,seq:Array.from({length:48},(_,i)=>i===0||i===24?1:0)}])}
   /* dungeons */
   /* a dungeon run: driving double bass and frame drum, glockenspiel leads then duduk takes over, 8 bars round */
   {const tune=[84,0,87,84,79,0,84,0,86,0,87,86,84,0,79,0,80,0,84,80,87,0,84,0,83,0,86,0,83,0,79,0];
@@ -2348,6 +2353,10 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
     o.connect(g).connect(solo);o.start(t);o.stop(t+d+.3);lfo.start(t);lfo.stop(t+d+.3);
     for(const[hz,q,start,held]of[[f*2,2.5,.5,.11],[f,9,1,.5]]){const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),n=ac.createGain();src.buffer=R.nz;src.loop=true;bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=q;
       n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(v*start,t+.035);n.gain.linearRampToValueAtTime(v*held,t+.22);n.gain.setTargetAtTime(0,t+d*.65,d*.13);src.connect(bp).connect(n).connect(solo);src.start(t,Math.random()*.4);src.stop(t+d+.3)}}
+  else if(type==='wtheremin'){const o=ac.createOscillator(),g=ac.createGain(),l=ac.createOscillator(),a=ac.createGain(),from=R.there||f;R.there=f;
+    o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(f,t+.45);l.frequency.value=5.6;a.gain.value=f*.012;l.connect(a).connect(o.frequency);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.3);g.gain.linearRampToValueAtTime(v*.8,t+d*.7);g.gain.exponentialRampToValueAtTime(.00008,t+d);o.connect(g).connect(to(.2));o.start(t);o.stop(t+d+.05);l.start(t);l.stop(t+d+.05)}
+  else if(type==='wgong'){[[62,1],[93,.7],[131,.55],[177,.35],[263,.2],[349,.12]].forEach(([hz,a],k)=>part(hz,v*a,.03+k*.02,d*(1-k*.1),{det:k%2?8:-8,pan:k%2?.3:-.3}))}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
