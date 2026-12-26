@@ -2218,12 +2218,11 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   const tune=[84,0,0,83,84,0,79,0,81,0,0,79,76,0,0,0,77,77,0,81,0,79,77,0,79,0,74,0,0,71,74,0,81,0,0,79,81,0,84,0,79,0,76,74,72,0,0,0];
   const piano=prog.flatMap(c=>{const up=[c[1],c[2],c[0]+12];return[c[0]-12,0,up,0,c[2]-12,0,up,0]});
   def('inside',100,[{type:'wmarimba',vol:.055,dur:.8,seq:tune},{type:'wpiano',vol:.02,dur:1,seq:piano}])}
-  /* full-moon night: flowing piano in threes, the tune passing from piano to cello, 8 bars round (replaces the plain 'night' above) */
+  /* full-moon night: flowing piano in threes, an airy flute carrying the tune, 8 bars round (replaces the plain 'night' above) */
   {const chords=[[47,54,59,62],[43,50,55,59],[50,57,62,66],[45,52,57,61],[47,54,59,62],[43,50,55,59],[40,47,52,55],[42,49,54,58]];
   const tune=[78,0,0,0,74,76,79,0,0,0,0,74,81,0,0,78,0,76,76,0,0,0,0,0];
   const answer=[78,0,0,81,0,83,86,0,0,83,0,79,79,0,78,0,76,0,73,0,0,0,0,0];
-  def('night',72,[{type:'wpiano',vol:.05,dur:1.9,seq:[...tune,...Array(24).fill(0)]},
-    {type:'wcello',vol:.028,dur:1.9,seq:[...Array(24).fill(0),...answer.map(n=>n&&n-12)]},
+  def('night',72,[{type:'wairy',vol:.032,dur:2,seq:[...tune,...answer]},
     {type:'wpiano',vol:.019,dur:1.6,seq:chords.flatMap(([a,b,c,d])=>[a,b,c,d,c,b])}])}
   /* dungeons */
   /* a dungeon run: driving double bass and frame drum, glockenspiel leads then duduk takes over, 8 bars round */
@@ -2338,6 +2337,9 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
   else if(type==='wharpsi'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;lp.connect(to(.25));
     part(f,v*.45,.002,d,{wave:'sawtooth',into:lp});part(f*2,v*.22,.002,d*.6,{wave:'square',into:lp,det:4});part(f*4,v*.08,.002,d*.25,{into:lp})}
   else if(type==='worgan'){[[1,1],[2,.5],[3,.25],[4,.18]].forEach(([h,a])=>part(f*h,v*a,.25,d,{hold:.8,det:h*3-6,pan:-.2}));part(f,v*.4,.35,d,{wave:'triangle',hold:.8,det:11,pan:.2})}
+  else if(type==='wairy'){part(f,v*.85,.09,d,{hold:.6,vib:.006,pan:.1});part(f*2,v*.08,.09,d*.7,{pan:.1});
+    const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;src.loop=true;bp.type='bandpass';bp.frequency.value=f;bp.Q.value=14;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*2.2,t+.07);g.gain.linearRampToValueAtTime(v*1.2,t+d*.5);g.gain.exponentialRampToValueAtTime(.00008,t+d);src.connect(bp).connect(g).connect(to(.1));src.start(t,Math.random()*.4);src.stop(t+d+.05)}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
