@@ -5259,7 +5259,7 @@ function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible)return;
 if(T.GLTFLoader&&!/[?&]oldkraken\b/.test(location.search))new T.GLTFLoader().load('models/kraken.glb',g=>{try{krInstall(g)}catch(e){console.warn('models/kraken.glb not used:',e)}},undefined,()=>{});
 /* phase colours for every purple part of the Kraken */
 function krTint(rage){if(KRM.tint)KRM.tint(rage);const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
-function krReset(){const b=kr;clearOrbs();b.gait=null;b.body.rotation.x=0;b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2;t.arm=null});if(KRM.arms)KRM.arms.forEach(A=>A.w=0);b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
+function krReset(){const b=kr;clearOrbs();b.gait=null;b.body.rotation.x=0;b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2;t.arm=null});if(KRM.arms)KRM.arms.forEach(A=>A.w=0);b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;krWaveEnd();b.waveT=4;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
 /* Kraken eye: eyeOpen(o) only says where the lids SHOULD be (0 = shut, 1 = wide open); eyeAnim() moves them every frame on a spring, so the eye really snaps open (with a little overshoot, pupil flaring then tightening to a slit) and slowly droops shut again.
    The lids are two hemispheres that swing back into the head like a clamshell, so shut = the pink lids meet in a seam and nothing of the eye shows. */
 function eyeOpen(o,snap){kr.eo=o;if(snap){kr.ec=o;kr.ev=0}}
@@ -5346,7 +5346,7 @@ function krStuckTick(dt){for(let i=KRSTUCK.length-1;i>=0;i--){const s=KRSTUCK[i]
   else{const shake=s.t<.5?Math.sin(s.t*60)*.14*(1-s.t/.5):0;g.quaternion.copy(s.q);g.rotateX(shake);
     g.scale.copy(s.size).multiplyScalar(Math.max(.01,Math.min(1,(3.3-s.t)/.3)));
     if(s.t>=3.3||kr.st==='off'){g.parent&&g.parent.remove(g);KRSTUCK.splice(i,1)}}}}
-function krArrow(){const b=kr;if(b.st==='eye'){b.st='stun';b.t=b.p2?2.3:3.2;eyeOpen(.35);banner('Bullseye! The Kraken slumps onto the sand!');sfx('boom',.7);krImpact();b.tents.forEach(t=>{if(t.st==='warn'||t.st==='slam'){t.st='idle';t.t=2}});b.warn.forEach(w=>w.visible=false);b.sweep=null;b.sweepW.visible=false}else{sfx('clang',.4);if(!S.krHint){S.krHint=true;flickerSay('Flicker [calm]: Wait until the eye opens wide and glows!')}}}
+function krArrow(){const b=kr;if(b.st==='eye'){b.st='stun';b.t=b.p2?2.3:3.2;eyeOpen(.35);banner('Bullseye! The Kraken slumps onto the sand!');sfx('boom',.7);krImpact();b.tents.forEach(t=>{if(t.st==='warn'||t.st==='slam'){t.st='idle';t.t=2}});b.warn.forEach(w=>w.visible=false);b.sweep=null;b.sweepW.visible=false;krWaveEnd()}else{sfx('clang',.4);if(!S.krHint){S.krHint=true;flickerSay('Flicker [calm]: Wait until the eye opens wide and glows!')}}}
 /* what a good hit feels like: the game freezes for a beat, the eye flashes white and the Kraken roars */
 function krImpact(){const e=krEyePos();hitStop=Math.max(hitStop,.13);atk.shake=Math.max(atk.shake,.4);KRM.flash=.09;krRoar();
   const mat=new T.SpriteMaterial({map:SAND.dust,color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false}),m=new T.Sprite(mat);
@@ -5366,11 +5366,33 @@ function bossChunk(from,to){const bar=$('bossbar');if(bar.hidden||from<=to||!bar
 function krTell(lead){
   if(muted||!ac||!bus)return;const t=ac.currentTime,out=ac.createGain();out.gain.setValueAtTime(.001,t);out.gain.exponentialRampToValueAtTime(.2*VOL.s+.001,t+lead);out.gain.exponentialRampToValueAtTime(.001,t+lead+.15);out.connect(bus);
   for(const[type,f]of[['sine',330],['triangle',495]]){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*3,t+lead);o.connect(out);o.start(t);o.stop(t+lead+.2)}}
+/* ---------- enraged attack: a ring of water rolls out from the Kraken; jump it ---------- */
+/* one mesh: a swell with a foaming, breaking crest, rebuilt each frame as it grows. [offset from the crest, height, r,g,b,opacity] */
+const KRW={SEG:120,P:[[-1.5,.02,.10,.42,.72,0],[-.7,.2,.14,.52,.82,.6],[-.22,.52,.42,.80,.94,.85],[.04,.68,.97,1,1,.97],[.24,.5,.88,.97,1,.85],[.3,.24,.55,.85,.96,.6],[.55,.02,1,1,1,0]]};
+function krWaveStart(){const n=KRW.P.length,S1=KRW.SEG+1,pos=new Float32Array(S1*n*3),col=new Float32Array(S1*n*4),ix=[];
+  for(let i=0;i<S1;i++)for(let j=0;j<n;j++){col.set(KRW.P[j].slice(2),(i*n+j)*4);if(i<KRW.SEG&&j<n-1){const a=i*n+j,c=a+n;ix.push(a,c,a+1,a+1,c,c+1)}}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(col,4));geo.setIndex(ix);
+  const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}),m=new T.Mesh(geo,mat),at=kpos();m.frustumCulled=false;m.position.set(at.x,0,at.z);scene.add(m);
+  kr.wave={m,geo,mat,t:1,r:3.1,go:false,spray:0};KRM.jig=.66;sfx('portal',.4,0,.6);if((kr.waveSeen=(kr.waveSeen||0)+1)<3)banner('A wave is coming. JUMP over it!')}
+function krWaveEnd(){const w=kr.wave;if(!w)return;scene.remove(w.m);w.geo.dispose();w.mat.dispose();kr.wave=null}
+function krSwoosh(){if(muted||!ac||!bus)return;const t=ac.currentTime,len=Math.floor(ac.sampleRate*1.2),buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=buf;f.type='bandpass';f.Q.value=.8;f.frequency.setValueAtTime(350,t);f.frequency.exponentialRampToValueAtTime(1800,t+.35);f.frequency.exponentialRampToValueAtTime(500,t+1.15);
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.45*VOL.s+.001,t+.2);g.gain.exponentialRampToValueAtTime(.001,t+1.18);src.connect(f).connect(g).connect(bus);src.start(t)}
+function krWaveTick(dt,time){const w=kr.wave;if(!w)return;const at=w.m.position;let amp;
+  if(!w.go){w.t-=dt;const k=1-Math.max(0,w.t);amp=.15+.55*k;kr.body.rotation.z=Math.sin(time*40)*.035;if(w.t<=0){w.go=true;kr.body.rotation.z=0;atk.shake=.35;sfx('boom',.6);krSwoosh()}}
+  else{w.r+=6*dt;amp=Math.min(1,Math.max(0,(12-w.r)/2.5));
+    const d=Math.hypot(hero.position.x-at.x,hero.position.z-at.z);if(Math.abs(d-w.r)<.35&&hero.position.y<.25&&S.inv<=0&&amp>.4)hurt(at);
+    w.spray-=dt;if(w.spray<=0){w.spray=.09;for(let i=0;i<3;i++){const a=Math.random()*7;burst(at.x+Math.sin(a)*w.r,at.z+Math.cos(a)*w.r,0xbfe8ff,1)}}
+    if(w.r>=12){krWaveEnd();return}}
+  const n=KRW.P.length,pos=w.geo.attributes.position.array;w.mat.opacity=Math.min(1,amp*1.3);
+  for(let i=0;i<=KRW.SEG;i++){const a=i/KRW.SEG*Math.PI*2,sn=Math.sin(a),cs=Math.cos(a),h=1+.22*Math.sin(a*13+time*9)+.14*Math.sin(a*29-time*13),wob=.1*Math.sin(a*19+time*7);
+    for(let j=0;j<n;j++){const q=KRW.P[j],r=w.r+q[0]+(q[0]>-.3?wob:0),o=(i*n+j)*3;pos[o]=sn*r;pos[o+1]=q[1]*h*amp+.03;pos[o+2]=cs*r}}
+  w.geo.attributes.position.needsUpdate=true}
 function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;const e=krEyePos();if(!hit(e.x,e.z,1.4))return;
   const was=Math.max(0,b.hp/b.max);b.hp-=atk.m.dmg*S.dmgMul;b.inv=.35;krImpact();bossChunk(was,Math.max(0,b.hp/b.max));sfx('hit',.6);spark(e.x,e.z,0xffd23d);burst(e.x,e.z,0xc070d0,12);ringFX(e.x,e.z,0xffd23d,1);atk.stop=.07;$('bossfill').style.width=Math.max(0,b.hp/b.max*100)+'%';
   if(b.hp<=0){krDefeated();return}if(!b.p2&&b.hp<=b.max/2)krRage()}
 /* PHASE 2: the Kraken goes invulnerable for a moment, roars, glows red and blasts a ring of orbs; from then on all 8 arms slam, a ring of orbs fires every few seconds, sweeps are more frequent and every window is shorter */
-function krRage(){const b=kr;b.p2=true;b.st='rage';b.t=3.0;b.sweep=null;b.sweepW.visible=false;b.warn.forEach(w=>w.visible=false);b.tents.forEach(t=>{t.st='idle';t.t=2+Math.random()});clearOrbs();b.root.position.y=0;b.lean=0;b.nova=7;b.nT=0;
+function krRage(){const b=kr;krWaveEnd();b.waveT=3;b.p2=true;b.st='rage';b.t=3.0;b.sweep=null;b.sweepW.visible=false;b.warn.forEach(w=>w.visible=false);b.tents.forEach(t=>{t.st='idle';t.t=2+Math.random()});clearOrbs();b.root.position.y=0;b.lean=0;b.nova=7;b.nT=0;
   banner('PHASE 2');sfx('boom',1);atk.shake=.8;eyeOpen(1);krTint(true);$('bossfill').style.background='#ff5a7a';$('bossname').textContent='The Kraken · Enraged';
   if(!S.krP2Hint){S.krP2Hint=true;flickerSay('Flicker [shock]: It’s sweeping the whole ring now! When you see the big red arc, JUMP!')}}
 function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);krModel(dt);krStuckTick(dt);if(b.st==='off'||b.st==='dead')return;
@@ -5383,15 +5405,17 @@ function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.
   if(b.st==='idle'){b.lean+=(0-b.lean)*dt*3;b.body.rotation.x=b.lean;{let tg=Math.atan2(-(hero.position.x-p.x),-(hero.position.z-p.z)),df=tg-b.root.rotation.y;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;b.root.rotation.y+=Math.max(-.8,Math.min(.8,df))*dt*2}b.eyeT-=dt;
     if(b.eyeT>.8)b.warned=false;else if(!b.warned&&b.eyeT>.2){b.warned=true;krTell(b.eyeT)}
     if(b.eyeT<=0){b.st='eye';b.t=b.p2?1.6:2.5;sfx('portal',.3,0,.5)}
-    if(b.p2&&!b.sweep&&Math.random()<dt*.3){b.sweep={t:1.2,ph:'warn'};b.sweepW.position.set(p.x,.07,p.z);b.sweepW.rotation.z=b.root.rotation.y+Math.PI;b.sweepW.visible=true}
+    if(b.p2&&!b.wave&&!b.sweep&&!(b.nT>0)){b.waveT-=dt;if(b.waveT<=0){b.waveT=8+Math.random()*3;krWaveStart()}}
+    if(b.p2&&!b.wave&&!b.sweep&&Math.random()<dt*.3){b.sweep={t:1.2,ph:'warn'};b.sweepW.position.set(p.x,.07,p.z);b.sweepW.rotation.z=b.root.rotation.y+Math.PI;b.sweepW.visible=true}
     if(b.p2&&Math.random()<dt*.35){sfx('zap',.3);for(let i=-1;i<=1;i++)shoot(e.x,e.z,Math.atan2(hero.position.x-e.x,hero.position.z-e.z)+i*.3)}
-    if(b.p2){b.nova-=dt;if(b.nova<=0){b.nova=7+Math.random()*2;b.nT=.9;sfx('portal',.4,0,.8)}
+    if(b.p2){b.nova-=dt;if(b.nova<=0&&!b.wave){b.nova=7+Math.random()*2;b.nT=.9;sfx('portal',.4,0,.8)}
       if(b.nT>0){b.nT-=dt;b.body.rotation.z=Math.sin(time*50)*.04;if(b.nT<=0){b.body.rotation.z=0;sfx('zap',.6);atk.shake=.3;const off=Math.random()*Math.PI;for(let i=0;i<14;i++)shoot(e.x,e.z,off+i*Math.PI/7)}}}}
   else if(b.st==='eye'){kr.iris.material.color.setHex(Math.floor(time*8)%2?0xffb0a0:0xffffff);if(b.t<=0){b.st='idle';b.eyeT=b.p2?2.1:3.4;kr.iris.material.color.setHex(b.p2?0xff9a88:0xffffff)}}
   else if(b.st==='rage'){b.lean+=(0-b.lean)*dt*3;b.body.rotation.x=b.lean;b.body.rotation.z=Math.sin(time*45)*.05;kr.iris.material.color.setHex(Math.floor(time*10)%2?0xff6a5a:0xffffff);
     if(Math.random()<dt*5)ringFX(p.x,p.z,0xff5a7a,4+Math.random()*3,.5);
     if(b.t<=0){b.body.rotation.z=0;b.st='idle';b.eyeT=1.6;sfx('zap',.7);atk.shake=.5;const off=Math.random();for(let r=0;r<2;r++)for(let i=0;i<16;i++)shoot(e.x,e.z,off+i*Math.PI/8+r*Math.PI/16)}}
   else if(b.st==='stun'){b.lean+=(.5-b.lean)*dt*4;b.body.rotation.x=b.lean;b.root.position.y+=(-.6-b.root.position.y)*dt*3;if(Math.random()<dt*4)puff(e.x,e.y+.5,e.z,1,0xffd23d);if(b.t<=0){b.st='idle';b.root.position.y=0;b.eyeT=b.p2?1.8:2.4}}
+  krWaveTick(dt,time);
   if(b.sweep){b.sweep.t-=dt;b.sweepW.material.opacity=.25+Math.sin(time*18)*.15;if(b.sweep.ph==='warn'&&b.sweep.t<=0){b.sweep.ph='go';b.sweep.t=.4;sfx('boom',.6);atk.shake=.3;const r=Math.hypot(hero.position.x-p.x,hero.position.z-p.z);if(r>3&&r<5.6&&hero.position.y<.45)hurt(p);for(let i=0;i<10;i++){const a=b.root.rotation.y+Math.PI+(i/9-.5)*2.2;burst(p.x+Math.sin(a)*4.3,p.z+Math.cos(a)*4.3,0xf2d9a0,3)}}
     else if(b.sweep.ph==='go'&&b.sweep.t<=0){b.sweep=null;b.sweepW.visible=false}}
   if(b.st!=='stun'&&b.st!=='rage'){const busy=b.tents.filter(t=>t.st!=='idle').length;b.tents.forEach((t,i)=>{if(!t.atk&&!b.p2)return;t.t-=dt;const wi=i;
@@ -5399,7 +5423,7 @@ function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.
     else if(t.st==='warn'){b.warn[wi].material.opacity=.4+Math.sin(time*20)*.25;b.warn[wi].scale.setScalar(1+(1-t.t)*.15);if(t.t<=0){t.st='slam';t.t=.2}}
     else if(t.st==='slam'&&t.t<=0){t.st='rest';t.t=1.2;b.warn[wi].visible=false;sfx('boom',.6);atk.shake=.28;burst(t.tx,t.tz,0xf2d9a0,16);ringFX(t.tx,t.tz,0xf2d9a0,1.3);if(Math.hypot(hero.position.x-t.tx,hero.position.z-t.tz)<1.4&&hero.position.y<.5)hurt({x:t.tx,z:t.tz})}
     else if(t.st==='rest'&&t.t<=0){t.st='idle';t.t=(b.p2?.9:1.8)+Math.random()}})}}
-async function krDefeated(){const b=kr;b.st='dead';b.sweep=null;b.tents.forEach(t=>{t.st='idle';t.arm=null});/* drop any attack it was in the middle of */clearOrbs();bossHide();b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;S.cut=true;uiCut(true);S.skip=false;playTheme('sorrow');camTo(KHOME[0],KHOME[1]+4,true);
+async function krDefeated(){const b=kr;krWaveEnd();b.st='dead';b.sweep=null;b.tents.forEach(t=>{t.st='idle';t.arm=null});/* drop any attack it was in the middle of */clearOrbs();bossHide();b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;S.cut=true;uiCut(true);S.skip=false;playTheme('sorrow');camTo(KHOME[0],KHOME[1]+4,true);
   eyeOpen(0);await say('The Kraken gives a long, gurgling groan. Its great eye squeezes shut.');
   b.st='off';const R=b.root,x=R.position.x,c=T_C(),z0=R.position.z,z1=KSEA[1]+1,y0=R.position.y,yaw0=R.rotation.y,lean0=b.body.rotation.x;
   const wade=z=>1.3*Math.max(0,Math.min(1,(z-shore(x)+1.5)/5));
