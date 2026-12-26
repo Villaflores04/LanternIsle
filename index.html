@@ -5199,12 +5199,13 @@ const KSTEP=2.76; /* ground covered by one cycle of the model's walk clip */
 const KRM={ready:false,cur:null,yaw:0,spin:0,turning:false,ph:0,rise:0,jig:0,inv:0,sweep:null};
 /* clean wet cartoon skin: round lilac spots of two sizes over the crown and the backs of the arms (stuck to the body), a pale pink
    underside, and a warm lift where it meets the sand. Only light colours on the purple: dark patches read as scorched */
-function krSkin(m,face){m.roughness=.34;m.customProgramCacheKey=()=>'krskin'+(face?'face':'');m.extensions={derivatives:true};
+const KRRAGE={value:0}; /* 0 coral peach, 1 the enraged hot red */
+function krSkin(m,face,bare){m.roughness=.34;m.customProgramCacheKey=()=>'krskin'+(face?'face':'')+(bare?'bare':'');m.extensions={derivatives:true};
   /* face: the head mesh, whose eye ring stays smooth. It's in that mesh's own coordinates, the eye centred at (0,2.65) on the front */
-  const plain=face?'*smoothstep(2.15,2.4,max(length(vKrP.xy-vec2(0.,2.65)),vKrP.z>0.?0.:9.))':'';
-  m.onBeforeCompile=sh=>{toyLit(sh);
+  const plain=bare?'*0.':face?'*smoothstep(2.15,2.4,max(length(vKrP.xy-vec2(0.,2.65)),vKrP.z>0.?0.:9.))':''; /* bare: lids and the like, colour only */
+  m.onBeforeCompile=sh=>{toyLit(sh);sh.uniforms.uKrRage=KRRAGE;
     sh.vertexShader='varying vec3 vKrP;varying vec3 vKrW;varying float vKrUp;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvKrP=position;vKrW=(modelMatrix*vec4(transformed,1.)).xyz;vKrUp=normalize(mat3(modelMatrix)*objectNormal).y;');
-    sh.fragmentShader=`varying vec3 vKrP;varying vec3 vKrW;varying float vKrUp;
+    sh.fragmentShader=`uniform float uKrRage;varying vec3 vKrP;varying vec3 vKrW;varying float vKrUp;
 float krBump=0.;
 vec3 krH3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
 /* a scatter of round dots, one per cell at most: 1 inside, 0 outside, soft-edged */
@@ -5212,20 +5213,23 @@ float krDome=0.;
 float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i++){vec3 c=b+vec3(mod(float(i),2.),mod(floor(float(i)/2.),2.),floor(float(i)/4.)),h=krH3(c);
   if(h.x<keep){float r=.2+.22*h.y;float d=length(p-c-.5-(h.zxy-.5)*.3),q=clamp(d/r,0.,1.);v=max(v,1.-smoothstep(r-.035,r+.015,d));krDome=max(krDome,(1.-q*q)*r);}}return v;}
 `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-  {float skin=step(diffuseColor.g*1.25,diffuseColor.b); /* only the purple skin, not the pale suckers */
+  {float skin=step(diffuseColor.g*1.25,diffuseColor.b); /* the model's purple: skin, lids and suckers, not the eye */
+   float shade=clamp(max(diffuseColor.r,diffuseColor.b)/.68,.6,1.18),pale=smoothstep(.34,.55,diffuseColor.g);
+   vec3 coral=mix(vec3(.93,.40,.29),vec3(.86,.13,.11),uKrRage)*shade;
+   coral=mix(coral,mix(vec3(1.,.77,.62),vec3(1.,.55,.45),uKrRage),pale); /* suckers */
+   diffuseColor.rgb=mix(diffuseColor.rgb,coral,skin);
    float top=smoothstep(-.05,.55,vKrUp),tip=1.-smoothstep(3.6,5.6,length(vKrP.xz))*.8;
    float big=krDots(vKrP*1.7,.62),h1=krDome;krDome=0.;float small=krDots(vKrP*3.9+7.3,.45),dots=max(big,small*.85)*top*tip${plain};
    krBump=max(h1/1.7,krDome/3.9)*top*tip*skin${plain};
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.85+vec3(.04,0.,.1),smoothstep(.2,.9,vKrUp)*.35*skin);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.58,.90),dots*.88*skin);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.52,.72),smoothstep(.05,-.75,vKrUp)*.6*skin);
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.9+vec3(.2,.11,.07),smoothstep(1.3,0.,vKrW.y)*.45*skin);}`)
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.92,.80,.80),smoothstep(.2,.9,vKrUp)*.45*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.86,.68),vec3(1.,.66,.45),uKrRage),dots*.9*skin);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.70,.54),smoothstep(.05,-.75,vKrUp)*.65*skin);}`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   {vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1),hh=krBump*.55;
    normal=normalize(abs(det)*normal-sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2));}`);};
   return m}
 /* soft shade where it meets the ground: one under the body, and small ones that follow the arms (all in one draw) */
-function krContacts(){const n=KRM.arms.length*4+1,m=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:SAND.dust,color:0x2a1830,transparent:true,depthWrite:false,opacity:.85}),n);m.frustumCulled=false;m.renderOrder=-1;scene.add(m);return m}
+function krContacts(){const n=KRM.arms.length*4+1,m=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:SAND.dust,color:0x3a1c10,transparent:true,depthWrite:false,opacity:.85}),n);m.frustumCulled=false;m.renderOrder=-1;scene.add(m);return m}
 const krM4=new T.Matrix4(),krQ=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2),krV=new T.Vector3(),krS=new T.Vector3();
 function krGround(){const M=KRM,b=kr;if(!M.contacts)return;M.contacts.visible=b.root.visible&&b.root.position.y>-.4;if(!M.contacts.visible)return;let i=0;
   const put=(x,z,d)=>{krM4.compose(krV.set(x,.04+i*.0004,z),krQ,krS.set(d,d,1));M.contacts.setMatrixAt(i++,krM4)};put(b.root.position.x,b.root.position.z,7.5);
@@ -5237,7 +5241,7 @@ function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByNam
   const skins=[],solid=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);else if(o.isMesh)solid.push(o)});
   /* the game draws without sRGB output, so convert the colours as Pip's loader does */
   const srgb=c=>c.clone().convertLinearToSRGB(),looks=new Map();
-  for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;if(x.vertexColors&&!/Lid|Sclera|Pupil|Glint/.test(m.name))krSkin(x,/Hide/.test(m.name));looks.set(m,x)}
+  for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;if(!/Sclera|Pupil|Glint/.test(m.name))krSkin(x,/Hide/.test(m.name),!x.vertexColors||/Lid/.test(m.name));looks.set(m,x)}
     const col=o.geometry.attributes.color;if(col&&!o.geometry.userData.srgb){o.geometry.userData.srgb=1;const c=new T.Color();for(let i=0;i<col.count;i++){c.setRGB(col.getX(i),col.getY(i),col.getZ(i)).convertLinearToSRGB();col.setXYZ(i,c.r,c.g,c.b)}}
     o.material=looks.get(m);o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false}
   /* all the arms and suckers share one skeleton: draw them in one go */
@@ -5254,7 +5258,7 @@ function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByNam
   kr.root.rotation.y=was[0];kr.root.position.copy(was[1]);
   const tinted=[skin,...looks.values()].filter(m=>m===skin||(m.color.b>.2&&m.color.b>m.color.g*1.3)).map(m=>[m,m.color.clone()]);
   Object.assign(KRM,{ready:true,arms,wrap,body:N('body'),mixer,act,cur:'Idle',nodes,rest,eye,eyeMats,pupil,glint,lidU,lidL,morph,
-    tint(rage){for(const[m,c]of tinted){m.color.copy(c);if(rage)m.color.lerp(new T.Color(0xd01860),.45);m.emissive.setHex(rage?0x38041a:0)}}});
+    tint(rage){KRRAGE.value=rage?1:0;for(const[m]of tinted)m.emissive.setHex(rage?0x380602:0)}});
   KRM.contacts=krContacts();KRM.tint(kr.p2)}
 /* the free arm on the target's side takes the attack, so arms don't cross each other or reach through the head */
 function krPickArm(t){const p=kpos(),to=Math.atan2(t.tx-p.x,t.tz-p.z),yaw=kr.root.rotation.y,used=kr.tents.filter(o=>o!==t&&o.arm).map(o=>o.arm);let best=null,bd=99;
