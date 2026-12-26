@@ -2337,9 +2337,17 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
   else if(type==='wharpsi'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;lp.connect(to(.25));
     part(f,v*.45,.002,d,{wave:'sawtooth',into:lp});part(f*2,v*.22,.002,d*.6,{wave:'square',into:lp,det:4});part(f*4,v*.08,.002,d*.25,{into:lp})}
   else if(type==='worgan'){[[1,1],[2,.5],[3,.25],[4,.18]].forEach(([h,a])=>part(f*h,v*a,.25,d,{hold:.8,det:h*3-6,pan:-.2}));part(f,v*.4,.35,d,{wave:'triangle',hold:.8,det:11,pan:.2})}
-  else if(type==='wairy'){part(f,v*.85,.09,d,{hold:.6,vib:.006,pan:.1});part(f*2,v*.08,.09,d*.7,{pan:.1});
-    const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;src.loop=true;bp.type='bandpass';bp.frequency.value=f;bp.Q.value=14;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*2.2,t+.07);g.gain.linearRampToValueAtTime(v*1.2,t+d*.5);g.gain.exponentialRampToValueAtTime(.00008,t+d);src.connect(bp).connect(g).connect(to(.1));src.start(t,Math.random()*.4);src.stop(t+d+.05)}
+  else if(type==='wairy'){  /* one player: each note hands over to the next, with a soft puff of breath, a slight scoop into pitch and a vibrato that grows */
+    const solo=ac.createGain();solo.connect(to(.1));if(R.solo)R.solo.gain.setTargetAtTime(0,t,.05);R.solo=solo;
+    const o=ac.createOscillator(),g=ac.createGain(),lfo=ac.createOscillator(),depth=ac.createGain(),swell=ac.createGain();
+    o.setPeriodicWave(ac.createPeriodicWave(new Float32Array(6),new Float32Array([0,1,.22,.09,.03,.012])));
+    o.frequency.setValueAtTime(f*.978,t);o.frequency.exponentialRampToValueAtTime(f,t+.09);
+    lfo.frequency.value=4.8;depth.gain.setValueAtTime(0,t);depth.gain.setValueAtTime(0,t+.3);depth.gain.linearRampToValueAtTime(f*.007,t+.9);swell.gain.setValueAtTime(0,t);swell.gain.linearRampToValueAtTime(v*.11,t+.9);
+    lfo.connect(depth).connect(o.frequency);lfo.connect(swell).connect(g.gain);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*1.05,t+.07);g.gain.linearRampToValueAtTime(v*.82,t+.25);g.gain.linearRampToValueAtTime(v*.95,t+d*.5);g.gain.setTargetAtTime(0,t+d*.65,d*.13);
+    o.connect(g).connect(solo);o.start(t);o.stop(t+d+.3);lfo.start(t);lfo.stop(t+d+.3);
+    for(const[hz,q,start,held]of[[f*2,2.5,.5,.11],[f,9,1,.5]]){const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),n=ac.createGain();src.buffer=R.nz;src.loop=true;bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=q;
+      n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(v*start,t+.035);n.gain.linearRampToValueAtTime(v*held,t+.22);n.gain.setTargetAtTime(0,t+d*.65,d*.13);src.connect(bp).connect(n).connect(solo);src.start(t,Math.random()*.4);src.stop(t+d+.3)}}
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
