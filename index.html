@@ -2234,10 +2234,13 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   def('sorrow',66,[{type:'werhu',vol:.021,dur:2.2,seq:song},
     {type:'wpiano',vol:.031,dur:1.9,seq:[...piano,...piano]},
     {type:'wpiano',vol:.019,dur:2.2,seq:[45,43,41,40,45,43,41,40].flatMap(r=>[r,0,0,0])}])}
-  /* training: shamisen over taiko drums, 8 bars round (replaces the plain 'train' above) */
+  /* training: shamisen over taiko drums, with blades drawn, swung and clashing on the beat, 8 bars round (replaces the plain 'train' above) */
   {const tune=[74,0,74,71,69,0,66,69,71,0,69,66,64,0,0,0,74,0,74,76,78,0,76,74,71,0,74,0,69,0,0,0,78,78,0,76,74,0,71,74,76,76,0,74,71,0,69,71,74,71,69,66,64,66,69,71,74,0,69,0,74,0,0,0];
   def('train',112,[{type:'wshami',vol:.05,dur:.55,seq:tune},
-    {type:'wtaiko',vol:.05,dur:.45,seq:[0,1,2,3,4,5,6,7].flatMap(i=>i===7?[1,2,1,2,1,1,1,1]:[1,0,0,2,1,0,1,2])}])}
+    {type:'wtaiko',vol:.05,dur:.45,seq:[0,1,2,3,4,5,6,7].flatMap(i=>i===7?[1,2,1,2,1,1,1,1]:[1,0,0,2,1,0,1,2])},
+    {type:'wshing',vol:.02,dur:1,seq:Array.from({length:64},(_,i)=>i===0||i===32?1:0)},
+    {type:'wslash',vol:.05,dur:.24,seq:Array.from({length:64},(_,i)=>[6,13,22,38,45,54].includes(i)?1:0)},
+    {type:'wclang',vol:.018,dur:.45,seq:Array.from({length:64},(_,i)=>[14,30,46,58,60,62].includes(i)?1:0)}])}
   /* dungeons */
   /* a dungeon run: driving double bass and frame drum, glockenspiel leads then duduk takes over, 8 bars round */
   {const tune=[84,0,87,84,79,0,84,0,86,0,87,86,84,0,79,0,80,0,84,80,87,0,84,0,83,0,86,0,83,0,79,0];
@@ -2390,6 +2393,13 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
   else if(type==='wtaiko'){const rim=f>9,src=ac.createBufferSource(),fl=ac.createBiquadFilter(),n=ac.createGain();src.buffer=R.nz;fl.type=rim?'bandpass':'lowpass';fl.frequency.value=rim?1400:500;fl.Q.value=rim?3:.8;
     n.gain.setValueAtTime(v*(rim?.9:.8),t);n.gain.exponentialRampToValueAtTime(.00008,t+(rim?.06:.14));src.connect(fl).connect(n).connect(to(rim?.3:0));src.start(t,Math.random()*.5,.16);
     if(!rim){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(62,t+.14);g.gain.setValueAtTime(v*1.3,t);g.gain.exponentialRampToValueAtTime(.00008,t+d);o.connect(g).connect(to(0));o.start(t);o.stop(t+d);part(176,v*.3,.003,d*.4)}}
+  else if(type==='wshing'||type==='wslash'||type==='wclang'){
+    const noise=(kind,q,from,to2,amp,att,len,pan)=>{const src=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;src.loop=true;fl.type=kind;fl.Q.value=q;fl.frequency.setValueAtTime(from,t);fl.frequency.exponentialRampToValueAtTime(to2,t+len);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+att);g.gain.exponentialRampToValueAtTime(.00008,t+len);src.connect(fl).connect(g).connect(to(pan));src.start(t,Math.random()*.4);src.stop(t+len+.02)};
+    if(type==='wshing'){noise('bandpass',5,2500,9000,v*1.6,d*.18,d*.4,-.2);  /* steel sliding out of the scabbard, then ringing */
+      [[2637,.5,1],[3951,.35,.8],[5588,.25,.6],[7040,.15,.45]].forEach(([hz,a,k],n)=>{part(hz,v*a,.12,d*k,{pan:n%2?.3:-.3});part(hz*1.004,v*a*.6,.14,d*k*.9)})}
+    else if(type==='wslash'){noise('bandpass',1.6,500,4200,v,d*.55,d,Math.random()-.5);noise('highpass',.7,3000,6000,v*.25,d*.6,d,0)}  /* the air being cut */
+    else{noise('highpass',.7,4000,4000,v*1.6,.001,.05,.1);[[1180,.6],[1870,.5],[2790,.4],[4310,.3],[6150,.18]].forEach(([hz,a],n)=>part(hz*(.97+Math.random()*.06),v*a,.001,d*(1-n*.13),{pan:.15}))}}  /* blade on blade */
   else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
   else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
