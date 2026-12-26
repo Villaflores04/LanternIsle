@@ -2165,7 +2165,7 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   /* Tidecrest: festive harbour town, G major */
   def('tide',116,[{type:'square',vol:.011,dur:.35,seq:mel([79,0,83,0,86,83,79,0,81,0,84,0,83,81,79,0,76,0,79,0,84,0,83,81,79,0,78,0,79,0,0,0])},{type:'triangle',vol:.02,dur:.35,seq:arp([C(67),C(60),C(62),C(67),C(64,'m'),C(60),C(62),C(67)],[0,1,2,1],4)},{type:'sine',vol:.055,dur:.4,seq:bass([43,36,38,43,40,36,38,43],4,[1,0,1,0])},{drum:1,vol:.016,seq:dr('k.h.s.h.k.hks.h.',2)}]);
   /* Greyhaven: stone town in the hills, E minor */
-  def('town',84,[{type:'wrec',vol:.036,dur:.9,seq:mel([76,0,0,79,0,0,83,0,84,0,0,83,79,0,76,0,79,0,0,81,83,0,86,0,81,0,0,0,78,0,74,0,
+  def('town',84,[{type:'wmand',vol:.03,dur:.9,seq:mel([76,0,0,79,0,0,83,0,84,0,0,83,79,0,76,0,79,0,0,81,83,0,86,0,81,0,0,0,78,0,74,0,
       76,0,0,79,0,0,83,86,84,0,83,0,81,0,84,0,83,0,0,81,78,0,75,0,76,0,0,0,0,0,0,0])},
     {type:'wlute',vol:.024,dur:1.1,seq:arp([C(64,'m'),C(60),C(55),C(62),C(64,'m'),C(57,'m'),C(59),C(64,'m')],[0,1,2,3,2,1,2,1],8)},{type:'wcello',vol:.02,dur:3,seq:[40,48,43,50,40,45,47,40].flatMap(r=>[r,0,0,0,0,0,0,0])},{type:'wframe',vol:.038,dur:.3,seq:[1,0,0,2,1,0,2,0]}]);
   /* Cinderreach and Emberfall: smoky mining town, D phrygian */
@@ -2215,9 +2215,8 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
   else if(type==='wmarimba'){const pan=f<150?0:-.4;part(f,v,.005,d,{pan});part(f*3.93,v*.22,.003,d*.16,{pan})}
   else if(type==='wcabasa'){const src=ac.createBufferSource(),hp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;hp.type='highpass';hp.frequency.value=5000;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.00008,t+d);src.connect(hp).connect(g).connect(to(.2));src.start(t,Math.random()*.5,d+.02)}
-  else if(type==='wrec'){part(f,v,.04,d,{hold:.6,vib:.004,pan:-.1});part(f*2,v*.08,.04,d*.8,{pan:-.1});part(f*3,v*.05,.04,d*.6,{pan:-.1});
-    const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=R.nz;bp.type='bandpass';bp.frequency.value=f*2;bp.Q.value=8;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.6,t+.02);g.gain.exponentialRampToValueAtTime(.00008,t+.18);src.connect(bp).connect(g).connect(to(-.1));src.start(t,Math.random()*.5,.2)}
+  else if(type==='wmand'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;lp.connect(to(-.2));
+    for(let k=0,at=0;at<d*.75;k++,at+=.09){const a=v*(k?.62:1)*(1-at/d*.6),len=k?.16:.3;part(f,a*.7,.004,len,{wave:'triangle',into:lp,at,det:-5});part(f,a*.2,.004,len*.7,{wave:'sawtooth',into:lp,at,det:6});part(f*2,a*.14,.003,len*.5,{into:lp,at})}}
   else if(type==='wcello'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(1400,f*7);lp.connect(to(.25));
     part(f,v*.55,.18,d,{wave:'sawtooth',into:lp,hold:.7,vib:.006,det:-4});part(f,v*.45,.22,d,{wave:'sawtooth',into:lp,hold:.7,det:5})}
   else if(type==='wframe'){const tap=f>9,o=ac.createOscillator(),g=ac.createGain();if(!tap){o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(75,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.00008,t+d);o.connect(g).connect(to(0));o.start(t);o.stop(t+d)}
