@@ -2218,6 +2218,13 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   const tune=[84,0,0,83,84,0,79,0,81,0,0,79,76,0,0,0,77,77,0,81,0,79,77,0,79,0,74,0,0,71,74,0,81,0,0,79,81,0,84,0,79,0,76,74,72,0,0,0];
   const piano=prog.flatMap(c=>{const up=[c[1],c[2],c[0]+12];return[c[0]-12,0,up,0,c[2]-12,0,up,0]});
   def('inside',100,[{type:'wmarimba',vol:.055,dur:.8,seq:tune},{type:'wpiano',vol:.02,dur:1,seq:piano}])}
+  /* full-moon night: flowing piano in threes, the tune passing from piano to cello, 8 bars round (replaces the plain 'night' above) */
+  {const chords=[[47,54,59,62],[43,50,55,59],[50,57,62,66],[45,52,57,61],[47,54,59,62],[43,50,55,59],[40,47,52,55],[42,49,54,58]];
+  const tune=[78,0,0,0,74,76,79,0,0,0,0,74,81,0,0,78,0,76,76,0,0,0,0,0];
+  const answer=[78,0,0,81,0,83,86,0,0,83,0,79,79,0,78,0,76,0,73,0,0,0,0,0];
+  def('night',72,[{type:'wpiano',vol:.05,dur:1.9,seq:[...tune,...Array(24).fill(0)]},
+    {type:'wcello',vol:.028,dur:1.9,seq:[...Array(24).fill(0),...answer.map(n=>n&&n-12)]},
+    {type:'wpiano',vol:.019,dur:1.6,seq:chords.flatMap(([a,b,c,d])=>[a,b,c,d,c,b])}])}
   /* dungeons */
   /* a dungeon run: driving double bass and frame drum, glockenspiel leads then duduk takes over, 8 bars round */
   {const tune=[84,0,87,84,79,0,84,0,86,0,87,86,84,0,79,0,80,0,84,80,87,0,84,0,83,0,86,0,83,0,79,0];
