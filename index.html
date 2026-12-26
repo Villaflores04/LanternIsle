@@ -3977,8 +3977,8 @@ function fCheckRooms(){if(!S.armory&&!fAlive(8,33,12,22)){S.armory=true;S.dirty=
 const arrows=[];S.arT=0;
 function fireArrow(){if(S.arT>0||S.hookBusy)return;S.arT=.42;const p=hero.position,fx=Math.sin(S.face),fz=Math.cos(S.face);
   const g=new T.Group();part(g,'box',0x9a6a3a,0,0,0,.04,.04,.7);const tip=mesh(g,G.ball,basic(0xfff1b0),0,0,.38);tip.scale.set(.08,.08,.14);part(g,'box',0xffffff,0,0,-.32,.12,.02,.12);
-  if(typeof nock!=='undefined'&&nock.visible){const t=nock.getWorldPosition(new T.Vector3());g.position.set(p.x+fx*.95,t.y,p.z+fz*.95)}else g.position.set(p.x+fx*.5,p.y+.85,p.z+fz*.5);g.rotation.y=S.face;scene.add(g);arrows.push({g,vx:fx*14,vz:fz*14,life:.7});sfx('slash0',.45,0,1.6)}
-function arrowTick(dt){S.arT=Math.max(0,S.arT-dt);for(let i=arrows.length-1;i>=0;i--){const a=arrows[i],p=a.g.position;p.x+=a.vx*dt;p.z+=a.vz*dt;a.life-=dt;let hitSomething=false;
+  if(typeof nock!=='undefined'&&nock.visible){const t=nock.getWorldPosition(new T.Vector3());g.position.set(p.x+fx*.95,t.y,p.z+fz*.95)}else g.position.set(p.x+fx*.5,p.y+.85,p.z+fz*.5);g.rotation.y=S.face;scene.add(g);const a={g,vx:fx*14,vz:fz*14,vy:0,life:.7};krAim2(a);arrows.push(a);sfx('slash0',.45,0,1.6)}
+function arrowTick(dt){S.arT=Math.max(0,S.arT-dt);for(let i=arrows.length-1;i>=0;i--){const a=arrows[i],p=a.g.position;p.x+=a.vx*dt;p.z+=a.vz*dt;p.y+=a.vy*dt;a.life-=dt;let hitSomething=false;
   if(S.dun===4){for(const e of EYES)if(!S[e.k]&&Math.hypot(p.x-FX-e.x,p.z-e.z)<.8){S[e.k]=true;S.dirty=true;e.m.material.color.setHex(0xffc83d);sfx('hit',.7);spark(p.x,p.z,0xffc83d);burst(p.x,p.z,0xc08bff,12);hitSomething=true;
       if(S.eyeL&&S.eyeR){fOpen([[19,11],[20,11],[21,11]]);tween(1.2,k=>{fDoor.position.y=-3*ease(k)});sfx('door',.9);jingle();banner('The north door opens')}else banner('One eye closes');hud()}
     if(!hitSomething&&grl.st!=='off'&&grl.st!=='dead'){const q=grl.v.g.position;if(Math.hypot(p.x-q.x,p.z-q.z)<1.0){hitSomething=true;grlArrow()}}}
@@ -3987,7 +3987,7 @@ function arrowTick(dt){S.arT=Math.max(0,S.arT-dt);for(let i=arrows.length-1;i>=0
   if(!hitSomething)for(const e of VOLC){if(e.dead||!e.g.visible)continue;const q=e.g.position;if(Math.hypot(p.x-q.x,p.z-q.z)<.55){volcHit(e,1,'arrow',{x:p.x-a.vx*.1,z:p.z-a.vz*.1});hitSomething=true;break}}
   if(!hitSomething)for(const g of FGR){if(g.dead||!g.a.g.visible)continue;const q=g.a.g.position;if(Math.hypot(p.x-q.x,p.z-q.z)<.5){fSoldierHit(g,1,{x:p.x-a.vx,z:p.z-a.vz});hitSomething=true;break}}
   if(!hitSomething)for(const e of enemies){if(e.dead||!e.g.visible||e.type==='boss'||e.type==='mote'||e.type==='bigmote'||e.type==='heart')continue;const q=e.g.position;if(Math.hypot(p.x-q.x,p.z-q.z)<.5){e.hp-=1;e.hurt=.3;burst(q.x,q.z,0xfff1b0,6);sfx('hit',.5);if(e.hp<=0){e.dead=true;e.die=.28;drop(q.x,q.z,Math.random()<.5?'heart':'mote')}hitSomething=true;break}}
-  if(!hitSomething&&!S.dun&&krArrowCheck(p))hitSomething=true;
+  if(!hitSomething&&!S.dun&&krArrowCheck(p,a))hitSomething=true;
   if(!hitSomething&&arrowBlocked(p.x,p.z)){spark(p.x,p.z,0xfff1b0);hitSomething=true}
   if(hitSomething||a.life<=0){scene.remove(a.g);arrows.splice(i,1)}}}
 /* ---- Iron Grell: charges into walls, slams his hammer. In his rage, the shard in his breastplate glows when he winds up: shoot it ---- */
@@ -5229,7 +5229,7 @@ function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible)return;
   const a=b.lidU.rotation.x,ix=b.iris.position.x,iy=b.iris.position.y;M.lidU.rotation.x=-a;M.lidL.rotation.x=a*.92;
   for(const o of[M.pupil,M.glint]){o.rotation.set(-iy*1.6,-ix*1.6,0);o.visible=a>.07}
   for(const o of M.morph)o.morphTargetInfluences[0]=Math.max(0,Math.min(1,(b.pup.scale.x-.13)/.2));
-  const open=b.st==='eye'||b.st==='rage',flash=b.iris.material.color;
+  const open=b.st==='eye',flash=b.iris.material.color;
   for(const m of M.eyeMats){m.color.setRGB(.93,.91,.86).multiply(flash);m.emissive.setHex(open&&a>1.2?0xb07000:0x000000)}
   /* attacking arms */
   b.root.updateMatrixWorld(true);
@@ -5298,7 +5298,17 @@ async function krakenRise(){const b=kr,R=b.root,c=T_C(),x=KSEA[0],z0=KSEA[1],z1=
   S.skip=false;uiCut(false);S.cut=false;camTo(null);krReset();bossShow('The Kraken');banner('The Kraken');playTheme('train');
   if(S.bow&&S.eqA!=='bow'&&S.eqB!=='bow'){S.eqB='bow';S.grdL=null}hud()}
 function krEyePos(){return (KRM.ready?KRM.eye:kr.eyeG).getWorldPosition(new T.Vector3())}
-function krArrowCheck(p){if(!kr.started||kr.st==='dead'||kr.st==='off'||!inTide())return false;const e=krEyePos();if(Math.hypot(p.x-e.x,p.z-e.z)<1.3){krArrow();return true}const k=kpos();if(Math.hypot(p.x-k.x,p.z-k.z)<2.6){sfx('clang',.3);return true}return false}
+/* aim help: a shot loosed roughly at the open eye is steered onto it, and climbs to meet it */
+function krAim2(a){if(!kr.started||kr.st!=='eye'||S.dun||!inTide())return;const p=a.g.position,e=krEyePos(),k=kpos(),dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz)||1;
+  if(d>16||(p.x-k.x)*(e.x-k.x)+(p.z-k.z)*(e.z-k.z)<=0||(a.vx*dx+a.vz*dz)/(14*d)<Math.cos(.62))return; /* too far, from behind, or aimed more than 35 degrees off */
+  const t=Math.max(.05,(d-1)/14);a.vx=dx/d*14;a.vz=dz/d*14;a.vy=(e.y-p.y)/(d/14);a.life=Math.max(a.life,t+.3);a.eye=true;
+  a.g.rotation.order='YXZ';a.g.rotation.set(-Math.atan2(a.vy,14),Math.atan2(a.vx,a.vz),0)}
+function krArrowCheck(p,a){if(!kr.started||kr.st==='dead'||kr.st==='off'||!inTide())return false;const e=krEyePos(),k=kpos();
+  if(Math.hypot(p.x-k.x,p.z-k.z)>=2.7&&Math.hypot(p.x-e.x,p.z-e.z)>=1.3)return false;
+  /* it has reached the Kraken: did it come from the front, on a line that crosses the eye? (the body mustn't stop it short of the eye) */
+  const front=(p.x-k.x)*(e.x-k.x)+(p.z-k.z)*(e.z-k.z)>0,miss=Math.abs((e.x-p.x)*a.vz-(e.z-p.z)*a.vx)/Math.hypot(a.vx,a.vz);
+  if(a.eye||(front&&miss<1.5)){if(a.eye&&kr.st!=='eye'&&kr.st!=='idle')sfx('clang',.3);else{if(a.eye)kr.st='eye'; /* loosed while it was open: it counts */krArrow()}burst(e.x,e.z,0xfff1b0,8)}
+  else sfx('clang',.3);return true}
 function krArrow(){const b=kr;if(b.st==='eye'){b.st='stun';b.t=b.p2?2.3:3.2;eyeOpen(.35);banner('Bullseye! The Kraken slumps onto the sand!');sfx('boom',.7);atk.shake=.35;b.tents.forEach(t=>{if(t.st==='warn'||t.st==='slam'){t.st='idle';t.t=2}});b.warn.forEach(w=>w.visible=false);b.sweep=null;b.sweepW.visible=false}else{sfx('clang',.4);if(!S.krHint){S.krHint=true;flickerSay('Flicker [calm]: Wait until the eye opens wide and glows!')}}}
 function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;const e=krEyePos();if(!hit(e.x,e.z,1.4))return;
   b.hp-=atk.m.dmg*S.dmgMul;b.inv=.35;sfx('hit',.6);spark(e.x,e.z,0xffd23d);burst(e.x,e.z,0xc070d0,12);ringFX(e.x,e.z,0xffd23d,1);atk.stop=.07;atk.shake=.2;$('bossfill').style.width=Math.max(0,b.hp/b.max*100)+'%';
