@@ -2170,15 +2170,15 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
     {type:'wuke',vol:.0085,dur:.55,seq:[[62,66,69,74],[62,67,71,74],[64,69,73,76],[62,66,69,74],[62,66,71,74],[62,67,71,74],[64,69,73,76],[62,66,69,74]].flatMap(c=>[c,0,c,c,0,c,c,c])},
     {type:'wmarimba',vol:.019,dur:.5,seq:arp([C(62),C(55),C(57),C(62),C(59,'m'),C(55),C(57),C(62)],[0,1,2,1],8)},{type:'wmarimba',vol:.04,dur:.9,seq:bass([38,43,45,38,35,43,45,38],8,[1,0,0,1,1,0,0,0])},{type:'wcabasa',vol:.007,dur:.11,seq:dr('h.hhh.hh',8)}]);
   /* Tidecrest: festive harbour town, G major */
-  /* harbour song: basics alone, marimba, a 1-second breath, bass trumpet bridge, a breath, marimba over a walking bass, round again.
+  /* harbour song: basics alone, marimba, bass trumpet bridge, marimba over a walking bass, round again, with no pauses.
      Built in half bars: each section is [name, chords]; a three-note run-up and a drum fill announce each entrance */
   {const G=C(55),Cm=C(60),D=C(62),Em=C(52,'m'),pair=a=>a.flatMap(c=>[c,c]),verse=[G,Cm,D,G,Em,Cm,D,G];
   const tune=[79,0,83,0,86,83,79,0,81,0,84,0,83,81,79,0,76,0,79,0,84,0,83,81,79,0,78,0,79,0,0,0];
   const bridge=[64,0,0,67,71,0,69,67,64,0,67,0,72,0,0,0,71,0,0,67,62,0,67,0,69,0,66,0,62,0,0,0];
-  const halves=[['intro',pair([G,Cm,D,D])],['tune',verse],['rest',[D]],['bridge',pair([Em,Cm,G,D])],['rest',[D]],['reprise',verse]]
+  const halves=[['intro',pair([G,Cm,D,D])],['tune',verse],['bridge',pair([Em,Cm,G,D])],['reprise',verse]]
     .flatMap(([name,chords],s,all)=>chords.map((c,k)=>({name,c,k,end:k===chords.length-1,next:(all[s+1]||[])[0]})));
   const bars=f=>halves.flatMap((h,i)=>{const o=f(h,i);return Array.from({length:4},(_,n)=>o[n]||0)}),at=(m,k)=>m.slice(k*4,k*4+4);
-  const cue=h=>h.end&&(h.name==='rest'||h.name==='intro');
+  const cue=h=>h.end&&h.name!=='reprise';
   def('tide',116,[{type:'wmarimba',vol:.055,dur:.8,seq:bars(h=>h.name==='tune'||h.name==='reprise'?at(tune,h.k):cue(h)&&h.next!=='bridge'?[0,74,76,78]:[])},
     {type:'wtrumpet',vol:.026,dur:.55,seq:bars(h=>h.name==='bridge'?at(bridge,h.k):cue(h)&&h.next==='bridge'?[0,59,60,62]:[])},
     {type:'wgtr',vol:.02,dur:.45,seq:bars(h=>[0,0,h.c.map(n=>n+12)])},
