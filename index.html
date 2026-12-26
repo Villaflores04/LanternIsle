@@ -1551,7 +1551,25 @@ drop(OX+19,23,'heart');items.forEach((it,i)=>it.sid=i);
 const bits=[];
 /* water splashes are see-through round droplets that stretch the way they fly; everything else still bursts into chips */
 const dropGeo=new T.SphereGeometry(.5,10,8),dropMats={};
-function burst(x,z,color,n=8){const water=color===0x9fe8ff||color===0xbfe8ff;for(let i=0;i<(water?n*2:n);i++){const v=[Math.random()*4-2,2+Math.random()*3,Math.random()*4-2];
+/* a splash of sand: a fan of grains (one draw call), a few tumbling clumps and a soft cloud of dust; all settle and fade */
+const SAND=(()=>{const tex=draw=>{const c=document.createElement('canvas');c.width=c.height=64;draw(c.getContext('2d'));return new T.CanvasTexture(c)};
+  return{grain:tex(g=>{const r=g.createRadialGradient(26,24,2,32,32,30);r.addColorStop(0,'#fff');r.addColorStop(1,'#c4c4c4');g.fillStyle=r;g.beginPath();g.arc(32,32,29,0,7);g.fill()}),
+    dust:tex(g=>{for(const[x,y,d]of[[32,34,30],[22,28,19],[43,30,18],[34,22,17]]){const r=g.createRadialGradient(x,y,0,x,y,d);r.addColorStop(0,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)}}),
+    clod:new T.DodecahedronGeometry(1,0),mats:[0xe6c686,0xc69e60,0xa27a44].map(c=>new T.MeshStandardMaterial({color:c,roughness:.95,flatShading:true})),shades:[0xf6dc9c,0xd9b370,0xb78a4c,0x96703c].map(c=>new T.Color(c))}})();
+function sandSpray(x,z,n){const R=Math.random,N=n*6,pos=new Float32Array(N*3),col=new Float32Array(N*3),vel=[];
+  for(let i=0;i<N;i++){const a=R()*7,v=.6+R()*2.6,c=SAND.shades[i%4];pos.set([x+(R()-.5)*.4,.15+R()*.3,z+(R()-.5)*.4],i*3);col.set([c.r,c.g,c.b],i*3);vel.push([Math.cos(a)*v,1.5+R()*3.6,Math.sin(a)*v])}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(col,3));
+  const mat=new T.PointsMaterial({size:.25,map:SAND.grain,vertexColors:true,transparent:true,alphaTest:.05,depthWrite:false}),pts=new T.Points(geo,mat);pts.frustumCulled=false;scene.add(pts);
+  bits.push({m:pts,t:.9,step(b,dt){for(let i=0;i<N;i++){const v=vel[i],j=i*3;if(!v)continue;v[1]-=12*dt;pos[j]+=v[0]*dt;pos[j+1]+=v[1]*dt;pos[j+2]+=v[2]*dt;if(pos[j+1]<.05){pos[j+1]=.05;vel[i]=null}}
+    geo.attributes.position.needsUpdate=true;mat.opacity=Math.min(1,b.t/.3)},free(){geo.dispose();mat.dispose()}});
+  for(let i=0;i<Math.ceil(n/3);i++){const m=new T.Mesh(SAND.clod,SAND.mats[i%3]),size=.08+R()*.1,a=R()*7,v=.8+R()*1.6,vy=[2+R()*2.6],spin=[R()*9-4.5,R()*9-4.5];
+    m.position.set(x,.3,z);m.rotation.set(R()*6,R()*6,0);scene.add(m);bits.push({m,t:.8+R()*.3,step(b,dt){const down=m.position.y<=size*.6&&vy[0]<0;
+      if(!down){vy[0]-=12*dt;m.position.x+=Math.cos(a)*v*dt;m.position.y+=vy[0]*dt;m.position.z+=Math.sin(a)*v*dt;m.rotation.x+=spin[0]*dt;m.rotation.z+=spin[1]*dt}
+      m.scale.set(1,.75,1).multiplyScalar(size*Math.min(1,b.t/.25))}});m.scale.setScalar(size)}
+  for(let i=0;i<Math.ceil(n/4);i++){const mat2=new T.SpriteMaterial({map:SAND.dust,color:0xd6b77c,transparent:true,opacity:0,depthWrite:false,rotation:R()*6}),d=new T.Sprite(mat2),a=R()*7,v=.5+R()*.9,life=.7+R()*.3;
+    d.position.set(x+(R()-.5)*.6,.25+R()*.3,z+(R()-.5)*.6);d.scale.setScalar(.5);scene.add(d);bits.push({m:d,t:life,step(b,dt){const k=1-Math.max(0,b.t)/life;d.position.x+=Math.cos(a)*v*(1-k)*dt;d.position.z+=Math.sin(a)*v*(1-k)*dt;d.position.y+=.45*dt;
+      d.scale.setScalar(.7+1.8*Math.sqrt(k));mat2.opacity=Math.min(1,k*8)*(1-k)},free(){mat2.dispose()}})}}
+function burst(x,z,color,n=8){if(color===0xf2d9a0)return sandSpray(x,z,n);const water=color===0x9fe8ff||color===0xbfe8ff;for(let i=0;i<(water?n*2:n);i++){const v=[Math.random()*4-2,2+Math.random()*3,Math.random()*4-2];
     if(!water){bits.push({m:part(scene,'box',color,x,.5,z,.14,.14,.14),v,t:.6});continue}
     const m=new T.Mesh(dropGeo,dropMats[color]||(dropMats[color]=new T.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false})));
     m.position.set(x,.5,z);scene.add(m);bits.push({m,v,t:.6,drop:.05+Math.random()*.07})}}
@@ -1897,7 +1915,7 @@ function frame(now){
   blobShadow.position.set(hero.position.x,.015,hero.position.z);
   keeper.body.position.y=Math.sin(time*2)*.015;keeper.head.rotation.z=Math.sin(time*.9)*.06;
   items.forEach(it=>{it.g.rotation.y+=dt*2.5;it.g.position.y=.45+Math.sin(time*3+it.g.position.x)*.08});
-  for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;b.v[1]-=12*dt;b.m.position.x+=b.v[0]*dt;b.m.position.y+=b.v[1]*dt;b.m.position.z+=b.v[2]*dt;if(b.drop){const d=new T.Vector3(b.v[0],b.v[1],b.v[2]),sp=d.length(),k=b.drop*Math.min(1,b.t/.25);b.m.quaternion.setFromUnitVectors(UP,d.normalize());b.m.scale.set(k,k*(1+sp*.22),k)}if(b.t<=0){scene.remove(b.m);bits.splice(i,1)}}
+  for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;if(b.step){b.step(b,dt);if(b.t<=0){scene.remove(b.m);if(b.free)b.free();bits.splice(i,1)}continue}b.v[1]-=12*dt;b.m.position.x+=b.v[0]*dt;b.m.position.y+=b.v[1]*dt;b.m.position.z+=b.v[2]*dt;if(b.drop){const d=new T.Vector3(b.v[0],b.v[1],b.v[2]),sp=d.length(),k=b.drop*Math.min(1,b.t/.25);b.m.quaternion.setFromUnitVectors(UP,d.normalize());b.m.scale.set(k,k*(1+sp*.22),k)}if(b.t<=0){scene.remove(b.m);bits.splice(i,1)}}
   if(S.lit){lamp.material.color.set(0xfff2a8);lamp.material.emissive.set(0xffc83d);if(!S.dun&&!S.room)lampLight.intensity=RTX.on&&S.inside?(S.inside.dim?.8:1.3):(2+Math.sin(time*4)*.4)*(RTX.on&&hemi.intensity>.5?.3:1) /* RTX: indoors keeps the room's own light, and the lamp stays gentle by day */}
   camAt.lerp(S.won?lhLook:S.camF||(S.inside?camRoom.set(Math.min(S.inside.x0+S.inside.hw-2.3,Math.max(S.inside.x0-S.inside.hw+2.3,hero.position.x)),0,S.inside.z0+.2+Math.min(S.inside.front-2.55,Math.max(-(S.inside.back-2.4),hero.position.z-S.inside.z0-.2))):S.room?camRoom.set(Math.min(RX+1.8,Math.max(RX-1.8,hero.position.x)),0,Math.min(RZ+.6,Math.max(RZ-.6,hero.position.z))):hero.position),1-Math.pow(S.camS||.002,dt));
   const zoom=cam.aspect<.8?1.3:1;
