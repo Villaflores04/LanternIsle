@@ -3989,7 +3989,7 @@ function arrowTick(dt){S.arT=Math.max(0,S.arT-dt);for(let i=arrows.length-1;i>=0
   if(!hitSomething)for(const e of enemies){if(e.dead||!e.g.visible||e.type==='boss'||e.type==='mote'||e.type==='bigmote'||e.type==='heart')continue;const q=e.g.position;if(Math.hypot(p.x-q.x,p.z-q.z)<.5){e.hp-=1;e.hurt=.3;burst(q.x,q.z,0xfff1b0,6);sfx('hit',.5);if(e.hp<=0){e.dead=true;e.die=.28;drop(q.x,q.z,Math.random()<.5?'heart':'mote')}hitSomething=true;break}}
   if(!hitSomething&&!S.dun&&krArrowCheck(p,a))hitSomething=true;
   if(!hitSomething&&arrowBlocked(p.x,p.z)){spark(p.x,p.z,0xfff1b0);hitSomething=true}
-  if(hitSomething||a.life<=0){scene.remove(a.g);arrows.splice(i,1)}}}
+  if(hitSomething||a.life<=0){if(!a.stuck)scene.remove(a.g);arrows.splice(i,1)}}}
 /* ---- Iron Grell: charges into walls, slams his hammer. In his rage, the shard in his breastplate glows when he winds up: shoot it ---- */
 const grl={v:null,hp:20,max:20,st:'off',t:0,inv:0,p2:false,started:false,dir:[0,1],gem:null,adds:[]};
 function buildGrell(){const v=cast(FX+20.5,5,{coat:0x4a4a56,hair:0x1b1530,hat:0x3a3a44,boot:0x1c1c24,scarf:0xef5b4c},1.75);
@@ -5307,8 +5307,27 @@ function krArrowCheck(p,a){if(!kr.started||kr.st==='dead'||kr.st==='off'||!inTid
   if(Math.hypot(p.x-k.x,p.z-k.z)>=2.7&&Math.hypot(p.x-e.x,p.z-e.z)>=1.3)return false;
   /* it has reached the Kraken: did it come from the front, on a line that crosses the eye? (the body mustn't stop it short of the eye) */
   const front=(p.x-k.x)*(e.x-k.x)+(p.z-k.z)*(e.z-k.z)>0,miss=Math.abs((e.x-p.x)*a.vz-(e.z-p.z)*a.vx)/Math.hypot(a.vx,a.vz);
-  if(a.eye||(front&&miss<1.5)){if(a.eye&&kr.st!=='eye'&&kr.st!=='idle')sfx('clang',.3);else{if(a.eye)kr.st='eye'; /* loosed while it was open: it counts */krArrow()}burst(e.x,e.z,0xfff1b0,8)}
+  if((a.eye||(front&&miss<1.5))&&(kr.st==='eye'||(a.eye&&kr.st==='idle'))){if(kr.st==='idle')kr.st='eye'; /* loosed while it was open: it counts */
+    kr.t=Math.max(kr.t,.5);krStick(a)}
   else sfx('clang',.3);return true}
+/* a good shot: the arrow dives into the eye, quivers there for a few seconds, then is gone. The Kraken reacts as it strikes */
+const KRSTUCK=[];
+function krStick(a){const g=a.g,eye=KRM.ready?KRM.eye:kr.eyeG,e=krEyePos(),k=kpos();let R=.95;
+  eye.traverse(o=>{if(o.isMesh&&o.geometry&&!o.userData.r){o.geometry.computeBoundingSphere();o.userData.r=o.geometry.boundingSphere.radius*o.getWorldScale(new T.Vector3()).x}});
+  if(KRM.ready){let r=0;eye.traverse(o=>{if(o.isMesh)r=Math.max(r,o.userData.r||0)});if(r)R=r}
+  /* out of the eye: the way the Kraken faces, a little up and to the side the shot came from */
+  const out=new T.Vector3(e.x-k.x,0,e.z-k.z).normalize(),from=new T.Vector3(g.position.x-e.x,0,g.position.z-e.z).normalize();out.addScaledVector(from,.55).setY(.6).normalize();
+  const end=e.clone().addScaledVector(out,R+.7),p0=g.position.clone();a.stuck=true;
+  KRSTUCK.push({g,eye,p0,p1:end.clone().addScaledVector(out,1.6),end,out,t:0,d:Math.max(.08,Math.min(.3,p0.distanceTo(end)/14)),hit:false})}
+function krStuckTick(dt){for(let i=KRSTUCK.length-1;i>=0;i--){const s=KRSTUCK[i],g=s.g;s.t+=dt;
+  if(!s.hit){const u=Math.min(1,s.t/s.d),v=1-u,at=g.position;at.copy(s.p0).multiplyScalar(v*v).addScaledVector(s.p1,2*u*v).addScaledVector(s.end,u*u);
+    const dir=s.p1.clone().sub(s.p0).multiplyScalar(v).addScaledVector(s.end.clone().sub(s.p1),u).normalize();
+    g.lookAt(at.clone().add(dir));g.scale.setScalar(1+1.3*u);
+    if(u>=1){s.hit=true;s.t=0;g.lookAt(at.clone().sub(s.out));g.updateMatrixWorld(true);s.eye.attach(g); /* it rides the eye from here */
+      s.q=g.quaternion.clone();s.size=g.scale.clone();krArrow();const tip=s.end.clone().addScaledVector(s.out,-.85);spark(tip.x,tip.z,0xfff1b0);burst(tip.x,tip.z,0xfff1b0,10)}}
+  else{const shake=s.t<.5?Math.sin(s.t*60)*.14*(1-s.t/.5):0;g.quaternion.copy(s.q);g.rotateX(shake);
+    g.scale.copy(s.size).multiplyScalar(Math.max(.01,Math.min(1,(3.3-s.t)/.3)));
+    if(s.t>=3.3||kr.st==='off'){g.parent&&g.parent.remove(g);KRSTUCK.splice(i,1)}}}}
 function krArrow(){const b=kr;if(b.st==='eye'){b.st='stun';b.t=b.p2?2.3:3.2;eyeOpen(.35);banner('Bullseye! The Kraken slumps onto the sand!');sfx('boom',.7);atk.shake=.35;b.tents.forEach(t=>{if(t.st==='warn'||t.st==='slam'){t.st='idle';t.t=2}});b.warn.forEach(w=>w.visible=false);b.sweep=null;b.sweepW.visible=false}else{sfx('clang',.4);if(!S.krHint){S.krHint=true;flickerSay('Flicker [calm]: Wait until the eye opens wide and glows!')}}}
 function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;const e=krEyePos();if(!hit(e.x,e.z,1.4))return;
   b.hp-=atk.m.dmg*S.dmgMul;b.inv=.35;sfx('hit',.6);spark(e.x,e.z,0xffd23d);burst(e.x,e.z,0xc070d0,12);ringFX(e.x,e.z,0xffd23d,1);atk.stop=.07;atk.shake=.2;$('bossfill').style.width=Math.max(0,b.hp/b.max*100)+'%';
@@ -5317,7 +5336,7 @@ function krStrike(hit){const b=kr;if(b.st!=='stun'||b.inv>0||!inTide())return;co
 function krRage(){const b=kr;b.p2=true;b.st='rage';b.t=3.0;b.sweep=null;b.sweepW.visible=false;b.warn.forEach(w=>w.visible=false);b.tents.forEach(t=>{t.st='idle';t.t=2+Math.random()});clearOrbs();b.root.position.y=0;b.lean=0;b.nova=7;b.nT=0;
   banner('PHASE 2');sfx('boom',1);atk.shake=.8;eyeOpen(1);krTint(true);$('bossfill').style.background='#ff5a7a';$('bossname').textContent='The Kraken · Enraged';
   if(!S.krP2Hint){S.krP2Hint=true;flickerSay('Flicker [shock]: It’s sweeping the whole ring now! When you see the big red arc, JUMP!')}}
-function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);krModel(dt);if(b.st==='off'||b.st==='dead')return;
+function krTick(dt,time){const b=kr;b.tents.forEach(t=>tPose(t,time));if(b.root.visible)eyeAnim(dt,time);krModel(dt);krStuckTick(dt);if(b.st==='off'||b.st==='dead')return;
   b.t-=dt;b.inv=Math.max(0,b.inv-dt);const idle=S.playing&&!S.cut&&$('talk').hidden;
   const br=1+Math.sin(time*2.2)*.03;b.body.scale.set(br,1/br,br);b.beard.forEach((d,i)=>{d.rotation.x=Math.sin(time*4+i)*.4;d.rotation.z=Math.sin(time*3+i*2)*.3});
   const e=krEyePos(),dx=hero.position.x-e.x,dz=hero.position.z-e.z;kr.iris.position.x=Math.max(-.16,Math.min(.16,dx*.03));kr.iris.position.y=Math.max(-.1,Math.min(.1,-dz*.012));if(b.st==='stun'){kr.iris.position.x=Math.sin(time*4)*.15;kr.iris.position.y=Math.cos(time*4)*.1}
