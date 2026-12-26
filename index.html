@@ -2230,9 +2230,9 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   {const prog=[C(52,'m'),C(48),C(55),C(50),C(52,'m'),C(57,'m'),C(48),C(47)];
   const tune=[83,0,79,0,76,79,83,0,84,0,79,0,76,79,84,0,86,0,83,0,79,83,86,0,86,84,81,0,78,0,81,0];
   const answer=[76,0,0,79,83,0,81,79,81,0,0,84,88,0,86,84,84,0,0,79,76,0,79,0,83,0,0,78,75,0,78,0];
-  def('coral',104,[{type:'wpiano',vol:.038,dur:1.1,seq:[...tune,...Array(32).fill(0)]},
-    {type:'wzheng',vol:.055,dur:1.2,seq:[...Array(32).fill(0),...answer]},
-    {type:'wpiano',vol:.014,dur:1.2,seq:prog.flatMap(c=>[c[0]-12,0,c[1],0,c[2],0,c[1],0])}])}
+  def('coral',104,[{type:'wpiano',vol:.052,dur:1.1,seq:[...tune,...Array(32).fill(0)]},
+    {type:'wzheng',vol:.072,dur:1.2,seq:[...Array(32).fill(0),...answer]},
+    {type:'wpiano',vol:.019,dur:1.2,seq:prog.flatMap(c=>[c[0]-12,0,c[1],0,c[2],0,c[1],0])}])}
   def('fort',104,[{type:'square',vol:.01,dur:.35,seq:mel([62,0,62,65,69,0,67,65,64,0,62,0,61,0,0,0,62,0,65,0,70,0,69,67,65,0,64,0,62,0,0,0])},{type:'sine',vol:.055,dur:.4,seq:bass([38,38,34,33],8,[1,0,1,0,1,0,1,1])},{drum:1,vol:.016,seq:dr('k.s.k.s.k.sss.s.',2)}]);
   def('mine',90,[{type:'triangle',vol:.028,dur:.6,seq:mel([64,0,0,67,66,0,64,0,62,0,0,0,59,0,0,0,64,0,0,67,71,0,69,67,66,0,0,0,64,0,0,0])},{type:'sawtooth',vol:.008,dur:.4,seq:bass([40,40,36,38],8,[1,0,1,0,0,1,0,0])},{type:'sine',vol:.05,dur:.6,seq:bass([28,28,24,26],8,[1,0,0,0,1,0,0,0])},{drum:1,vol:.013,seq:dr('k...t...k.k.t...',2)}]);
   def('tower',72,[{type:'sine',vol:.032,dur:1.3,seq:mel([83,0,0,81,0,0,78,0,74,0,0,0,73,0,0,0,78,0,0,79,0,0,81,0,76,0,0,0,0,0,0,0])},{type:'triangle',vol:.016,dur:1.0,seq:arp([C(59,'m'),C(55),C(52,'m'),C(54)],[0,1,2,1],8)},{type:'sine',vol:.05,dur:1.8,seq:bass([35,31,28,30],8,[1,0,0,0,0,0,0,0])}]);
