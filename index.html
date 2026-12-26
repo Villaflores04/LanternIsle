@@ -5200,7 +5200,7 @@ const KRM={ready:false,cur:null,yaw:0,spin:0,turning:false,ph:0,rise:0,jig:0,inv
 /* clean wet cartoon skin: round lilac spots of two sizes over the crown and the backs of the arms (stuck to the body), a pale pink
    underside, and a warm lift where it meets the sand. Only light colours on the purple: dark patches read as scorched */
 const KRRAGE={value:0}; /* 0 coral peach, 1 the enraged hot red */
-function krSkin(m,face,bare){m.roughness=.34;m.customProgramCacheKey=()=>'krskin'+(face?'face':'')+(bare?'bare':'');m.extensions={derivatives:true};
+function krSkin(m,face,bare,part){const lid=/Lid/.test(part),lip=/LidLip/.test(part);m.roughness=.34;m.customProgramCacheKey=()=>'krskin'+(face?'face':'')+(bare?'bare':'')+(lip?'lip':lid?'lid':'');m.extensions={derivatives:true};
   /* face: the head mesh, whose eye ring stays smooth. It's in that mesh's own coordinates, the eye centred at (0,2.65) on the front */
   const plain=bare?'*0.':face?'*smoothstep(2.15,2.4,max(length(vKrP.xy-vec2(0.,2.65)),vKrP.z>0.?0.:9.))':''; /* bare: lids and the like, colour only */
   m.onBeforeCompile=sh=>{toyLit(sh);sh.uniforms.uKrRage=KRRAGE;
@@ -5223,7 +5223,10 @@ float krDots(vec3 p,float keep){vec3 b=floor(p-.5);float v=0.;for(int i=0;i<8;i+
    krBump=max(h1/1.7,krDome/3.9)*top*tip*skin${plain};
    diffuseColor.rgb*=mix(vec3(1.),vec3(.92,.80,.80),smoothstep(.2,.9,vKrUp)*.45*skin);
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.86,.68),vec3(1.,.66,.45),uKrRage),dots*.9*skin);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.70,.54),smoothstep(.05,-.75,vKrUp)*.65*skin);}`)
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.70,.54),smoothstep(.05,-.75,vKrUp)*.65*skin);
+   ${lid?`diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.86,.68),vec3(1.,.66,.45),uKrRage)*${lip?'.86':'1.'},skin); /* lids: the cream of the spots, their lip a shade deeper */`:''}
+   ${face?`float brow=step(3.45,vKrP.y)*step(abs(vKrP.x),1.7)*step(1.3,vKrP.z)*step(vKrP.z,1.98)*smoothstep(1.5,1.56,length(vKrP.xy-vec2(0.,2.65)));
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.55,.17,.13),vec3(.42,.02,.05),uKrRage),brow*skin); /* the eyebrow, a darker rust so the eye reads */`:''}}`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   {vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1),hh=krBump*.55;
    normal=normalize(abs(det)*normal-sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2));}`);};
@@ -5241,7 +5244,7 @@ function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByNam
   const skins=[],solid=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);else if(o.isMesh)solid.push(o)});
   /* the game draws without sRGB output, so convert the colours as Pip's loader does */
   const srgb=c=>c.clone().convertLinearToSRGB(),looks=new Map();
-  for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;if(!/Sclera|Pupil|Glint/.test(m.name))krSkin(x,/Hide/.test(m.name),!x.vertexColors||/Lid/.test(m.name));looks.set(m,x)}
+  for(const o of solid){const m=o.material;if(!looks.has(m)){const x=new T.MeshStandardMaterial({color:srgb(m.color),vertexColors:!!o.geometry.attributes.color,roughness:.28,metalness:.02,morphTargets:!!o.morphTargetInfluences,side:m.side});x.userData.grain=1;if(!/Sclera|Pupil|Glint/.test(m.name))krSkin(x,/Hide/.test(m.name),!x.vertexColors||/Lid/.test(m.name),m.name);looks.set(m,x)}
     const col=o.geometry.attributes.color;if(col&&!o.geometry.userData.srgb){o.geometry.userData.srgb=1;const c=new T.Color();for(let i=0;i<col.count;i++){c.setRGB(col.getX(i),col.getY(i),col.getZ(i)).convertLinearToSRGB();col.setXYZ(i,c.r,c.g,c.b)}}
     o.material=looks.get(m);o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false}
   /* all the arms and suckers share one skeleton: draw them in one go */
