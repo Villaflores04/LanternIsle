@@ -2170,7 +2170,19 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
     {type:'wuke',vol:.0085,dur:.55,seq:[[62,66,69,74],[62,67,71,74],[64,69,73,76],[62,66,69,74],[62,66,71,74],[62,67,71,74],[64,69,73,76],[62,66,69,74]].flatMap(c=>[c,0,c,c,0,c,c,c])},
     {type:'wmarimba',vol:.019,dur:.5,seq:arp([C(62),C(55),C(57),C(62),C(59,'m'),C(55),C(57),C(62)],[0,1,2,1],8)},{type:'wmarimba',vol:.04,dur:.9,seq:bass([38,43,45,38,35,43,45,38],8,[1,0,0,1,1,0,0,0])},{type:'wcabasa',vol:.007,dur:.11,seq:dr('h.hhh.hh',8)}]);
   /* Tidecrest: festive harbour town, G major */
-  def('tide',116,[{type:'square',vol:.011,dur:.35,seq:mel([79,0,83,0,86,83,79,0,81,0,84,0,83,81,79,0,76,0,79,0,84,0,83,81,79,0,78,0,79,0,0,0])},{type:'triangle',vol:.02,dur:.35,seq:arp([C(67),C(60),C(62),C(67),C(64,'m'),C(60),C(62),C(67)],[0,1,2,1],4)},{type:'sine',vol:.055,dur:.4,seq:bass([43,36,38,43,40,36,38,43],4,[1,0,1,0])},{drum:1,vol:.016,seq:dr('k.h.s.h.k.hks.h.',2)}]);
+  /* a whole song: intro, the old tune on accordion, a new chorus on violin, ending, then round again */
+  {const G=C(55),Cm=C(60),D=C(62),Em=C(52,'m'),pair=a=>a.flatMap(c=>[c,c]);
+  const prog=[...pair([G,Cm,D,D]),G,Cm,D,G,Em,Cm,D,G,G,Cm,D,G,Em,Cm,D,G,...pair([Em,Cm,G,D,Em,Cm,D,G]),...pair([Cm,D,G,G])];
+  const tune=[79,0,83,0,86,83,79,0,81,0,84,0,83,81,79,0,76,0,79,0,84,0,83,81,79,0,78,0,79,0,0,0];
+  const chorus=[83,0,88,0,86,83,0,79,84,0,0,88,86,0,84,0,83,0,86,0,83,0,79,0,81,0,0,0,78,0,81,0,83,0,88,0,86,83,0,79,84,0,88,0,84,0,81,0,86,0,84,83,81,0,78,0,79,0,0,0,0,0,0,0];
+  const ending=[84,0,83,0,81,0,79,0,78,0,81,0,86,0,84,0,79,0,83,0,86,0,0,0,79],part=i=>i<4?0:i<12?1:i<20?2:3,at=(m,i)=>m.slice(i*8,i*8+8);
+  const bars=f=>Array.from({length:24},(_,i)=>{const o=f(prog[i*2],prog[i*2+1],i);return Array.from({length:8},(_,k)=>o[k]||0)}).flat();
+  def('tide',116,[{type:'waccord',vol:.031,dur:.4,seq:bars((x,y,i)=>part(i)===1?at(tune,(i-4)%4):part(i)===3?at(ending,i-20):[])},
+    {type:'wviolin',vol:.04,dur:.45,seq:bars((x,y,i)=>part(i)===2?at(chorus,i-12):[])},
+    {type:'waccord',vol:.011,dur:1,seq:bars((x,y,i)=>part(i)===2?[[x[1],x[2]],0,0,0,[y[1],y[2]]]:[])},
+    {type:'wgtr',vol:.022,dur:.45,seq:bars((x,y,i)=>{const u=x.map(n=>n+12),v=y.map(n=>n+12);return i===23?[u]:[0,0,u,0,0,u,v,v]})},
+    {type:'wdbass',vol:.07,dur:.55,seq:bars((x,y,i)=>i===23?[x[0]-12]:[x[0]-12,0,0,0,y[2]-12,0,y[0]-12,0])},
+    {drum:1,vol:.016,seq:bars((x,y,i)=>part(i)===0?(i<2?[]:[0,0,'h',0,0,0,'h']):i===23?['k']:['k',0,'h',0,'s',0,'h',part(i)===2?'h':0])}])}
   /* Greyhaven: stone town in the hills, E minor */
   def('town',84,[{type:'wmand',vol:.065,dur:.9,seq:mel([76,0,0,79,0,0,83,0,84,0,0,83,79,0,76,0,79,0,0,81,83,0,86,0,81,0,0,0,78,0,74,0,
       76,0,0,79,0,0,83,86,84,0,83,0,81,0,84,0,83,0,0,81,78,0,75,0,76,0,0,0,0,0,0,0])},
@@ -2253,6 +2265,12 @@ function woodTone(f,d,type,vol){const R=woodRoom(),t=ac.currentTime,v=vol*VOL.m*
     const src=ac.createBufferSource(),lp=ac.createBiquadFilter(),n=ac.createGain();src.buffer=R.nz;lp.type='lowpass';lp.frequency.value=300;n.gain.setValueAtTime(v*.8,t);n.gain.exponentialRampToValueAtTime(.00008,t+.1);src.connect(lp).connect(n).connect(to(0));src.start(t,Math.random()*.5,.12)}
   else if(type==='wsnare'){const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),n=ac.createGain();src.buffer=R.nz;bp.type='highpass';bp.frequency.value=1500;n.gain.setValueAtTime(v,t);n.gain.exponentialRampToValueAtTime(.00008,t+d);src.connect(bp).connect(n).connect(to(.15));src.start(t,Math.random()*.5,d+.02);part(190,v*.45,.002,.09,{pan:.15})}
   else if(type==='wkalimba'){part(f,v,.004,d,{pan:-.2});part(f*2,v*.1,.004,d*.4,{pan:-.2});part(f*5.4,v*.16,.002,.09,{pan:-.2})}
+  else if(type==='waccord'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;lp.connect(to(-.2));
+    part(f,v*.4,.03,d,{wave:'sawtooth',into:lp,hold:.8,det:-9});part(f,v*.4,.03,d,{wave:'sawtooth',into:lp,hold:.8,det:9});part(f/2,v*.25,.03,d,{wave:'square',into:lp,hold:.8})}
+  else if(type==='wviolin'){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4500;lp.connect(to(.25));
+    part(f,v*.55,.06,d,{wave:'sawtooth',into:lp,hold:.7,vib:.009,det:-3});part(f,v*.3,.08,d,{wave:'triangle',into:lp,hold:.7,det:5})}
+  else if(type==='wgtr'){const at=Math.max(0,Math.log2(f/200))*.02,lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.connect(to(.3));part(f,v*.7,.004,d,{wave:'triangle',into:lp,at});part(f*2,v*.2,.004,d*.4,{wave:'sawtooth',into:lp,at})}
+  else if(type==='wdbass'){part(f,v,.01,d);part(f*2,v*.3,.008,d*.5,{wave:'triangle'});part(f*3,v*.08,.005,d*.25)}
   else{const pan=Math.random()-.5;part(f,v,.004,d,{pan});part(f*2.76,v*.3,.004,d*.4,{pan})}}
 function tone(f,d,type,vol){if(muted||!ac)return;if(type[0]==='w')return woodTone(f,d,type,vol);const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type==='flute'?'sine':type==='harp'?'triangle':type;o.frequency.value=f;
   if(type==='flute'){const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=5.2;lg.gain.value=f*.012;lfo.connect(lg).connect(o.frequency);lfo.start(t+.15);lfo.stop(t+d+.05);const o2=ac.createOscillator(),g2=ac.createGain();o2.frequency.value=f*2;g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(vol*VOL.m*.5,t+.12);g2.gain.exponentialRampToValueAtTime(.00008,t+d);o2.connect(g2).connect(ac.destination);o2.start(t);o2.stop(t+d+.05)}g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*VOL.m*3.2+.00001,t+(type==='flute'?.12:.05));g.gain.exponentialRampToValueAtTime(.00008,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}
