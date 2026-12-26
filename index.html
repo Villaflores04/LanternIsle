@@ -5166,7 +5166,7 @@ function tPose(t,time){const show=kr.root.visible;t.mesh.visible=t.su.visible=t.
    The fight runs exactly as before. The model stands where the built-in Kraken stood, its clips follow the fight's state, the lids and pupil copy
    the old eye's spring, and an arm that is attacking is bent along the built-in tentacle's path so it lands on the red ring. If the file can't be
    loaded (or the page is opened with ?oldkraken) the built-in Kraken is shown as before. */
-const KRM={ready:false,cur:null,rise:0,jig:0,inv:0,sweep:null};
+const KRM={ready:false,cur:null,yaw:0,spin:0,turning:false,ph:0,rise:0,jig:0,inv:0,sweep:null};
 function krInstall(gltf){const root=gltf.scene,N=n=>{const o=root.getObjectByName(n);if(!o)throw new Error('missing '+n);return o},mixer=new T.AnimationMixer(root),act={};
   for(const n of['Idle','Walk','Turn','Rise','Sweep','Stun','Rage','Jiggle']){const c=gltf.animations.find(a=>a.name==='Kraken_'+n);if(!c)throw new Error('missing animation '+n);
     const a=act[n]=mixer.clipAction(c);if(n==='Rise'||n==='Sweep'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true}a.weight=n==='Idle'?1:0;a.play()}
@@ -5209,11 +5209,16 @@ function krAim(b,child,dir,k){const to=dir.clone().applyQuaternion(b.parent.getW
 /* called every frame, after the fight has moved */
 function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible)return;
   if(b.inv>M.inv+.1)M.jig=.66;M.inv=b.inv;M.jig=Math.max(0,M.jig-dt);M.rise=Math.max(0,M.rise-dt);
-  const g=b.gait,n=g?(g.turn?'Turn':'Walk'):M.rise>0?'Rise':M.jig>0?'Jiggle':b.st==='stun'||b.st==='dead'?'Stun':b.st==='rage'?'Rage':b.sweep?'Sweep':'Idle';
+  /* how far it turned this frame (a sudden jump, as on a reset, doesn't count) */
+  const yaw=b.root.rotation.y;let dy=Math.atan2(Math.sin(yaw-M.yaw),Math.cos(yaw-M.yaw));M.yaw=yaw;if(Math.abs(dy)>.5)dy=0;
+  if(dt>0)M.spin+=(dy/dt-M.spin)*Math.min(1,dt*10);M.turning=Math.abs(M.spin)>(M.turning?.05:.15);
+  const g=b.gait,n=g?(g.turn?'Turn':'Walk'):M.rise>0?'Rise':M.jig>0?'Jiggle':b.st==='stun'||b.st==='dead'?'Stun':b.st==='rage'?'Rage':b.sweep?'Sweep':M.turning?'Turn':'Idle';
   if(n!==M.cur||(n==='Sweep'&&b.sweep!==M.sweep)){const a=M.act[n];if(n!=='Idle')a.reset().play();M.cur=n}M.sweep=b.sweep;
   for(const k in M.act){const a=M.act[k];a.weight+=((k===M.cur?1:0)-a.weight)*Math.min(1,dt*10);if(a.weight<.002)a.weight=0}
   /* steps follow the ground covered, so the arms don't skate */
-  if(g){const a=M.act[g.turn?'Turn':'Walk'];a.time=(((g.c%1)+1)%1)*a.getClip().duration;a.timeScale=0}
+  if(g&&!g.turn){const a=M.act.Walk;a.time=(((g.c%1)+1)%1)*a.getClip().duration;a.timeScale=0}
+  /* turning: one turn cycle covers about 1.4 radians, played forwards to one side and backwards to the other */
+  if(M.cur==='Turn'){const a=M.act.Turn;M.ph=(((M.ph+dy/1.4)%1)+1)%1;a.time=M.ph*a.getClip().duration;a.timeScale=0}
   M.nodes.forEach((o,i)=>{const r=M.rest[i];o.position.copy(r[0]);o.quaternion.copy(r[1]);o.scale.copy(r[2])});
   M.mixer.update(dt);
   M.nodes.forEach((o,i)=>{const r=M.rest[i];r[0].copy(o.position);r[1].copy(o.quaternion);r[2].copy(o.scale)});
