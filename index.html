@@ -2163,7 +2163,12 @@ const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[4
   def('woods',74,[{type:'wflute',vol:.03,dur:1.5,seq:mel([69,0,0,72,0,0,74,0,76,0,0,74,72,0,0,0,67,0,0,69,0,0,72,0,71,0,0,0,0,0,0,0])},{type:'wharp',vol:.017,dur:1.8,seq:arp([C(57,'m'),C(55),C(53),C(52,'m')],[0,2,1,2,0,2,1,2],8)},
     {type:'wpad',vol:.0055,dur:3.6,seq:[C(57,'m'),C(55),C(53),C(52,'m')].flatMap(c=>[c,0,0,0,0,0,0,0])},{type:'wbass',vol:.038,dur:2.8,seq:bass([45,43,41,40],8,[1,0,0,0,0,0,0,0])},
     {type:'wchime',vol:.0055,dur:2.4,seq:Array.from({length:64},(_,i)=>({6:88,22:93,38:91,54:86})[i]||0)}]);
-  def('ruins',66,[{type:'sine',vol:.035,dur:1.6,seq:mel([69,0,0,0,68,0,0,0,65,0,0,0,64,0,0,0,69,0,72,0,71,0,68,0,64,0,0,0,0,0,0,0])},{type:'triangle',vol:.015,dur:1.2,seq:arp([C(57,'m'),C(53),C(50,'m'),C(52)],[0,1,2,1],8)},{type:'sine',vol:.05,dur:2,seq:bass([33,29,26,28],8,[1,0,0,0,0,0,0,0])}]);
+  /* two instruments only: a Celtic harp tune over long cello notes, 6 bars round */
+  {const prog=[C(57,'m'),C(53),C(50,'m'),C(52),C(57,'m'),C(52)];
+  const tune=[69,0,0,72,76,0,0,0,77,0,76,0,72,0,0,0,74,0,0,77,81,0,0,0,80,0,76,0,71,0,0,0,81,0,0,76,72,0,69,0,71,0,72,71,68,0,0,0];
+  def('ruins',66,[{type:'wharp',vol:.062,dur:2.2,seq:tune},
+    {type:'wharp',vol:.019,dur:1.6,seq:prog.flatMap(c=>[c[0],0,c[2],0,c[0]+12,0,c[2],0])},
+    {type:'wcello',vol:.03,dur:3.8,seq:[45,41,38,40,45,40].flatMap(r=>[r,0,0,0,0,0,0,0])}])}
   /* Saltmere Shore: breezy beach, D major */
   def('shore',100,[{type:'wpan',vol:.026,dur:.85,seq:mel([78,0,81,0,0,78,76,74,79,0,0,83,81,0,79,0,76,0,81,0,79,78,76,0,78,0,0,0,74,0,0,0,
       83,0,0,81,78,0,81,0,79,0,83,0,86,0,83,0,81,0,79,78,76,0,73,0,74,0,0,0,0,0,0,0])},
