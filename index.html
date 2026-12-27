@@ -1564,8 +1564,11 @@ const MDL_FOE={
     drive:(e,P,time)=>{const p=e.g.position,moved=Math.abs(p.x-e.lx)+Math.abs(p.z-e.lz)>1e-4;e.lx=p.x;e.lz=p.z;
       for(let i=0;i<6;i++)P['leg'+i].rotation.z=moved?Math.sin(time*(e.run?26:13)+i*2.1)*.32:0;
       for(let n=0;n<2;n++)P['claw'+n].rotation.x=e.run?-.35:Math.max(0,Math.sin(time*2+n*2.6+e.home[0]))*-.3}},
-  gull:{file:'gull',parts:{wing0:[-.12,.33,-.02],wing1:[.12,.33,-.02]},sort:b=>{const x=mdlMid(b)[0];if(Math.abs(x)>.13)return'wing'+(x<0?0:1)},
-    fit:(e,root)=>{root.scale.setScalar(.85);root.position.y=-.26;mdlNoShadow(root)},drive:(e,P)=>{for(let i=0;i<2;i++)P['wing'+i].rotation.z=e.wings[i].rotation.z}},
+  gull:{file:'gull',parts:{wing0:[-.1,.33,0],wing1:[.1,.33,0],tip0:[-.362,.355,0,'wing0'],tip1:[.362,.355,0,'wing1']},
+    sort:b=>{const x=mdlMid(b)[0],n=x<0?0:1;if(Math.abs(x)>.38)return'tip'+n;if(Math.abs(x)>.13)return'wing'+n},
+    fit:(e,root)=>{root.scale.setScalar(.85);root.position.y=-.26;mdlNoShadow(root)},
+    /* the outer wing bends a little further than the inner, as a real wrist does */
+    drive:(e,P)=>{for(let i=0;i<2;i++){const z=e.wings[i].rotation.z;P['wing'+i].rotation.z=z*.8;P['tip'+i].rotation.z=z*.7}}},
   koi:{file:'koi',parts:{tail:[0,.11,-.24]},sort:b=>{if(mdlMid(b)[2]<-.24)return'tail'},
     fit:(e,root)=>{root.position.y=-.1;mdlNoShadow(root)},drive:(e,P)=>P.tail.rotation.y=e.tail.rotation.y},
   dragonfly:{file:'dragonfly',parts:{w0:[-.02,.25,.06],w1:[-.02,.25,-.04],w2:[.02,.25,.06],w3:[.02,.25,-.04]},
