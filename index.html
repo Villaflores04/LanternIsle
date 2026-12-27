@@ -483,6 +483,7 @@ function rock(x,z){if(!free(x,z))return;solid[z][x]=true;rnd();const kind=x>=SX-
   stone(x+(gr()-.5)*.1,.27,z,.98+gr()*.12,.82+gr()*.35,.92,kind);
   const a=gr()*6.3;stone(x+Math.cos(a)*.4,.1,z+Math.sin(a)*.3+.12,.44,.34,.4,kind);stone(x-Math.cos(a)*.36,.05,z+.36,.24,.17,.22,kind)}
 function mesh(parent,geo,color,x,y,z){const m=new T.Mesh(geo,typeof color==='number'?mat(color):color);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
+const CULLED=[]; /* instanced scenery skipped when off screen; anything that later moves its instances is taken back out */
 function many(parent,geo,list,cast=true){const im=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.65}),list.length),c=new T.Color(),o=new T.Object3D();
   list.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.rotation.set(p[6]||0,p[7]||0,p[8]||0);o.scale.set(p[3],p[4],p[5]);o.updateMatrix();im.setMatrixAt(i,o.matrix);im.setColorAt(i,c.set(p[9]))});
   im.castShadow=cast;im.receiveShadow=true;im.frustumCulled=false;parent.add(im);return im}
@@ -1986,6 +1987,7 @@ function frame(now){
         const floor=Math.min(pixelBase,Math.max(1,720/shortSide()));if(avg>.0185&&pixelNow>floor+.01){pixelCap=pixelNow;pixelNow=Math.max(floor,pixelNow*.86);renderer.setPixelRatio(pixelNow);tuneWait=-2}
         else if(avg<.0125&&pixelNow*1.12<pixelCap){pixelNow=Math.min(pixelBase,pixelNow*1.12);renderer.setPixelRatio(pixelNow);tuneWait=-3}}}}
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
+  for(let i=CULLED.length;i--;)if(CULLED[i][0].instanceMatrix.version!==CULLED[i][1]){CULLED[i][0].frustumCulled=false;CULLED.splice(i,1)}
   tickPro(dt,time);saveTick(dt);festTick(dt,time);villageTick(dt,time);woodsTick(dt,time);echoTick(dt,time);dunTick(dt,time);celTick(dt,time);floorTick(dt,time);coralTick(dt,time);fortTick(dt,time);posternTick();cinderTick(dt,time);mineTick(dt,time);volcTick(dt,time);tideTick(dt,time);scorchTick(dt,time);heldBombTick(dt,time);aimTick(dt,time);fuseTick();pipTick(dt,time);
   const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut&&!S.itemPose;S.run=run;
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
@@ -6710,6 +6712,12 @@ function villageMerge(list){const P=[],N=[],U=[],I=[];let base=0;const v=new T.V
     const ix=g.index,c=ix?ix.count:p.count;for(let i=0;i<c;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,d=ix?ix.getX(i+2):i+2;I.push(base+a,base+(flip?d:b),base+(flip?b:d))}base+=p.count}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));
   g.setIndex(new T.BufferAttribute(new Uint32Array(I),1));g.computeBoundingSphere();return g}
+/* split a merged block into map squares that share its vertices, so squares off screen are not drawn */
+function villageChunks(g,cell=18){const I=g.index.array,P=g.attributes.position;if(I.length<18000)return[g];const by=new Map();
+  for(let i=0;i<I.length;i+=3){const a=I[i],b=I[i+1],c=I[i+2],k=Math.floor((P.getX(a)+P.getX(b)+P.getX(c))/3/cell)+','+Math.floor((P.getZ(a)+P.getZ(b)+P.getZ(c))/3/cell);
+    let l=by.get(k);if(!l)by.set(k,l=[]);l.push(a,b,c)}
+  const v=new T.Vector3();return[...by.values()].map(l=>{const c=new T.BufferGeometry();for(const n in g.attributes)c.setAttribute(n,g.attributes[n]);c.setIndex(new T.BufferAttribute(new Uint32Array(l),1));
+    const box=new T.Box3();for(const i of l)box.expandByPoint(v.fromBufferAttribute(P,i));c.boundingBox=box;c.boundingSphere=box.getBoundingSphere(new T.Sphere());return c})}
 function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.getObjectByName(n);
   root.traverse(o=>{const m=o.material;if(!m)return;o.castShadow=o.receiveShadow=true;if(done.has(m))return;done.add(m);
     for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=renderer.capabilities.getMaxAnisotropy()} /* the game draws in sRGB space */
@@ -6726,7 +6734,7 @@ function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.g
   const bell=get('BellTower_Bell');if(bell){const g=new T.Group();bell.getWorldPosition(g.position);scene.add(g);take('BellTower_Bell',g,zero);BELL.g=g}
   root.updateMatrixWorld(true);
   const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
-  for(const[mt,list]of by){const mesh_=new T.Mesh(villageMerge(list),mt);mesh_.castShadow=!mt.transparent&&!/ground|forest/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}
+  for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);mesh_.castShadow=!mt.transparent&&!/ground|forest/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
   window.__village=true}
 {const note=document.createElement('div');note.style.cssText='position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;font:700 14px sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:10px';note.textContent='Loading Lantern Village…';document.body.appendChild(note);
   const fail=e=>{console.warn('models/village.glb not loaded:',e);note.textContent='The village model did not load. Check your connection and reload.'};
@@ -7269,6 +7277,13 @@ function wgInstall(gltf){const root=gltf.scene,clip=gltf.animations.find(a=>a.na
 if(T.GLTFLoader&&!/[?&]oldgun\b/.test(location.search))new T.GLTFLoader().load('models/watergun.glb',g=>{try{wgInstall(g)}catch(e){console.warn('models/watergun.glb not used:',e)}},undefined,()=>{});
 
 hud();S.dirty=false;requestAnimationFrame(frame);
+/* instanced scenery in areas built after the pass above was drawn from anywhere: give each a sphere around its instances so it is skipped when off screen */
+{const nested=[];scene.traverse(o=>{if(o.isInstancedMesh&&!o.frustumCulled&&o.count>0)nested.push(o)});
+  const v=new T.Vector3(),mx=new T.Matrix4();
+  for(const im of nested){const src=im.geometry;if(!src.boundingSphere)src.computeBoundingSphere();const box=new T.Box3(),r0=src.boundingSphere.radius+src.boundingSphere.center.length();let r=0;
+    for(let i=0;i<im.count;i++){im.getMatrixAt(i,mx);box.expandByPoint(v.setFromMatrixPosition(mx));r=Math.max(r,r0*mx.getMaxScaleOnAxis())}
+    const g=new T.BufferGeometry();g.index=src.index;for(const n in src.attributes)g.setAttribute(n,src.attributes[n]);g.boundingSphere=box.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=r+2;
+    im.geometry=g;im.frustumCulled=true;CULLED.push([im,im.instanceMatrix.version])}}
 window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
 })();
 </script>
