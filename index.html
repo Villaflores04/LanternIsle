@@ -1822,7 +1822,7 @@ function frame(now){
   tickPro(dt,time);saveTick(dt);festTick(dt,time);villageTick(dt,time);woodsTick(dt,time);echoTick(dt,time);dunTick(dt,time);celTick(dt,time);floorTick(dt,time);coralTick(dt,time);fortTick(dt,time);posternTick();cinderTick(dt,time);mineTick(dt,time);volcTick(dt,time);tideTick(dt,time);scorchTick(dt,time);heldBombTick(dt,time);aimTick(dt,time);fuseTick();pipTick(dt,time);
   const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut&&!S.itemPose;S.run=run;
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
-  if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if((lz<-2.5&&Math.abs(lx-3.2)<.75)||(lz>2.55&&Math.abs(lx)<.6))S.exitRoom=true}
+  if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz>2.55&&Math.abs(lx)<.6)S.exitRoom=true}
   sea.uT.value=time;waterT.value+=dt*(RTX.on?RTX.water:1);boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
   if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<.6&&Math.abs(hx-(SX+24))<1.6)travel('grey')}}
   leaves.forEach((m,i)=>{m.visible=camAt.x>60&&camAt.x<150;if(!m.visible)return;const k=(time*.12+i*.137)%1;m.position.set(camAt.x+((i*7.31)%18)-9+Math.sin(time+i)*.6,4*(1-k),camAt.z+((i*3.77)%14)-8);m.rotation.set(time*2+i,time+i,time*1.5)});
@@ -1968,8 +1968,6 @@ function mood(n){const m=MOODS[n];S.moodN=n;sun.color.set(m[0]);sun.intensity=m[
   mesh(room,G.box,paneM,-.4,1.75,-3.2).scale.set(1.35,1.15,.06);
   for(const[x,y,sx,sy]of[[-.4,1.75,.07,1.25],[-.4,1.75,1.45,.07],[-.4,2.35,1.5,.09],[-.4,1.15,1.5,.09],[-1.1,1.75,.09,1.25],[.3,1.75,.09,1.25]])part(room,'box',0x6b4430,x,y,-3.17,sx,sy,.08);
   part(room,'box',0x6b4430,-.4,1.08,-3.0,1.7,.07,.3);
-  mesh(room,arch(1.0,1.95,.12),0x3f2616,3.2,0,-3.24);mesh(room,arch(.84,1.85,.12),0x7a4a2a,3.2,0,-3.17);
-  part(room,'ball',0xffc83d,2.9,.95,-3.08,.1,.1,.1);part(room,'box',0xb5a58a,3.2,.02,-2.9,1.1,.05,.4);
   /* bed */
   part(room,'box',0x5e3b22,-3.2,.22,-1.9,1.6,.44,2.7);part(room,'box',0x5e3b22,-3.2,.7,-3.18,1.7,1.0,.14);part(room,'box',0x4a2e1a,-3.2,.2,-.62,1.7,.4,.1);
   part(room,'box',0xf3ead6,-3.2,.5,-1.85,1.42,.18,2.5);part(room,'ball',0xffffff,-3.2,.7,-2.8,.95,.3,.55);
@@ -2000,7 +1998,7 @@ const ROOMX={};
 {const IT=intTex(),g=new T.Group();room.add(g);ROOMX.group=g;const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o));
   const f=mesh(g,new T.PlaneGeometry(9.1,6.5),M(0xc0905a,{map:IT.plank}),0,.002,0);f.rotation.x=-Math.PI/2;f.castShadow=false;
   const wp=(x,z,w,ry)=>{const up=mesh(g,new T.PlaneGeometry(w,2.05),M(0xe8d8b8,{map:IT.plaster,roughness:.95}),x,1.97,z);up.rotation.y=ry;up.castShadow=false;const lo=mesh(g,new T.PlaneGeometry(w,.9),M(0x8fb0c8,{map:IT.wain}),x,.45,z);lo.rotation.y=ry;lo.castShadow=false};
-  wp(-2.75,-3.245,3.9,0);wp(2.0,-3.245,.6,0);wp(4.15,-3.245,.8,0);for(const s of[-1,1])wp(s*4.545,0,6.6,-s*Math.PI/2);
+  wp(-2.75,-3.245,3.9,0);wp(3.125,-3.245,2.85,0);for(const s of[-1,1])wp(s*4.545,0,6.6,-s*Math.PI/2);
   part(g,'box',0x6b4430,0,2.95,-3.18,9.3,.16,.16);for(const s of[-1,1])part(g,'box',0x6b4430,s*4.48,2.15,0,.14,.14,6.6);for(const x of[-4.4,4.4])part(g,'box',0x5e3b22,x,1.5,-3.1,.22,3,.22);
   /* curtains and a warm morning sunbeam with floating dust */
   for(const s of[-1,1]){const c=part(g,'box',0xef8a6a,-.4+s*.86,1.78,-3.1,.32,1.45,.05);part(g,'box',0xd9b26a,-.4+s*.86,1.5,-3.07,.34,.06,.06)}part(g,'box',0x5e3b22,-.4,2.5,-3.08,2.3,.05,.05);
@@ -2036,6 +2034,12 @@ function roomInstall(gltf){const root=gltf.scene,cap=root.getObjectByName('Cap')
       /* the game lights in display colour, not linear: flat colours are converted and textures read as they are */
       m.color.convertLinearToSRGB();m.emissive.convertLinearToSRGB();for(const t of[m.map,m.emissiveMap])if(t){t.encoding=T.LinearEncoding;t.needsUpdate=true}}
     o.receiveShadow=true;o.castShadow=!/floor|plaster|rug|2d4a78|4a6fa5/i.test(o.name+m.name)});
+  /* the model still has a door in the far wall: cut it out and close the wainscot and rail where it stood */
+  root.getObjectByName('Room').traverse(o=>{if(!o.isMesh||!/3f2616|7a4a2a|3d444d|ffc83d|b5a58a|5e3b22/.test(o.material.name))return;
+    const g=o.geometry,p=g.attributes.position,I=g.index.array,out=[],inDoor=i=>{const x=p.getX(i),y=p.getY(i),z=p.getZ(i);return x>2.65&&x<3.76&&y>-.01&&y<2.02&&z>-3.31&&z<-2.6};
+    for(let i=0;i<I.length;i+=3)if(!(inDoor(I[i])&&inDoor(I[i+1])&&inDoor(I[i+2])))out.push(I[i],I[i+1],I[i+2]);g.setIndex(out)});
+  {const wallBit=(n,x,y,z,sx,sy,sz)=>{const m=new T.Mesh(new T.BoxGeometry(sx,sy,sz),mats[n]);m.position.set(x,y,z);m.receiveShadow=true;root.add(m)};
+    ['8fb0c8','86a7c0','8fb0c8'].forEach((c,i)=>wallBit('room_'+c+'_wood',2.895+i*.293,.45,-3.27,.28,.9,.08));wallBit('room_6b4430_wood',3.225,.93,-3.23,1.27,.1,.1)}
   const keep=new Set([frontDoor,ROOMX.beam,...ROOMX.dust.map(x=>x.d)]);
   const hide=g=>{for(const c of g.children){if(keep.has(c)||(bedQ&&c===bedQ))continue;if(c===ROOMX.group)hide(c);else c.visible=false}};hide(room);
   const under=new T.Mesh(new T.PlaneGeometry(70,50),new T.MeshBasicMaterial({color:0x0b0908}));under.rotation.x=-Math.PI/2;under.position.y=-.2;room.add(under); /* the dark surround */
@@ -3490,7 +3494,7 @@ async function wakeV2(){
   setTimeout(()=>{[392,523,659,587,523].forEach((f,i)=>setTimeout(()=>beep(f,.16,'square',i===4?.7:1.05),i*120))},1200);
   await zOn;zs.forEach(z=>scene.remove(z));
   /* Mira bursts in through the door */
-  const M_=mkMira(RX+3.2,RZ-2.6);look(M_,RX,RZ);sfx('door',.6);await wait(.3);
+  const M_=mkMira(RX,RZ+2.7);look(M_,RX,RZ);sfx('door',.6);await wait(.3);
   await moveTo(M_,RX-1.7,RZ-1.6,3.2);look(M_,RX-3.2,RZ-1.8);
   await say('Mira [smirk]: Pip! PIP! Wake up, sleepyhead!');
   /* shaken: he only mumbles and turns his head away */
@@ -3509,7 +3513,7 @@ async function wakeV2(){
   pose({ax:.34,ay:.5,az:.05,hx:0});await tween(.4,k=>sit(-.22+.22*ease(k)));eyesShut(false);await wait(.25);
   await say('Pip [sleepy]: Mmh... Mira? The sun is barely up...','Mira [smirk]: Dad is running the sparring ring this year. Win it and Dov takes you out on his boat. Hurry, or I eat your festival bun!','Pip [shock]: Not the bun! I’m coming!');
   /* Mira dashes back out */
-  moveTo(M_,RX+3.2,RZ-2.7,4.5).then(()=>{M_.g.visible=false;sfx('door',.5)});
+  moveTo(M_,RX,RZ+2.8,4.5).then(()=>{M_.g.visible=false;sfx('door',.5)});
   /* swings round to the edge of the bed and lets his legs hang */
   S.lie=null;rig.body.rotation.x=0;const px=hero.position.x,pz=hero.position.z,py=hero.position.y,ex=RX-2.52,ez=RZ-1.95;S.lie=()=>{rig.body.rotation.x=S.lieX};
   pose({ax:.42,ay:.42,az:-.05});
@@ -3525,7 +3529,7 @@ async function wakeV2(){
   S.poseFn=()=>{setArm(armR,[-.2,1.0,.25])};await wait(.35);if(ROOMX.cap)ROOMX.cap.visible=false;rig.hat.visible=true;sfx('hup',.4,0,1.4);S.poseFn=null;await wait(.25);
   await moveTo(HP,RX+1.75,RZ-1.55,2.4); /* step clear of the wardrobe: the spot by the cap stand is solid, and he couldn't walk out of it */
   look(HP,RX+1.75,RZ+3);S.cheer=1.0;await wait(.6);
-  S.near=false;Q.g.visible=false;S.lie=null;S.knee=0;S.rub=false;eyesShut(false);camTo(null);S.cut=false;uiCut(false);S.goalText='Head outside to the festival. The door is behind you.';hud();
+  S.near=false;Q.g.visible=false;S.lie=null;S.knee=0;S.rub=false;eyesShut(false);camTo(null);S.cut=false;uiCut(false);S.goalText='Head outside to the festival. The door is at the bottom of the room.';hud();
   await until(()=>S.exitRoom||S.skip)}
 
 function festCast(){
