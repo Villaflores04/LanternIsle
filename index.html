@@ -2516,9 +2516,37 @@ function tone(f,d,type,vol){if(muted||!ac)return;if(type[0]==='w')return woodTon
   if(type==='flute'){const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=5.2;lg.gain.value=f*.012;lfo.connect(lg).connect(o.frequency);lfo.start(t+.15);lfo.stop(t+d+.05);const o2=ac.createOscillator(),g2=ac.createGain();o2.frequency.value=f*2;g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(vol*VOL.m*.5,t+.12);g2.gain.exponentialRampToValueAtTime(.00008,t+d);o2.connect(g2).connect(ac.destination);o2.start(t);o2.stop(t+d+.05)}g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*VOL.m*3.2+.00001,t+(type==='flute'?.12:.05));g.gain.exponentialRampToValueAtTime(.00008,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}
 let th=null,thi=0,thT=0;
 let thArea=null,thName=null,BOSSM=false;
-function playTheme(n,area){if(BOSSM&&n&&!/boss/.test(n))return;if(n&&n===thName&&!!area===!!thArea)return;thArea=area?n:null;thName=n;clearInterval(thT);th=n?THEMES[n]:null;thi=0;if(!th)return;const T0=th;
-  const step=()=>{const i=thi++;if(T0.tr){for(const t of T0.tr){const s=t.seq[i%t.seq.length];if(!s)continue;if(t.drum)drum(s,t.vol);else(Array.isArray(s)?s:[s]).forEach(m=>m&&tone(mf(m),t.dur,t.type,t.vol))}}else{const s=T0.seq[i%T0.seq.length];if(s&&s.length)s.forEach(m=>tone(mf(m),T0.dur,T0.type,T0.vol))}};
-  step();thT=setInterval(step,60000/T0.bpm/2)}
+/* Music is rendered a few seconds ahead into audio buffers (off the main thread) and played on the audio clock, so a busy frame can't delay a note.
+   A change of song fades the old one out, pauses, then fades the new one in. */
+const MUS={p:null,cache:new Map(),busy:false,quiet:0},MRATE=32000,MFADE=.35,MGAP=1;
+function renderMusic(T0,from,to){const sd=30/T0.bpm,tail=Math.max(...(T0.tr||[T0]).map(t=>t.dur||.3))+2.6;
+  const off=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,Math.ceil(((to-from)*sd+tail)*MRATE),MRATE);
+  let now=0;const fake=new Proxy(off,{get:(o,k)=>{if(k==='currentTime')return now;const x=o[k];return typeof x==='function'?x.bind(o):x}});
+  const live=[ac,WD,VOL.m,muted];ac=fake;VOL.m=1;muted=false;  /* the instruments play into the offline context */
+  try{for(let i=from;i<to;i++){now=(i-from)*sd;
+      if(T0.tr){for(const t of T0.tr){const s=t.seq[i%t.seq.length];if(!s)continue;if(t.drum)drum(s,t.vol);else(Array.isArray(s)?s:[s]).forEach(m=>m&&tone(mf(m),t.dur,t.type,t.vol))}}
+      else{const s=T0.seq[i%T0.seq.length];if(s&&s.length)s.forEach(m=>tone(mf(m),T0.dur,T0.type,T0.vol))}}
+  }finally{[ac,WD,VOL.m,muted]=live}
+  return off.startRendering()}
+function musicFeed(){const p=MUS.p;if(!p||!ac)return;const now=ac.currentTime;
+  if(!p.vol){p.vol=ac.createGain();p.fade=ac.createGain();p.fade.gain.value=0;p.fade.connect(p.vol).connect(ac.destination)}
+  p.vol.gain.value=muted?0:VOL.m;
+  const from=Math.floor(p.L*p.k/p.n),to=Math.floor(p.L*(p.k+1)/p.n),buf=p.bufs[p.k];
+  if(!buf){if(!MUS.busy){MUS.busy=true;const k=p.k;renderMusic(p.T0,from,to).then(b=>{p.bufs[k]=b;MUS.busy=false;musicFeed()},()=>{MUS.busy=false})}return}
+  if(p.next!==null&&p.next-now>6)return;
+  if(p.next===null){p.next=Math.max(now+.06,MUS.quiet);p.fade.gain.setValueAtTime(0,p.next);p.fade.gain.linearRampToValueAtTime(1,p.next+.4)}
+  else if(p.next<now)p.next=now+.06;
+  const src=ac.createBufferSource();src.buffer=buf;src.connect(p.fade);src.start(p.next);p.srcs.add(src);src.onended=()=>{p.srcs.delete(src);src.disconnect()};
+  p.next+=(to-from)*30/p.T0.bpm;p.k=(p.k+1)%p.n;musicFeed()}
+function musicStop(){const p=MUS.p;MUS.p=null;if(!p||!p.vol||p.next===null)return;const t=ac.currentTime,g=p.fade.gain;
+  g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+MFADE);p.srcs.forEach(s=>{try{s.stop(t+MFADE+.05)}catch(_){}});
+  MUS.quiet=t+MFADE+MGAP;setTimeout(()=>p.vol.disconnect(),2000)}
+function playTheme(n,area){if(BOSSM&&n&&!/boss/.test(n))return;if(n&&n===thName&&!!area===!!thArea)return;const same=n&&n===thName;thArea=area?n:null;thName=n;if(same)return;
+  clearInterval(thT);musicStop();th=n?THEMES[n]:null;if(!th)return;
+  const gcd=(a,b)=>b?gcd(b,a%b):a,lens=(th.tr||[th]).map(t=>t.seq.length);let L=lens.reduce((a,b)=>a/gcd(a,b)*b);if(L>4000)L=Math.max(...lens);
+  const bufs=MUS.cache.get(n)||[];MUS.cache.delete(n);MUS.cache.set(n,bufs);if(MUS.cache.size>3)MUS.cache.delete(MUS.cache.keys().next().value);  /* keep the last three songs */
+  MUS.p={T0:th,L,n:Math.max(1,Math.ceil(L*30/th.bpm/5)),k:0,bufs,next:null,srcs:new Set()};
+  thT=setInterval(musicFeed,200);musicFeed()}
 let NZ=null;function drum(k,vol){if(muted||!ac)return;const t=ac.currentTime,v=vol*VOL.m*3.2;if(!NZ){NZ=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=NZ.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   if(k==='k'){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);g.gain.setValueAtTime(v*2.2,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2);return}
   const src=ac.createBufferSource();src.buffer=NZ;const f=ac.createBiquadFilter(),g=ac.createGain();f.type=k==='h'?'highpass':'bandpass';f.frequency.value=k==='h'?7000:k==='t'?600:1800;const d=k==='h'?.04:k==='t'?.12:.11;
@@ -2899,7 +2927,7 @@ async function enterDun(){S.cut=true;fade(1);await wait(.5);
 async function exitDun(){S.cut=true;fade(1);await wait(.5);
   S.dun=false;dun.visible=false;mood('dawn');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=0;hero.position.set(OX+22.5,0,4.9);S.face=0;camAt.copy(hero.position);
   playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
-async function bossIntro(){const b=boss;b.started=true;S.cut=true;uiCut(true);camTo(DX+32,13,true);
+async function bossIntro(){const b=boss;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(DX+32,13,true);
   gm[17][24]=gm[18][24]='B';tween(.6,k=>{doorB.position.y=-2.5*(1-ease(k))});sfx('door',.8);
   const v=b.v;v.g.position.set(DX+32,0,13);v.g.visible=true;v.g.scale.setScalar(.01);flash('#c9a0ff');sfx('boom',.7);
   await tween(.7,k=>v.g.scale.setScalar(1.5*ease(k)+.001));turn(v,0,1);
@@ -3067,7 +3095,7 @@ async function enterCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=2;cel.visible=true;mood('cellar');hero.position.set(CX+21.5,0,33.3);S.face=Math.PI;camAt.set(CX+21.5,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
 async function exitCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=0;cel.visible=false;mood('grey');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(19.5,0,21.7);S.face=0;camAt.copy(hero.position);playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
-async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);camTo(CX+37.5,7,true);
+async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CX+37.5,7,true);
   gc[16][38]=gc[16][39]='B';tween(.6,k=>{doorK.position.y=-2.5*(1-ease(k))});sfx('door',.8);
   const vey=mkVeyra(CX+36.4,3.6),mira=mkMira(CX+38.8,2.9);look(vey,CX+37.5,12);turn(mira,0,1);
   const heart=new T.Mesh(new T.CircleGeometry(1.5,36),new T.MeshBasicMaterial({color:0x7fe3ff,transparent:true,opacity:.55,side:T.DoubleSide}));heart.position.set(CX+37.5,1.6,1.25);scene.add(heart);
@@ -3337,7 +3365,7 @@ function oriTick(dt,time){const b=ori;if(b.st==='off'||b.st==='dead')return;
     if(b.t<=0){b.st='idle';b.t=4;b.orbT=1.2;if(b.sails.every(s=>s.used)){b.sails.forEach(s=>{s.used=false;tween(.6,k=>{s.mesh.position.y=.5+2.7*k;s.mesh.rotation.x=.9*(1-k)})});banner('The sails rise again')}}}
   g.visible=!(b.inv>0&&Math.floor(time*20)%2);
   if(b.st==='stun'&&Math.hypot(dx,dz)<1.0&&hero.position.y<.4&&S.inv<=0&&false)hurt(p)}
-async function oriIntro(){const b=ori;b.started=true;S.cut=true;uiCut(true);camTo(CK+17,6,true);
+async function oriIntro(){const b=ori;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CK+17,6,true);
   const v=b.v;v.g.visible=true;v.g.position.set(CK+17,.4,4.6);look(v,hero.position.x,hero.position.z);await wait(.6);
   await say('Oriel [smirk]: So the lamp-boy learned to swim. Vorn sank for less.','Pip [angry]: Where is Mira?','Oriel [calm]: Gone north on the evening tide, past the cliffs. Beyond your little hook, your little sword, and my wreck.');
   await say('Oriel [smirk]: I have dragged forty crews to the bottom of this cove. The sea keeps what I give it.','Pip [angry]: Then I’ll take it back.');
@@ -3630,7 +3658,7 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   const gr=cast(16.6,22.0,{coat:0x3a2f55,hair:0x1b1530,hat:0x1b1530,boot:0x120e1c,scarf:0xef5b4c},1.15);part(gr.rig.head,'ball',0xb8b0c8,0,-.14,.28,.5,.3,.22);
   for(const s of[-1,1]){const e=mesh(gr.rig.head,G.ball,basic(0xffb21e),s*.13,0,.375);e.scale.set(.12,.07,.03)}
   const club=part(gr.rig.arms[1],'cyl',0x5a3a22,0,-.42,.16,.13,.6,.13);club.rotation.x=-.5;if(globalBake)globalBake(gr.g);flash('#c9a0ff');look(gr,hero.position.x,hero.position.z);
-  await say('Grell [smirk]: Oi, festival boy! Want the girl back? Get through Grell first!','Pip [angry]: Then move!');
+  playTheme(null);await say('Grell [smirk]: Oi, festival boy! Want the girl back? Get through Grell first!','Pip [angry]: Then move!');
   uiCut(false);S.cut=false;camTo(null);S.hp=S.maxhp;hud();
   const g={a:gr,hp:6,max:6,st:'idle',t:1.4,inv:0};S.grell=g;bossShow('Grell of the Hollow Hand');$('bossfill').style.width='100%';banner('Grell of the Hollow Hand');playTheme('train');
   S.goalText='Beat Grell! Guard when he raises his club, then strike.';hud();
@@ -4393,7 +4421,7 @@ function grlTick(dt,time){const b=grl;if(b.st==='off'||b.st==='dead')return;
   else if(b.st==='recover'){arm.rotation.x*=.9;if(b.t<=0){b.st='idle';b.t=b.p2?1.2:1.8}}
   else if(b.st==='stun'){p.y=0;if(b.t<=0){b.st='idle';b.t=1.6;v.rig.body.rotation.x=0}}
   g.visible=!(b.inv>0&&Math.floor(time*20)%2)}
-async function grlIntro(){const b=grl;b.started=true;S.cut=true;uiCut(true);camTo(FX+20.5,5,true);const v=b.v;v.g.visible=true;v.g.position.set(FX+20.5,0,5);look(v,hero.position.x,hero.position.z);await wait(.6);
+async function grlIntro(){const b=grl;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(FX+20.5,5,true);const v=b.v;v.g.visible=true;v.g.position.set(FX+20.5,0,5);look(v,hero.position.x,hero.position.z);await wait(.6);
   await say('Grell [smirk]: Festival boy! Look at Grell now. Iron, head to toe. The lady gave Grell a pretty white stone for his chest, too.','Pip [angry]: That’s a lens shard! Where’s Mira?','Grell [angry]: Behind Grell. Which means through Grell. Which means never.');
   uiCut(false);S.cut=false;camTo(null);grlReset();b.started=true;bossShow('Iron Grell');$('bossfill').style.width='100%';playTheme('train');
   flickerSay('Flicker [calm]: He charges in a straight line, Pip. Get out of the way and let the walls do the work!')}
@@ -4968,7 +4996,7 @@ function mgTick(dt,time){if(mg.st==='off'||mg.st==='dead')return;mg.t-=dt;mg.inv
   else if(mg.st==='sink'){mgPose(-3*(1-mg.t/.8),0);mg.jaw.rotation.x=0;if(mg.t<=.1)mgCool(false);if(mg.t<=0){mg.st='under';mg.t=mg.p2?1.0:1.4}}
   if(mg.st!=='under'&&mg.st!=='slump'&&mg.st!=='lurk'){const h=mg.head.getWorldPosition(new T.Vector3());if(Math.hypot(hero.position.x-h.x,hero.position.z-h.z)<1.2&&hero.position.y<.45)hurt({x:h.x,z:h.z})}
   mg.root.visible=mg.st!=='under'&&mg.st!=='lurk'&&!(mg.inv>0&&Math.floor(time*20)%2)}
-async function mgIntro(){mg.started=true;S.cut=true;uiCut(true);camTo(MX+20,6,true);await wait(.5);atk.shake=.5;sfx('boom',.9);mg.pool=0;mg.root.visible=true;
+async function mgIntro(){mg.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(MX+20,6,true);await wait(.5);atk.shake=.5;sfx('boom',.9);mg.pool=0;mg.root.visible=true;
   await tween(1.2,k=>mgPose(-3+3*k,0));await say('The lava boils. A serpent of black crust and molten veins rises from the pool, the red shard burning in its forehead.','Flicker [shock]: That’s the Cinderwyrm! And the Ember Shard is stuck right in its head!','Pip [angry]: Then I’m taking it back.');
   uiCut(false);S.cut=false;camTo(null);mgReset();mg.started=true;bossShow('Magmor, the Cinderwyrm');$('bossfill').style.width='100%';playTheme('train');hud();flickerSay('Flicker [shock]: It’s pure fire, Pip! Blast it with the Water Gun to cool it down, then hit it!');if(S.water&&S.eqA!=='water'&&S.eqB!=='water'){S.eqB='water';S.grdL=null}}
 async function mgDefeated(){mg.st='dead';clearOrbs();bossHide();S.cut=true;uiCut(true);playTheme('sorrow');const h=mg.head.getWorldPosition(new T.Vector3());camTo(h.x,h.z,true);
@@ -5396,7 +5424,7 @@ async function tourney(){S.cut=true;uiCut(true);S.skip=false;const c=T_C(),W=W6;
   banner('Triple Shot!');F.rig.arms[1].rotation.x=-1.6;for(let i=0;i<3;i++){trailBolt(F.g.position.x,F.g.position.z,L.g.position.x,L.g.position.z+(i-1)*.4,0xfff1b0,.3,1.1,.16);await wait(.12)}
   await wait(.3);banner('Whip Snap!');await whipFX(L,F);spark(F.g.position.x,F.g.position.z,0xffd23d);await flinch(F,1.2,0);cheer();
   await dash(F,c.x+2,c.z-2.6,.25,true);await wait(.3);atk.shake=.7;sfx('boom',.9);flash('#bfe8ff');
-  await say('The ground shakes. Behind the stands, out at sea, the water bulges, then bursts upward in a white column.');
+  playTheme(null);await say('The ground shakes. Behind the stands, out at sea, the water bulges, then bursts upward in a white column.');
   FIGHT.forEach(f=>{f.rig.arms[1].rotation.x=0});FIGHT.clear();S.skip=false;await krakenRise()}
 
 /* ---------- the Kraken: crawls out of the sea, over the sand, into the ring ---------- */
@@ -5683,7 +5711,7 @@ function eyeAnim(dt,time){const k=kr;if(!k.lidU)return;dt=Math.min(dt,.033);
   k.pup.scale.x=Math.min(.34,.13+Math.max(0,k.ev)*.045+(k.st==='stun'?.2:0)+(o<.5?.1:0));
   const glow=o>.85?(.62+Math.sin(time*9)*.18)*(k.st==='eye'||k.st==='rage'?1:.5):0;k.halo.material.opacity=glow*.5;k.ring.material.emissiveIntensity=glow*1.1;k.iris.visible=o>.04;
   const pu=1+Math.min(.07,Math.abs(k.ev)*.015);k.eyeG.scale.set(pu,pu,1)}
-async function krakenRise(){const b=kr,R=b.root,c=T_C(),x=KSEA[0],z0=KSEA[1],z1=KHOME[1];b.started=true;b.gait=null;R.visible=true;R.position.set(x,-4,z0);R.rotation.y=0;/* back to us: it faces the way it will walk */
+async function krakenRise(){playTheme(null);const b=kr,R=b.root,c=T_C(),x=KSEA[0],z0=KSEA[1],z1=KHOME[1];b.started=true;b.gait=null;R.visible=true;R.position.set(x,-4,z0);R.rotation.y=0;/* back to us: it faces the way it will walk */
   b.body.rotation.set(0,0,0);S.cine=true;camTo(x,z0-1.1,true);eyeOpen(0,true);KRM.rise=1.6;
   /* clear its path (the camera is out at sea while this happens) */
   for(const id of['lio','fen']){const w=W6[id];w.g.position.set(TX+WBENCH[id][0],0,WBENCH[id][1])}
@@ -6465,8 +6493,8 @@ function vyRestart(){vySetPhase(vy.ph||1);hero.position.set(LRX,0,LRZ+4.6);S.fac
 async function enterLamp(){S.cut=true;uiCut(true);S.skip=false;fade(1);await wait(.5);TW.f=5;hero.position.set(LRX,0,LRZ+4.8);S.face=Math.PI;camAt.copy(hero.position);mood('tower');
   vyA.g.position.set(LRX,0,LRZ-2.4);vyA.g.rotation.y=0;vyA.g.visible=true;lrMira.g.visible=true;LR.cage.visible=!S.act6done;camTo(LRX,LRZ+1.5,true);fade(0);playTheme('dread');await wait(.8);
   if(S.act6done){vyA.g.visible=false;lrMira.g.visible=false;uiCut(false);S.cut=false;camTo(null);await say('The lamp room is quiet now. The four shards glow softly in the great lens, and the Heart sleeps.');
-    const y=await ask('Echo of the Mist','The Heart remembers the battle. Face an echo of Veyra again?','Fight','Leave');if(!y)return;S.rush=true;vyA.g.visible=true;lrMira.g.visible=false;LR.cage.visible=false;ghostly(vyA,0x8a3aff,.75);bossShow('Echo of Veyra');vySetPhase(1);playTheme('train');return}
-  if(!S.vyMet){S.vyMet=true;await say('Wind howls through the brass ribs of the lamp room. In the middle, where the great lens should be, a violet crystal beats like a heart.','Mira [shock]: Pip!','Veyra [calm]: You came. Of course you came. Elen always said the brave ones are the stubborn ones.',
+    const y=await ask('Echo of the Mist','The Heart remembers the battle. Face an echo of Veyra again?','Fight','Leave');if(!y)return;playTheme(null);S.rush=true;vyA.g.visible=true;lrMira.g.visible=false;LR.cage.visible=false;ghostly(vyA,0x8a3aff,.75);bossShow('Echo of Veyra');vySetPhase(1);playTheme('train');return}
+  playTheme(null);if(!S.vyMet){S.vyMet=true;await say('Wind howls through the brass ribs of the lamp room. In the middle, where the great lens should be, a violet crystal beats like a heart.','Mira [shock]: Pip!','Veyra [calm]: You came. Of course you came. Elen always said the brave ones are the stubborn ones.',
     'Veyra [sad]: Give me the shards, Pip. Let the Heart wake. Everyone the mist ever took... Corrin, Elen, all of them. They can come home.','Pip [calm]: Mira says it’s eating her light. That isn’t bringing anyone home.','Veyra [angry]: Then I will take them from you.')}
   else await say('Veyra [angry]: Again? Then again, little lamplighter.');
   uiCut(false);S.cut=false;camTo(null);bossShow('Veyra, Keeper of the Mist');vySetPhase(S.vyPh||1);playTheme('train');
@@ -6722,7 +6750,7 @@ function tipCheck(){if(tipCheck.on&&(S.cut||!$('talk').hidden))hideTip();if(!S.p
 
 /* ---------- post-game: Kaito's rematch in the Tide Cup ring ---------- */
 const kd={on:false,hp:8,max:8,st:'walk',t:1,inv:0,dir:[0,1]};
-async function kaitoDuel(){const K=W6.kaito.a||W6.kaito;const a=K.g?K:K.a;S.cut=true;uiCut(true);S.skip=false;const c=[TX+ARC[0],ARC[1]];
+async function kaitoDuel(){const K=W6.kaito.a||W6.kaito;const a=K.g?K:K.a;S.cut=true;uiCut(true);playTheme(null);S.skip=false;const c=[TX+ARC[0],ARC[1]];
   hero.position.set(c[0],0,c[1]+2.6);S.face=Math.PI;a.g.visible=true;a.g.position.set(c[0],0,c[1]-2.4);a.g.rotation.y=0;camTo(c[0],c[1],true);await wait(.5);
   await say('Kaito [calm]: The Lamplighter returns. I said you would fight me one day.','Kaito [smirk]: No Kraken to save you this time. Ready?','Oru [smirk]: A SPECIAL EXHIBITION MATCH! KAITO OF THE SPEAR VERSUS PIP THE LAMPLIGHTER!');
   uiCut(false);S.cut=false;camTo(null);kd.on=true;kd.a=a;kd.hp=kd.max;kd.st='walk';kd.t=1.2;bossShow('Kaito of the Spear');$('bossfill').style.width='100%';playTheme('train')}
