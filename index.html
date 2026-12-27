@@ -1461,7 +1461,7 @@ function animateHero(time){
 /* ---------- designed models (models/*.glb) ----------
    The built-in figure stays as the invisible "puppet": the story keeps walking, turning and posing it, and the model follows.
    Each moving part is merged into one vertex-coloured mesh so a character costs a few draw calls, not dozens. ?oldmodels shows the built-in figures. */
-const MDL={on:!!T.GLTFLoader&&!/[?&]oldmodels\b/.test(location.search),buf:{},cast:[]};
+const MDL={on:!!T.GLTFLoader&&!/[?&]oldmodels\b/.test(location.search),buf:{},cast:[],foes:[]};
 function mdlFetch(name){return MDL.buf[name]||(MDL.buf[name]=fetch('models/'+name+'.glb').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}))}
 function mdlParse(name){return mdlFetch(name).then(b=>new Promise((ok,no)=>new T.GLTFLoader().parse(b,'',ok,no)))}
 const mdlLit=skinned=>grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.02,skinning:!!skinned}));
@@ -1502,28 +1502,55 @@ function mdlRig(res,Name){const root=res.scene,found={};
   res.animations.push(
     clip('idle',2.8,{Head:a=>[Math.sin(a)*.035,Math.sin(a+1.7)*.07,Math.sin(a)*.02],Arm_L:a=>[Math.sin(a)*.05,0,-Math.sin(a)*.03],Arm_R:a=>[Math.sin(a)*.05,0,Math.sin(a)*.03],Leg_L:()=>[0,0,0],Leg_R:()=>[0,0,0]}),
     clip('walk',.64,{Head:a=>[Math.cos(a*2)*.04,0,Math.sin(a)*.04],Arm_L:a=>[Math.sin(a)*.55,0,0],Arm_R:a=>[-Math.sin(a)*.55,0,0],Leg_L:a=>[-Math.sin(a)*.6,0,0],Leg_R:a=>[Math.sin(a)*.6,0,0]}))}
-/* a one-piece model: sort its separate shapes into head, arms, legs and body by where they sit */
-function mdlSplit(root,Name){root.updateMatrixWorld(true);const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
-  /* child models are built small: shrink the cut lines and joints with them */
-  const top=new T.Box3().setFromObject(root).max.y,h=top<1.2?top/1.4:1,shafts=[];
-  const node=(k,parent,x,y)=>{const n=new T.Group();n.name=Name+'_'+k;n.position.set(x,y,0);parent.add(n);return n};
-  const body=node('Body',root,0,0),part={Body:body};for(const k in MDL_JOINT)part[k]=node(k,body,MDL_JOINT[k][0]*h,MDL_JOINT[k][1]*h);
-  const boxesOf=[];
+/* cut a one-piece model into moving parts. parts: {name:[x,y,z of its joint, parent part]}; sorter sees every separate shape's box and answers which part each belongs to (null = drop it) */
+function mdlCut(root,parts,sorter,prefix,rest){root.updateMatrixWorld(true);const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+  const made={};for(const k in parts){const[x,y,z,up]=parts[k],n=new T.Group(),u=up?parts[up]:[0,0,0];n.name=prefix+k;n.position.set(x-u[0],y-u[1],z-u[2]);(up?made[up]:root).add(n);made[k]=n}
+  const cut=[],all=[];
   for(const o of meshes){const geo=o.geometry.clone().applyMatrix4(o.matrixWorld),P=geo.attributes.position,I=geo.index?geo.index.array:[...Array(P.count).keys()];
     const ids={},weld=[],par=[];for(let i=0;i<P.count;i++){const k=P.getX(i).toFixed(4)+','+P.getY(i).toFixed(4)+','+P.getZ(i).toFixed(4);weld[i]=k in ids?ids[k]:(ids[k]=par.push(par.length)-1)}
     const find=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};for(let t=0;t<I.length;t+=3){const a=find(weld[I[t]]);par[find(weld[I[t+1]])]=a;par[find(weld[I[t+2]])]=a}
     const boxes={},p=new T.Vector3();for(let i=0;i<P.count;i++){const c=find(weld[i]);(boxes[c]||(boxes[c]=new T.Box3())).expandByPoint(p.fromBufferAttribute(P,i))}
-    boxesOf.push({o,geo,I,weld,find,boxes})}
-  const at=b=>({x:(b.min.x+b.max.x)/2/h,y:(b.min.y+b.max.y)/2/h,w:(b.max.x-b.min.x)/h,t:(b.max.y-b.min.y)/h});
-  /* long thin poles held at the side (spear, staff, rod): they and whatever tops them belong to that arm */
-  for(const{boxes}of boxesOf)for(const c in boxes){const q=at(boxes[c]);if(Math.abs(q.x)>.33&&q.w<.1&&q.t>.5)shafts.push(q.x)}
-  for(const{o,geo,I,weld,find,boxes}of boxesOf){const kind={},lists={};
-    for(const c in boxes){const{x,y,w,t}=at(boxes[c]),side=x<0?'_L':'_R',ear=y>.85&&y<1.15&&w<.2&&t<.25,held=!ear&&Math.abs(x)>.3&&shafts.some(sx=>Math.abs(sx-x)<.12);
-      kind[c]=Name==='Juggler'&&y>1.15&&Math.abs(x)>.4&&w<.2?null /* juggling balls: the game throws its own */:held?'Arm'+side:boxes[c].max.y/h<.34&&Math.abs(x)>.06&&w<.3?'Leg'+side:Math.abs(x)>.23&&y>.25&&y<.72?'Arm'+side:y>.78?'Head':'Body'}
-    for(let t=0;t<I.length;t+=3){const k=kind[find(weld[I[t]])];if(k)(lists[k]||(lists[k]=[])).push(I[t],I[t+1],I[t+2])}
+    for(const c in boxes)all.push(boxes[c]);cut.push({o,geo,I,weld,find,boxes})}
+  const sort=sorter(all);
+  for(const{o,geo,I,weld,find,boxes}of cut){const kind={},lists={};for(const c in boxes){const k=sort(boxes[c]);kind[c]=k===undefined?rest:k}
+    for(let t=0;t<I.length;t+=3){const k=kind[find(weld[I[t]])];if(k!==null)(lists[k]||(lists[k]=[])).push(I[t],I[t+1],I[t+2])}
     for(const k in lists){const g=new T.BufferGeometry();for(const n of['position','normal','color'])if(geo.attributes[n])g.setAttribute(n,geo.attributes[n]);g.setIndex(lists[k]);
-      const piece=g.toNonIndexed(),j=MDL_JOINT[k];if(j)piece.translate(-j[0]*h,-j[1]*h,0);part[k].add(new T.Mesh(piece,o.material))}
+      const piece=g.toNonIndexed(),j=parts[k];if(j)piece.translate(-j[0],-j[1],-j[2]);(made[k]||root).add(new T.Mesh(piece,o.material))}
     o.parent.remove(o)}}
+/* a one-piece person: head, arms, legs and body, sorted by where each shape sits */
+function mdlSplit(root,Name){
+  /* child models are built small: shrink the cut lines and joints with them */
+  const top=new T.Box3().setFromObject(root).max.y,h=top<1.2?top/1.4:1,parts={Body:[0,0,0]};
+  for(const k in MDL_JOINT)parts[k]=[MDL_JOINT[k][0]*h,MDL_JOINT[k][1]*h,0,'Body'];
+  const at=b=>({x:(b.min.x+b.max.x)/2/h,y:(b.min.y+b.max.y)/2/h,w:(b.max.x-b.min.x)/h,t:(b.max.y-b.min.y)/h});
+  mdlCut(root,parts,all=>{
+    /* long thin poles held at the side (spear, staff, rod): they and whatever tops them belong to that arm */
+    const shafts=all.map(at).filter(q=>Math.abs(q.x)>.33&&q.w<.1&&q.t>.5).map(q=>q.x);
+    return b=>{const{x,y,w,t}=at(b),side=x<0?'_L':'_R',ear=y>.85&&y<1.15&&w<.2&&t<.25,held=!ear&&Math.abs(x)>.3&&shafts.some(sx=>Math.abs(sx-x)<.12);
+      return Name==='Juggler'&&y>1.15&&Math.abs(x)>.4&&w<.2?null /* juggling balls: the game throws its own */:held?'Arm'+side:b.max.y/h<.34&&Math.abs(x)>.06&&w<.3?'Leg'+side:Math.abs(x)>.23&&y>.25&&y<.72?'Arm'+side:y>.78?'Head':'Body'}},Name+'_','Body')}
+/* ---------- creatures: cut at the joints the built-in puppet already moves, then copy its movements across ---------- */
+const mdlMid=b=>[(b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2];
+const MDL_FOE={
+  crab:{file:'enemy_crab',
+    parts:(()=>{const q={};[-1,1].forEach((s,n)=>{[-.21,-.06,.09].forEach((z,i)=>q['leg'+(n*3+i)]=[s*.4,.29,z]);q['claw'+n]=[s*.4,.32,.15];q['top'+n]=[s*.48,.4,.38,'claw'+n];q['low'+n]=[s*.48,.35,.38,'claw'+n]});return q})(),
+    sort:b=>{const[x,y,z]=mdlMid(b),n=x<0?0:1;if(Math.abs(x)>.36&&y<.34&&z<.14)return'leg'+(n*3+(z<-.13?0:z<.02?1:2));if(Math.abs(x)>.33&&z>.14&&y<.52)return(z>.38?(y>.4?'top':'low'):'claw')+n},
+    drive:(e,P)=>{for(let i=0;i<6;i++)P['leg'+i].rotation.z=e.A.legs[i].rotation.z;e.A.claws.forEach((c,n)=>{P['claw'+n].rotation.x=c.claw.rotation.x;P['top'+n].rotation.x=c.top.rotation.x;P['low'+n].rotation.x=c.low.rotation.x})}},
+  blob:{file:'jelly_blob'},
+  slime:{file:'magma_slime',fit:(e,root)=>{if(e.mini)root.scale.setScalar(.6)}},
+  bat:{file:'ember_bat',parts:{wing0:[-.17,.47,0],wing1:[.17,.47,0]},sort:b=>{const x=mdlMid(b)[0];if(Math.abs(x)>.17)return'wing'+(x<0?0:1)},
+    fit:(e,root)=>root.position.y=-.45,drive:(e,P)=>e.wings.forEach((w,i)=>P['wing'+i].rotation.z=w.rotation.z)},
+  beetle:{file:'cinder_beetle',
+    parts:(()=>{const q={};[-.38,-.1,.2].forEach((z,i)=>[-1,1].forEach((s,n)=>q['leg'+(i*2+n)]=[s*.36,.26,z]));return q})(),
+    sort:b=>{const[x,y,z]=mdlMid(b);if(Math.abs(x)>.3&&y<.33)return'leg'+((z<-.24?0:z<.05?1:2)*2+(x<0?0:1))},
+    drive:(e,P)=>{for(let i=0;i<6;i++)P['leg'+i].rotation.x=e.legs[i].rotation.x}},
+  wisp:{file:'grief_wisp',drive:(e,P,time,root)=>{root.position.y=.1+Math.sin(time*3)*.08;root.scale.set(1-Math.sin(time*6)*.03,1+Math.sin(time*6)*.07,1-Math.sin(time*6)*.03)}}};
+function dressFoe(e,host,kind){if(!MDL.on)return;const F=MDL_FOE[kind],parts=F.parts||{};
+  (MDL.buf['#'+F.file]||(MDL.buf['#'+F.file]=mdlParse(F.file).then(res=>{if(F.parts)mdlCut(res.scene,parts,()=>F.sort,'c_','body');mdlMerge(res.scene,[],Object.keys(parts).map(k=>'c_'+k));return res}))).then(res=>{
+    const root=res.scene.clone(),P={};for(const k in parts)P[k]=root.getObjectByName('c_'+k);
+    const old=host.children.filter(c=>c!==e.crust);host.add(root);old.forEach(c=>c.visible=false);
+    if(e.tw!==undefined)root.traverse(o=>{if(o.isMesh)o.material=shadeMat}); /* the tower's shade-blobs keep their dark glow */
+    if(F.fit)F.fit(e,root);if(F.drive)MDL.foes.push({e,F,P,root})}).catch(err=>console.warn('models/'+F.file+'.glb not used:',err))}
+function foeTick(time){for(const f of MDL.foes)if(f.e.g.visible)f.F.drive(f.e,f.P,time,f.root)}
 function dressAs(g,r,name){if(!MDL.on)return;const who={g,r,name,m:null};MDL.cast.push(who);
   (MDL.buf['#'+name]||(MDL.buf['#'+name]=mdlParse(name).then(res=>{if(!res.animations.length)mdlRig(res,name[0].toUpperCase()+name.slice(1));mdlMerge(res.scene,res.animations,[name[0].toUpperCase()+name.slice(1)+'_Sword_mesh',name[0].toUpperCase()+name.slice(1)+'_Shield_mesh']);return res}))).then(res=>{
     const root=res.scene.clone(),Name=name[0].toUpperCase()+name.slice(1),get=n=>root.getObjectByName(n),mixer=new T.AnimationMixer(root),act={};
@@ -1538,8 +1565,10 @@ function dressAs(g,r,name){if(!MDL.on)return;const who={g,r,name,m:null};MDL.cas
     mixer.update(who.m.ph);r.body.add(root)}).catch(e=>console.warn('models/'+name+'.glb not used:',e))}
 const MDL_CHILD={pia:1,tavi:1,nim:1,osk:1};
 const _mq=new T.Quaternion(),_me=new T.Euler();
-function charTick(dt){for(const c of MDL.cast){const M=c.m;if(!M)continue;const G=c.g.g,r=c.r;
-    if(!M.ready){M.ready=true;let ghost=null;r.body.traverse(o=>{if(o.isMesh&&o.material.transparent&&!o.userData.keep&&(o.material.opacity<1||o.material.emissiveIntensity<1))ghost=ghost||o.material});
+function charTick(dt){foeTick(performance.now()/1000);for(const c of MDL.cast){const M=c.m;if(!M)continue;const G=c.g.g,r=c.r;
+    if(!M.ready){M.ready=true;
+      /* a ghost has every part see-through; one see-through detail (beard stubble) doesn't make one */
+      let all=0,thin=[];r.body.traverse(o=>{if(o.isMesh&&o!==r.hat){all++;if(o.material.transparent)thin.push(o.material)}});const ghost=thin.length>all/2?thin[0]:null;
       if(ghost){M.ghost=ghost;M.mats=[];M.root.traverse(o=>{if(o.isMesh){const m=o.material=o.material.clone();m.transparent=true;M.mats.push(m);if(ghost.emissive&&m.emissive&&ghost.emissive.getHex()){m.emissive.copy(ghost.emissive);m.emissiveIntensity=ghost.emissiveIntensity}}})}}
     if(M.ghost)for(const m of M.mats)m.opacity=M.ghost.opacity;
     for(const o of r.body.children)if(o!==M.root)o.visible=false; /* the puppet, and anything pinned to it, stays hidden */
@@ -1590,7 +1619,7 @@ function enemy(x,z,type){const g=group(x,z),big=type==='boss',body=new T.Group()
       for(const[px,py,pz]of[[-.42,.54,-.2],[.4,.56,-.05],[.05,.66,-.33]]){part(body,'cone',0xd9d2c2,px,py,pz,.16,.14,.16);part(body,'ball',0x6d675c,px,py+.07,pz,.06,.03,.06)}}}
   if(big)g.scale.setScalar(2);
   charShade(g);
-  enemies.push({g,body,A,type,die:0,home:[x,z],hp:big?6:type==='crab'?2:1,max:big?6:type==='crab'?2:1,r:big?.8:.4,hurt:0,t:rnd()*6,dx:0,dz:0,kx:0,kz:0,dead:false})}
+  enemies.push({g,body,A,type,die:0,home:[x,z],hp:big?6:type==='crab'?2:1,max:big?6:type==='crab'?2:1,r:big?.8:.4,hurt:0,t:rnd()*6,dx:0,dz:0,kx:0,kz:0,dead:false});if(type!=='boss')dressFoe(enemies[enemies.length-1],body,type)}
 
 
 enemy(OX+23,9,'crab');enemy(OX+6,6,'blob');
@@ -2641,8 +2670,8 @@ const base={boot:0x3a2c22,band:0x222222,scarf:0x666666,hat:0x333333};
 const NPCS=[],MDL_COAT={0xd96a8a:'mira',0x7b8591:'garrick',0x6a5acd:'tomas',
   0x8a6b4f:'marn',0x6a8a3a:'bram',0x5a7a4a:'hazel',0x3a4a5a:'torv',0x4a5a6a:'ilse',0x5a6a7a:'maela',0x6a3a8a:'sefa',0x2f6c88:'rhea',0xd9b26a:'osk',0x6a2a1a:'ondra',0x3a5a5a:'maddi',
   0xb5533f:'nim',0x7a4a5a:'brisa',0x5a4a3a:'hask',0x4a4a3a:'corr',0x7a5a3a:'tavi',0x2f8ac8:'nalu',0x3a4a6a:'kaito',0x2a3a5a:'seren',0x6a4a2a:'brakka',0xd86a2a:'lio',0x8a1a2a:'mirelle',0x3a6a2a:'fen',
-  0x2a5a6a:'oru',0xef5b4c:'pia',0x3aa87a:'old_fisher',0xc8a02a:'stall_keeper',0x8fb8e8:'elen',0x4a6a8a:'dov',0xc9a03d:'pell',0x6a9a8a:'ada',0x5a4030:'brannoc',0x7a3a5a:'wenna',0xe8b23a:'juggler',0x4a1d78:'veyra'};
-function cast(x,z,o,sc=1){const g=group(x,z),r=person(g,Object.assign({},base,o));NPCS.push({g,rig:r,ph:Math.random()*6});g.scale.setScalar(sc);if(o.nohat)r.hat.visible=false;const a={g,rig:r,sc},who=o.plain?null:MDL_COAT[o.coat];if(who)dressAs(a,r,who);return a}
+  0x2a5a6a:'oru',0xef5b4c:'pia',0x3aa87a:'old_fisher',0xc8a02a:'stall_keeper',0x8fb8e8:'elen',0x2b2240:'hand_grunt',0x4a6a8a:'dov',0xc9a03d:'pell',0x6a9a8a:'ada',0x5a4030:'brannoc',0x7a3a5a:'wenna',0xe8b23a:'juggler',0x4a1d78:'veyra'};
+function cast(x,z,o,sc=1){const g=group(x,z),r=person(g,Object.assign({},base,o));NPCS.push({g,rig:r,ph:Math.random()*6});g.scale.setScalar(sc);if(o.nohat)r.hat.visible=false;const a={g,rig:r,sc},who=o.plain?null:o.model||MDL_COAT[o.coat];if(who)dressAs(a,r,who);return a}
 const basic=c=>new T.MeshBasicMaterial({color:c});
 function staff(a){const g=new T.Group();g.position.set(.52,0,.12);a.g.add(g);part(g,'cyl',0x2a1e18,0,.95,0,.06,1.9,.06);const o=mesh(g,G.ball,basic(0xb06bff),0,2.0,0);o.scale.set(.26,.26,.26);part(g,'cone',0x3a2c40,0,1.84,0,.2,.2,.2);a.orb=o}
 const slump=a=>{a.rig.head.rotation.x=.55;a.rig.body.rotation.x=.12};
@@ -4160,7 +4189,7 @@ const MEM=[{id:'mem1',x:18.9,z:22.3,ghosts:gV,lines:['Twenty years ago. The Lant
   {id:'mem3',x:SX+12.5,z:27.0,ghosts:gS,lines:['Twenty years ago. The old pier, the night the mist came back.','Tomas [sad]: There must be another way, Elen. Let the lamp hold a little longer.','Elen [sad]: The lamp is failing, Tomas. Something has to go into the light, or the mist takes the whole isle.','Elen [calm]: Look after Garrick. Look after Mira. And Tomas... don’t tell them why.','Pip [sad]: Tomas was there. He knew, all this time.']}];
 /* grief-shape: hunts anyone who stays too long */
 {const w=new T.Group();const b=new T.Mesh(G.ball,new T.MeshBasicMaterial({color:0x140a1c,transparent:true,opacity:.85}));b.scale.set(.9,1.2,.9);b.position.y=.8;w.add(b);
-  for(const s of[-1,1]){const e=new T.Mesh(G.dot,basic(0xff5a7a));e.scale.setScalar(.12);e.position.set(s*.16,1.05,.4);w.add(e)}w.visible=false;scene.add(w);ECHO.wisp=w}
+  for(const s of[-1,1]){const e=new T.Mesh(G.dot,basic(0xff5a7a));e.scale.setScalar(.12);e.position.set(s*.16,1.05,.4);w.add(e)}w.visible=false;scene.add(w);ECHO.wisp=w;dressFoe({g:w},w,'wisp')}
 /* echo collision: old bridge and pier are solid ground there; Bram's planks are not there yet */
 function echoCell(x,z,r){const inside=(x0,x1,z0,z1)=>x-r>=x0&&x+r<=x1&&z-r>=z0&&z+r<=z1,touch=(x0,x1,z0,z1)=>x+r>x0&&x-r<x1&&z+r>z0&&z-r<z1;
   if(inside(bx+.5,bx+2.5,12.6,16.8))return false;if(inside(SX+11.5,SX+13.5,21.5,29.2))return false;if(S.webOn&&inside(SX+15.4,SX+17.6,15.6,25.2))return false;
@@ -4337,7 +4366,7 @@ const fCell=new T.Group();fCell.position.set(FX+20.5,0,1.1);fort.add(fCell);for(
 if(globalBake)globalBake(fort);
 /* ---- the Hand's soldiers: clubbers that wind up and swing, archers that keep their distance and shoot ---- */
 const FGR=[];
-function fSoldier(gx,gz,kind){const x=FX+gx+.5,z=gz+.5,a=cast(x,z,{coat:kind==='archer'?0x3a2f55:0x2b2240,hair:0x1b1530,hat:0x1b1530,boot:0x120e1c,scarf:kind==='archer'?0xc08bff:0x3a2f55});
+function fSoldier(gx,gz,kind){const x=FX+gx+.5,z=gz+.5,a=cast(x,z,{model:kind==='archer'?'hand_archer':'hand_grunt',coat:kind==='archer'?0x3a2f55:0x2b2240,hair:0x1b1530,hat:0x1b1530,boot:0x120e1c,scarf:kind==='archer'?0xc08bff:0x3a2f55});
   part(a.rig.head,'ball',0xb8b0c8,0,-.14,.28,.5,.3,.22);for(const s of[-1,1]){const e=mesh(a.rig.head,G.ball,basic(0xc7ff4a),s*.13,0,.375);e.scale.set(.12,.07,.03)}
   if(kind==='archer'){const b=mesh(a.rig.arms[1],new T.TorusGeometry(.32,.03,5,12,Math.PI),0x5a3a22,0,-.45,.18);b.rotation.y=Math.PI/2}else{const c=part(a.rig.arms[1],'cyl',0x5a3a22,0,-.42,.16,.12,.55,.12);c.rotation.x=-.5}
   if(globalBake)globalBake(a.g);a.g.visible=false;const s={a,kind,home:[x,z],hp:kind==='archer'?2:3,st:'idle',t:1+Math.random(),inv:0,dead:false,die:0};FGR.push(s);return s}
@@ -5076,7 +5105,7 @@ function mkVolc(kind,x,z,zone,mini){const g=new T.Group();g.position.set(x,0,z);
     for(let i=0;i<5;i++)part(body,'box',0xff6a2a,Math.sin(i*1.3)*.2,.62,-.3+i*.15,.05,.02,.14);part(body,'box',0x1a1416,0,.5,0,.03,.1,.9);
     part(body,'ball',0x3a2a2a,0,.28,.52,.34,.26,.26);part(body,'cone',0xff8a3a,0,.42,.68,.08,.32,.08).rotation.x=1.1;for(const sx of[-.1,.1])mesh(body,G.ball,new T.MeshBasicMaterial({color:0xffd23d}),sx,.34,.68).scale.set(.05,.05,.03);
     e.legs=[];for(let i=0;i<3;i++)for(const sx of[-1,1]){const l=part(body,'box',0x1a1416,sx*.42,.12,-.25+i*.25,.3,.05,.05);l.rotation.z=sx*.4;e.legs.push(l)}e.hp=4}
-  e.max=e.hp;if(globalBake)globalBake(g);e.cool=0;const cm=new T.Mesh(G.lo,new T.MeshStandardMaterial({color:0x8a8480,roughness:.9,flatShading:true,transparent:true,opacity:.85}));if(kind==='slime')cm.scale.set(mini?.55:.9,mini?.4:.65,mini?.55:.9),cm.position.y=mini?.2:.32;else if(kind==='bat')cm.scale.set(.42,.36,.36);else cm.scale.set(.86,.5,1.08),cm.position.y=.34;body.add(cm);cm.visible=false;e.crust=cm;g.visible=false;VOLC.push(e);return e}
+  e.max=e.hp;if(globalBake)globalBake(g);e.cool=0;const cm=new T.Mesh(G.lo,new T.MeshStandardMaterial({color:0x8a8480,roughness:.9,flatShading:true,transparent:true,opacity:.85}));if(kind==='slime')cm.scale.set(mini?.55:.9,mini?.4:.65,mini?.55:.9),cm.position.y=mini?.2:.32;else if(kind==='bat')cm.scale.set(.42,.36,.36);else cm.scale.set(.86,.5,1.08),cm.position.y=.34;body.add(cm);cm.visible=false;e.crust=cm;g.visible=false;VOLC.push(e);dressFoe(e,body,kind);return e}
 const volcZoneOn=z=>z==='mine'?S.dun===5:z==='scorch'?inScorch():(!S.dun&&!S.inside&&!S.room&&hero.position.x>=QX-10&&hero.position.x<QX+90);
 /* the mines and the hills of Cinderreach */
 [[5,26,'beetle'],[7,30,'slime'],[4,29,'slime'],[16,31,'slime'],[24,25,'bat'],[20,28,'beetle'],[31,32,'beetle'],[37,29,'bat'],[13,24,'bat'],[34,30,'slime']].forEach(([x,z,k])=>mkVolc(k,MX+x+.5,z+.5,'mine'));
