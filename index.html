@@ -1491,8 +1491,33 @@ function mdlJoin(geos){const out=new T.BufferGeometry();for(const name of['posit
     out.setAttribute(name,name==='skinIndex'?new T.Uint16BufferAttribute(all,size):new T.Float32BufferAttribute(all,size))}
   return out}
 /* people: the clips idle and walk, plus whatever the game does to the puppet's arms and head */
+/* models that came without animation: give their joints the usual names, then write idle and walk clips for them */
+const MDL_JOINT={Arm_L:[-.22,.64],Arm_R:[.22,.64],Head:[0,1.04],Leg_L:[-.13,.3],Leg_R:[.13,.3]};
+function mdlRig(res,Name){const root=res.scene,found={};
+  root.traverse(o=>{for(const k in MDL_JOINT)if(!found[k]&&new RegExp('(^|_)'+k+'$','i').test(o.name))found[k]=o});
+  for(const k in found)found[k].name=Name+'_'+k;
+  if(!found.Head)mdlSplit(root,Name);
+  const clip=(name,dur,poses)=>{const times=[...Array(9).keys()].map(i=>i/8*dur),q=new T.Quaternion(),e=new T.Euler();
+    return new T.AnimationClip(name,dur,Object.keys(poses).filter(k=>root.getObjectByName(Name+'_'+k)).map(k=>{const v=[];for(const t of times){e.set(...poses[k](t/dur*Math.PI*2));q.setFromEuler(e).toArray(v,v.length)}return new T.QuaternionKeyframeTrack(Name+'_'+k+'.quaternion',times,v)}))};
+  res.animations.push(
+    clip('idle',2.8,{Head:a=>[Math.sin(a)*.035,Math.sin(a+1.7)*.07,Math.sin(a)*.02],Arm_L:a=>[Math.sin(a)*.05,0,-Math.sin(a)*.03],Arm_R:a=>[Math.sin(a)*.05,0,Math.sin(a)*.03],Leg_L:()=>[0,0,0],Leg_R:()=>[0,0,0]}),
+    clip('walk',.64,{Head:a=>[Math.cos(a*2)*.04,0,Math.sin(a)*.04],Arm_L:a=>[Math.sin(a)*.55,0,0],Arm_R:a=>[-Math.sin(a)*.55,0,0],Leg_L:a=>[-Math.sin(a)*.6,0,0],Leg_R:a=>[Math.sin(a)*.6,0,0]}))}
+/* a one-piece model: sort its separate shapes into head, arms, legs and body by where they sit */
+function mdlSplit(root,Name){root.updateMatrixWorld(true);const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+  const node=(k,parent,x,y)=>{const n=new T.Group();n.name=Name+'_'+k;n.position.set(x,y,0);parent.add(n);return n};
+  const body=node('Body',root,0,0),part={Body:body};for(const k in MDL_JOINT)part[k]=node(k,body,...MDL_JOINT[k]);
+  for(const o of meshes){const geo=o.geometry.clone().applyMatrix4(o.matrixWorld),P=geo.attributes.position,I=geo.index?geo.index.array:[...Array(P.count).keys()];
+    const ids={},weld=[],par=[];for(let i=0;i<P.count;i++){const k=P.getX(i).toFixed(4)+','+P.getY(i).toFixed(4)+','+P.getZ(i).toFixed(4);weld[i]=k in ids?ids[k]:(ids[k]=par.push(par.length)-1)}
+    const find=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};for(let t=0;t<I.length;t+=3){const a=find(weld[I[t]]);par[find(weld[I[t+1]])]=a;par[find(weld[I[t+2]])]=a}
+    const boxes={},p=new T.Vector3();for(let i=0;i<P.count;i++){const c=find(weld[i]);(boxes[c]||(boxes[c]=new T.Box3())).expandByPoint(p.fromBufferAttribute(P,i))}
+    const kind={},lists={};for(const c in boxes){const b=boxes[c],x=(b.min.x+b.max.x)/2,y=(b.min.y+b.max.y)/2,w=b.max.x-b.min.x,side=x<0?'_L':'_R';
+      kind[c]=y>1.15&&Math.abs(x)>.4&&w<.2?null /* juggling balls: the game throws its own */:b.max.y<.34&&Math.abs(x)>.06&&w<.3?'Leg'+side:Math.abs(x)>.23&&y>.25&&y<.72?'Arm'+side:y>.78?'Head':'Body'}
+    for(let t=0;t<I.length;t+=3){const k=kind[find(weld[I[t]])];if(k)(lists[k]||(lists[k]=[])).push(I[t],I[t+1],I[t+2])}
+    for(const k in lists){const g=new T.BufferGeometry();for(const n of['position','normal','color'])if(geo.attributes[n])g.setAttribute(n,geo.attributes[n]);g.setIndex(lists[k]);
+      const piece=g.toNonIndexed(),at=MDL_JOINT[k];if(at)piece.translate(-at[0],-at[1],0);part[k].add(new T.Mesh(piece,o.material))}
+    o.parent.remove(o)}}
 function dressAs(g,r,name){if(!MDL.on)return;const who={g,r,name,m:null};MDL.cast.push(who);
-  (MDL.buf['#'+name]||(MDL.buf['#'+name]=mdlParse(name).then(res=>{mdlMerge(res.scene,res.animations,[name[0].toUpperCase()+name.slice(1)+'_Sword_mesh',name[0].toUpperCase()+name.slice(1)+'_Shield_mesh']);return res}))).then(res=>{
+  (MDL.buf['#'+name]||(MDL.buf['#'+name]=mdlParse(name).then(res=>{if(!res.animations.length)mdlRig(res,name[0].toUpperCase()+name.slice(1));mdlMerge(res.scene,res.animations,[name[0].toUpperCase()+name.slice(1)+'_Sword_mesh',name[0].toUpperCase()+name.slice(1)+'_Shield_mesh']);return res}))).then(res=>{
     const root=res.scene.clone(),Name=name[0].toUpperCase()+name.slice(1),get=n=>root.getObjectByName(n),mixer=new T.AnimationMixer(root),act={};
     /* a pivot above each joint takes the game's gestures, leaving the joint itself to the clips */
     const pivot=n=>{const j=get(Name+'_'+n);if(!j)return null;const p=new T.Group();p.position.copy(j.position);j.parent.add(p);j.position.set(0,0,0);
@@ -1504,8 +1529,8 @@ function dressAs(g,r,name){if(!MDL.on)return;const who={g,r,name,m:null};MDL.cas
     mixer.update(who.m.ph);r.body.add(root)}).catch(e=>console.warn('models/'+name+'.glb not used:',e))}
 const _mq=new T.Quaternion(),_me=new T.Euler();
 function charTick(dt){for(const c of MDL.cast){const M=c.m;if(!M)continue;const G=c.g.g,r=c.r;
-    if(!M.ready){M.ready=true;let ghost=null;r.body.traverse(o=>{if(o.isMesh&&o.material.transparent&&o.material.opacity<1&&!o.userData.keep)ghost=o.material.opacity});
-      if(ghost!==null)M.root.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=ghost}})}
+    if(!M.ready){M.ready=true;let ghost=null,tint=null;r.body.traverse(o=>{const m=o.material;if(o.isMesh&&m.transparent&&m.opacity<1&&!o.userData.keep){ghost=m.opacity;if(m.emissive&&m.emissiveIntensity<1&&m.emissive.getHex())tint=m}});
+      if(ghost!==null)M.root.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=ghost;if(tint&&o.material.emissive){o.material.emissive.copy(tint.emissive);o.material.emissiveIntensity=tint.emissiveIntensity}}})}
     for(const o of r.body.children)if(o!==M.root)o.visible=false; /* the puppet, and anything pinned to it, stays hidden */
     const dx=G.position.x-M.x,dz=G.position.z-M.z;M.x=G.position.x;M.z=G.position.z;
     if(!G.visible||Math.abs(G.position.x-camAt.x)>18)continue;
@@ -2602,7 +2627,8 @@ function flameFlick(time){lampLight.intensity=1.35+Math.sin(time*13)*.12+Math.si
 
 /* ---------- actors ---------- */
 const base={boot:0x3a2c22,band:0x222222,scarf:0x666666,hat:0x333333};
-const NPCS=[],MDL_COAT={0xd96a8a:'mira',0x7b8591:'garrick',0x6a5acd:'tomas'};
+const NPCS=[],MDL_COAT={0xd96a8a:'mira',0x7b8591:'garrick',0x6a5acd:'tomas',
+  0x8a6b4f:'marn',0x4a6a8a:'dov',0xc9a03d:'pell',0x6a9a8a:'ada',0x5a4030:'brannoc',0x7a3a5a:'wenna',0xe8b23a:'juggler',0x4a1d78:'veyra'};
 function cast(x,z,o,sc=1){const g=group(x,z),r=person(g,Object.assign({},base,o));NPCS.push({g,rig:r,ph:Math.random()*6});g.scale.setScalar(sc);if(o.nohat)r.hat.visible=false;const a={g,rig:r,sc},who=MDL_COAT[o.coat];if(who)dressAs(a,r,who);return a}
 const basic=c=>new T.MeshBasicMaterial({color:c});
 function staff(a){const g=new T.Group();g.position.set(.52,0,.12);a.g.add(g);part(g,'cyl',0x2a1e18,0,.95,0,.06,1.9,.06);const o=mesh(g,G.ball,basic(0xb06bff),0,2.0,0);o.scale.set(.26,.26,.26);part(g,'cone',0x3a2c40,0,1.84,0,.2,.2,.2);a.orb=o}
