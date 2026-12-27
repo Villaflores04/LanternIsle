@@ -366,17 +366,18 @@ const speck=(()=>{const c=document.createElement('canvas');c.width=c.height=256;
   for(let i=0;i<1500;i++){x.fillStyle=['#e2e2e2','#ffffff','#e9e9e9','#d9d9d9'][i%4];x.beginPath();x.ellipse(6+gr()*244,6+gr()*244,1+gr()*3,1+gr()*2,gr()*3,0,7);x.fill()}
   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t})();
 const rectDist=(x,z,x0,x1,z0,z1)=>{const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1);return Math.hypot(dx,dz)};
-function terrain(x0,x1,z0,z1,paint){const TS=12,tm=new T.MeshStandardMaterial({map:speck,vertexColors:true,roughness:.92});
-  for(let tx=x0;tx<x1;tx+=TS)for(let tz=z0;tz<z1;tz+=TS){const ax=tx,bx=Math.min(tx+TS,x1),az=tz,bz=Math.min(tz+TS,z1),g=new T.PlaneGeometry(bx-ax,bz-az,(bx-ax)*4,(bz-az)*4);
+const SURF={sand:0,wet:0};
+function terrain(x0,x1,z0,z1,paint,own){const TS=12,tm=own||new T.MeshStandardMaterial({map:speck,vertexColors:true,roughness:.92}),res=own?(MOBILE?5:6):4;
+  for(let tx=x0;tx<x1;tx+=TS)for(let tz=z0;tz<z1;tz+=TS){const ax=tx,bx=Math.min(tx+TS,x1),az=tz,bz=Math.min(tz+TS,z1),g=new T.PlaneGeometry(bx-ax,bz-az,(bx-ax)*res,(bz-az)*res);
     g.rotateX(-Math.PI/2);g.translate((ax+bx)/2,0,(az+bz)/2);
-    const p=g.attributes.position,uv=g.attributes.uv,col=new Float32Array(p.count*3),nor=new Float32Array(p.count*3),c=new T.Color(),e=.05;
-    for(let k=0;k<p.count;k++){const x=p.getX(k),z=p.getZ(k);p.setY(k,groundY(x,z));uv.setXY(k,x/4,z/4);paint(c,x,z);col.set([c.r,c.g,c.b],k*3);
+    const p=g.attributes.position,uv=g.attributes.uv,col=new Float32Array(p.count*3),surf=new Float32Array(p.count*2),nor=new Float32Array(p.count*3),c=new T.Color(),e=.05;
+    for(let k=0;k<p.count;k++){const x=p.getX(k),z=p.getZ(k);p.setY(k,groundY(x,z));uv.setXY(k,x/4,z/4);paint(c,x,z);col.set([c.r,c.g,c.b],k*3);if(own)surf.set([SURF.sand,SURF.wet],k*2);
       const dx=groundY(x+e,z)-groundY(x-e,z),dz=groundY(x,z+e)-groundY(x,z-e),l=Math.hypot(dx/(2*e),1,dz/(2*e));nor.set([-dx/(2*e)/l,1/l,-dz/(2*e)/l],k*3)}
-    g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.computeBoundingSphere();
+    if(own)g.setAttribute('aSurf',new T.BufferAttribute(surf,2));g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.computeBoundingSphere();
     const m=new T.Mesh(g,tm);m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m)}}
 const C=h=>new T.Color(h);
 const P={g1:C(0x74c447),g2:C(0x93d65a),floor:C(0x3f8a3c),path:C(0xeccb8e),sand:C(0xffe7ac),wet:C(0xd2b274),bed:C(0x8fb59a),
-  a1:C(0x9c9a3e),a2:C(0xc0ab48),afloor:C(0x6b5a2e),stone:C(0xbdb8ac),mud:C(0x75603a),stone2:C(0x9f9a90),dirt:C(0xc9a06a)};
+  a1:C(0x9c9a3e),a2:C(0xc0ab48),afloor:C(0x6b5a2e),stone:C(0xbdb8ac),meadow:C(0x55a84a),mud:C(0x75603a),stone2:C(0x9f9a90),dirt:C(0xc9a06a)};
 terrain(-16,64,-16,30,(c,x,z)=>{
   c.copy(P.g1).lerp(P.g2,smooth(x,z));
   const out=Math.max(1.5-x,x-47.5,z<2&&Math.abs(x-16.5)>1?1.5-z:0);c.lerp(P.floor,sstep(-.4,1.4,out+noise(x,z)*.3));
@@ -596,12 +597,42 @@ forest(-13,61,-13,28,(x,z)=>(x>1.2&&x<47.8&&z>1.2)||(x>47&&x<53&&Math.abs(z-19.5
 forest(OX-12,OX+46,-12,40,(x,z)=>(x>OX+3.2&&x<OX+29.8&&z>2.2&&z<26.8)||(Math.abs(x-OX-16.5)<1.9&&z>20),MOBILE?['amber','rust','pine']:['amber','rust','gold','amber','pine']);
 
 /* ---------- Saltmere Shore: the beach east of the village, a rock ridge, the mist-web gap and the cave cliff ---------- */
-terrain(SX-14,SX+48,-14,30,(c,x,z)=>{const lx=x-SX;c.copy(P.g1).lerp(P.g2,smooth(x,z));
+/* two tiling detail textures, mid-grey = no change: wind-rippled sand with grains and shell flecks, and a turf of small painted blades */
+function detailTex(paint){const c=document.createElement('canvas');c.width=c.height=512;paint(c.getContext('2d'),512);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
+const sandTex=detailTex((x,n)=>{let q=7;const r=()=>(q=(q*48271)%2147483647)/2147483647,TAU=Math.PI*2/n,im=x.createImageData(n,n),d=im.data;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const w=Math.sin(i*TAU*2+Math.sin(j*TAU*3)*1.3)*2.2+Math.sin((i+j)*TAU*5)*.9,rip=Math.sin(j*TAU*11+w),patch=Math.sin(i*TAU*3+Math.sin(j*TAU*2)*2)*Math.sin(j*TAU*4+i*TAU),
+      g=(r()-.5)*22,v=128+(rip>0?Math.pow(rip,2)*13:rip*9)*(.55+.45*patch)+patch*5+g,k=(j*n+i)*4;d[k]=v+2;d[k+1]=v;d[k+2]=v-2;d[k+3]=255}
+  x.putImageData(im,0,0);
+  const dot=(px,py,rx,ry,a,f)=>{x.fillStyle=f;for(const ox of[-n,0,n])for(const oy of[-n,0,n]){x.beginPath();x.ellipse(px+ox,py+oy,rx,ry,a,0,7);x.fill()}};
+  for(let i=0;i<260;i++){const px=r()*n,py=r()*n,k=1+r()*2.6,a=r()*3;dot(px+1.2,py+1.8,k*1.2,k*.8,a,'rgba(70,55,40,.35)');dot(px,py,k*1.2,k*.8,a,['#a8a29a','#8f8a86','#c2b8ac','#77716c'][i%4])}
+  for(let i=0;i<70;i++){const px=r()*n,py=r()*n,k=2.5+r()*2.5,a=r()*6;dot(px,py+1.5,k,k*.7,a,'rgba(70,55,40,.3)');dot(px,py,k,k*.7,a,i%3?'#cfc8c4':'#c9b0ac');dot(px,py,k*.55,k*.18,a,'rgba(120,100,90,.45)')}});
+const turfTex=detailTex((x,n)=>{let q=11;const r=()=>(q=(q*48271)%2147483647)/2147483647;x.fillStyle='rgb(118,122,110)';x.fillRect(0,0,n,n);
+  const wrap=(px,py,f)=>{for(const ox of[-n,0,n])for(const oy of[-n,0,n])if(px+ox>-30&&px+ox<n+30&&py+oy>-30&&py+oy<n+30)f(px+ox,py+oy)};
+  for(let i=0;i<90;i++){const px=r()*n,py=r()*n,k=18+r()*46,f=i%2?'rgba(150,160,100,':'rgba(84,100,96,';wrap(px,py,(a,b)=>{const g=x.createRadialGradient(a,b,0,a,b,k);g.addColorStop(0,f+'.6)');g.addColorStop(1,f+'0)');x.fillStyle=g;x.fillRect(a-k,b-k,k*2,k*2)})}
+  x.lineCap='round';for(let i=0;i<5200;i++){const px=r()*n,py=r()*n,l=5+r()*9,lean=(r()-.5)*8,t=r();x.strokeStyle=t<.3?'rgb(80,94,80)':t<.62?'rgb(128,140,112)':t<.9?'rgb(158,172,122)':'rgb(188,194,132)';x.lineWidth=1.4+r()*1.6;
+    wrap(px,py,(a,b)=>{x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(a+lean*.3,b-l*.6,a+lean,b-l);x.stroke()})}
+  for(let i=0;i<190;i++){const px=r()*n,py=r()*n,k=1.6+r()*1.4;wrap(px,py,(a,b)=>{x.fillStyle=i%5?'rgb(150,184,124)':'rgb(208,206,176)';for(let p=0;p<3;p++){x.beginPath();x.arc(a+Math.cos(p*2.09)*k,b+Math.sin(p*2.09)*k,k,0,7);x.fill()}})}});
+const shoreMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.93});shoreMat.extensions={derivatives:true};
+shoreMat.onBeforeCompile=sh=>{toyLit(sh);Object.assign(sh.uniforms,{uSandTex:{value:sandTex},uTurfTex:{value:turfTex},uDry:{value:new T.Color(0xc4a677)},uPale:{value:new T.Color(0xd6bc8e)},uWetC:{value:new T.Color(0x8c7250)}});
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aSurf;varying vec2 vSurf;varying vec2 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSurf=aSurf;vW=(modelMatrix*vec4(position,1.0)).xz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uSandTex,uTurfTex;uniform vec3 uDry,uPale,uWetC;varying vec2 vSurf;varying vec2 vW;float shoreH;')
+    .replace('#include <color_fragment>',`{vec2 p=vW;
+      vec3 sandD=texture2D(uSandTex,p/5.0).rgb,turf=texture2D(uTurfTex,p/3.2).rgb,broad=texture2D(uTurfTex,p/19.0+.37).rgb;
+      float ragged=(turf.g-.48)*1.5+(broad.g-.48)*1.6,sandy=smoothstep(.43,.57,vSurf.x+ragged*(1.0-abs(vSurf.x*2.0-1.0)));
+      vec3 grassC=vColor*clamp(.5+(turf-.48)*1.35,0.0,1.0)*1.82*mix(vec3(1.0),broad*2.0,.35);
+      vec3 sandC=mix(uDry,uPale,smoothstep(.44,.6,broad.g))*mix(vec3(1.0),clamp(1.0+(sandD-.5)*2.3,0.0,2.0),1.0-vSurf.y*.7);
+      sandC=mix(sandC,uWetC*(.85+sandD.g*.3),vSurf.y);
+      float rim=smoothstep(.2,.45,vSurf.x+ragged*.3)*(1.0-sandy);grassC*=1.0-.22*rim;
+      diffuseColor.rgb*=mix(grassC,sandC,sandy);shoreH=mix(turf.g*.6,sandD.g,sandy)*(1.0-vSurf.y*.8);}`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      {vec3 sp=-vViewPosition,dx=dFdx(sp),dy=dFdy(sp),r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);
+       normal=normalize(abs(det)*normal-sign(det)*(dFdx(shoreH)*r1+dFdy(shoreH)*r2)*.24);}`)
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.32,vSurf.y);')};
+terrain(SX-14,SX+48,-14,30,(c,x,z)=>{const lx=x-SX;c.copy(P.g1).lerp(P.g2,smooth(x,z));c.lerp(P.meadow,.5*sstep(.45,.9,smooth(x*.6+9,z*.8)));
   const out=Math.max(3.5-lx,lx-30.5,2.5-z,Math.abs(z-19.5)>1.2?0:0);c.lerp(P.floor,sstep(-.4,1.4,(lx<3.5&&Math.abs(z-19.5)<1.1?-1:out)+noise(x,z)*.3));
-  const d=Math.min(rectDist(lx,z,-14,28,19,20),rectDist(lx,z,8,15,9,10));c.lerp(P.path,1-sstep(.3,.75,d+noise(x*1.4,z*1.4)*.16));
-  const k=z-shore(x)+noise(x,z)*.22;c.lerp(P.sand,sstep(-6.4,-5.2,k+noise(x*.6,z*.6)*.9));c.lerp(P.sand,.12*Math.max(0,Math.sin(x*2.6+z*.8+noise(x,z)*2))*sstep(-6,-3,k)*(1-sstep(-1,-.4,k)));c.lerp(P.wet,sstep(-.65,-.15,k));c.lerp(P.bed,sstep(.4,2.2,k))});
+  const d=Math.min(rectDist(lx,z,-14,28,19,20),rectDist(lx,z,8,15,9,10)),k=z-shore(x)+noise(x,z)*.22;
+  SURF.sand=Math.max(1-sstep(0,1.2,d+noise(x*1.4,z*1.4)*.22),sstep(-6.6,-5,k+noise(x*.6,z*.6)*.8));SURF.wet=sstep(-.9,-.1,k)},shoreMat);
 forest(SX-12,SX+46,-12,28,(x,z)=>(x>SX+3.2&&x<SX+30.8&&z>2.2)||(x>SX+22&&x<SX+26&&z>-2.5)||(Math.abs(z-19.5)<2.4&&x<SX+5)||z>shore(x)-1.4,['oakA','pine','oakB']);
-for(let z=3;z<=15;z++){solid[z][SX+16]=solid[z][SX+17]=true;stone(SX+16.5+(gr()-.5)*.3,.22,z,1.4,.75+gr()*.4,1.25,'sea')}
 {const tg=group(SX+27.6,15);
   for(const[x,z,k]of[[.2,-1.5,1.3],[1.1,-.9,1.25],[1.5,0,1.4],[1.1,1,1.25],[.2,1.5,1.3],[-.4,-1.45,.95],[-.4,1.45,.95]])stone(SX+27.6+x,.05,15+z,k,k*.48,k,'sea');
   part(tg,'box',0x9f9a90,-.7,.8,-.9,.45,1.6,.45);part(tg,'box',0x9f9a90,-.7,.8,.9,.45,1.6,.45);part(tg,'box',0x8f8b84,-.7,1.75,0,.6,.36,2.4);part(tg,'box',0xffc83d,-.98,1.75,0,.04,.18,.5);
@@ -658,9 +689,9 @@ const SALTW={};var NOGRASS=[];
     else if(i%3===1){const d=part(g,'cyl',0xb8a890,0,.06,0,.09,.9+Math.random(),.09);d.rotation.z=Math.PI/2;part(g,'cyl',0xa89880,.3,.08,.08,.05,.3,.05).rotation.z=.8}
     else{for(let k=0;k<3;k++){const s=part(g,'box',0x3a6a3a,k*.08,.02,k*.06,.08,.02,.3);s.rotation.y=k*.6}}}
   /* dune grass along the top of the beach, sea thrift and lavender in the meadow */
-  const dune=[],thrift=[];for(let i=0;i<70;i++){const x=.5+Math.random()*29,z=shore(SX+x)-4.6-Math.random()*2.4;if(z<19.6&&z>18.6)continue;if(Math.abs(x-12.2)<1)continue;for(let k=0;k<4;k++)dune.push([x+(Math.random()-.5)*.3,.25,z+(Math.random()-.5)*.3,.035,.5+Math.random()*.25,.035,(Math.random()-.5)*.5,0,(Math.random()-.5)*.5,k%2?0xd8c890:0xb8b070])}
+  const thrift=[];
   for(let i=0;i<60;i++){const x=4+Math.random()*26,z=3+Math.random()*13;if(Math.abs(x-16.5)<1.4||NOGRASS.some(r=>SX+x>r[0]-.3&&SX+x<r[1]+.3&&z>r[2]-.3&&z<r[3]+.3))continue;const c=i%2?0xff86ad:0xa98aff;for(let k=0;k<5;k++)thrift.push([x+(Math.random()-.5)*.35,.12,z+(Math.random()-.5)*.35,.09,.09,.09,0,0,0,c])}
-  {const g=group(SX,0);many(g,G.box,dune);many(g,G.ball,thrift)}
+  {const g=group(SX,0);many(g,G.ball,thrift)}
   /* a signpost at the edge of the beach */
   {const g=group(SX+5.2,18.1);part(g,'cyl',dwood,0,.75,0,.1,1.5,.1);const b=new T.Group();b.position.y=1.3;g.add(b);part(b,'box',lwood,.25,0,0,.95,.3,.06);part(b,'cone',lwood,.82,0,0,.3,.22,.06).rotation.z=-Math.PI/2;
     const lbl=canvasTex(256,80,(x,w,h)=>{x.fillStyle='#b98a58';x.fillRect(0,0,w,h);x.fillStyle='#3a2414';x.font='bold 40px Georgia,serif';x.textAlign='center';x.fillText('SALTMERE',w/2,54)});
@@ -930,11 +961,15 @@ const GD=MOBILE?.7:1,spots=[];
 for(const[x,z]of kinds2){const n=Math.ceil((solid[z][x]?1:3+Math.floor(smooth(x,z)*4))*GD);for(let i=0;i<n;i++)spots.push([x+gr()-.5,z+gr()-.5,.6+gr()*.6])}
 for(const[x,z]of kinds.grass){const n=Math.ceil((solid[z][x]?3:5+Math.floor(smooth(x*2,z*2)*7))*GD);
   for(let i=0;i<n;i++)spots.push([x+gr()-.5,z+gr()-.5,.65+gr()*.7+smooth(x,z)*.3])}
-for(let i=spots.length-1;i>=0;i--){const[x,z]=spots[i];if(Math.hypot(x-OX-8,z-11)<2.85||NOGRASS.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]))spots.splice(i,1)}
+for(let i=spots.length-1;i>=0;i--){const[x,z]=spots[i];if(Math.hypot(x-OX-8,z-11)<2.85||NOGRASS.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3])||(x>=SX-14&&x<GX-14&&z>shore(x)-6.1))spots.splice(i,1)}
+const DUNE=[];for(let i=0;i<46;i++){const x=SX+1+gr()*29,z=shore(x)-4.2-gr()*2.3;if(Math.abs(z-19.5)<1.1||NOGRASS.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]))continue;
+  for(let k=0;k<5;k++)DUNE.push([x+gr()*.6-.3,z+gr()*.5-.25,1.1+gr()*1])}
 const grass=new T.InstancedMesh(tuftGeo(),grassMat,spots.length),tc=new T.Color();
 spots.forEach(([x,z,k],i)=>{dummy.position.set(x,groundY(x,z),z);dummy.rotation.set(0,gr()*6.3,0);dummy.scale.set(k,k,k);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);
   if(coastX(x))tc.setHSL(0,0,.88+gr()*.12);else tc.setRGB(1.35+gr()*.25,.95+gr()*.15,.65);grass.setColorAt(i,tc)});
 grass.receiveShadow=true;grass.frustumCulled=false;scene.add(grass);
+{const dm=new T.InstancedMesh(tuftGeo(),grassMat,DUNE.length);DUNE.forEach(([x,z,k],i)=>{dummy.position.set(x,groundY(x,z),z);dummy.rotation.set(0,gr()*6.3,0);dummy.scale.set(k,k*1.35,k);dummy.updateMatrix();dm.setMatrixAt(i,dummy.matrix);tc.setRGB(1.15+gr()*.3,.88+gr()*.16,.62);dm.setColorAt(i,tc)});
+  dm.receiveShadow=true;dm.frustumCulled=false;scene.add(dm)}
 {const sp=[];for(let x=GX+4.8;x<GX+33.3;x+=.34)for(let z=3.1;z<12.4;z+=.34){const px=x+gr()*.3-.15,pz=z+gr()*.3-.15,lx=px-GX,ez=shelfEdge(lx);if(pz>ez-.06)continue;
     if(Math.min(...shelfPaths.map(a=>segD(lx,pz,a)))<.5+gr()*.15)continue;if(UPPER.some(q=>px>q[0]-.1&&px<q[1]+.1&&pz>q[2]-.1&&pz<q[3]+.1))continue;if(gr()<.25)continue;sp.push([px,pz,.65+gr()*.7+smooth(px,pz)*.3])}
   const gm=new T.InstancedMesh(tuftGeo(),grassMat,sp.length);sp.forEach(([x,z,k],i)=>{dummy.position.set(x,GHT,z);dummy.rotation.set(0,gr()*6.3,0);dummy.scale.set(k,k,k);dummy.updateMatrix();gm.setMatrixAt(i,dummy.matrix);tc.setHSL(0,0,.88+gr()*.12);gm.setColorAt(i,tc)});
@@ -1672,8 +1707,7 @@ function overworldGoal(){const x=hero.position.x,shore=x>=SX-14,woods=x>60&&x<15
   if(S.echo)return 'In the Echo: the isle twenty years ago. Explore, then press Return at any shrine before Flicker\u2019s light runs out.';
   if(!S.act2)return woods?woodsGoal():'Find the Moss Shard: go through the north gate to Whisperwood.';
   if(!S.cellDone)return 'Go down into the Sunken Cellar: the hatch is on the grass to the left of Garrick’s blue house. Stand on it and press Enter.';
-  if(!S.coralDone){if(S.webOn)return shore?'Burn the black mist-web across the beach: put the Lantern on a button, or stand by the web and press Burn.':'Take the east road out of the market (past the tavern) to Saltmere Shore.';
-    if(S.wallOn)return shore?'Bomb the cracked boulder in the stone arch at the end of the beach.':'Go back to Saltmere Shore (east road out of the market) and bomb the cracked boulder at the end of the beach.';
+  if(!S.coralDone){if(S.wallOn)return shore?'Bomb the cracked boulder in the stone arch at the end of the beach.':'Go back to Saltmere Shore (east road out of the market) and bomb the cracked boulder at the end of the beach.';
     return shore?'Go down the tunnel steps at the end of the beach into the Brine Tunnels.':'Enter the Brine Tunnels: the tunnel steps at the end of Saltmere Shore, east of the market.'}
   if(!S.fins)return 'Back in the Brine Tunnels, a chest rose from the shallows where Oriel fell. Open it.';
   if(S.fortDone)return cinderGoal(x);
@@ -3287,20 +3321,15 @@ function doRoll(){if(!S.roll||!S.playing||S.cut||S.room||S.rollT>0||S.rollCool>0
 {const b=document.createElement('button');b.className='act';b.id='rol';b.textContent='Roll';b.hidden=true;$('game').appendChild(b);
   b.onpointerdown=e=>{e.preventDefault();doRoll()};addEventListener('keydown',e=>{if(e.code==='KeyR'&&!e.repeat)doRoll()})}
 /* ---- overworld: mist-web and cracked wall at the shore ---- */
-const webG=group(SX+16.5,20.5);{for(let i=-3;i<=3;i++){const v=part(webG,'cyl',0x2a1a44,i*.95,.5,(i%2)*.15,.16,1.1,.16);v.rotation.z=(i%2?.3:-.3);part(webG,'ball',0x5a3a8a,i*.95,1.0,0,.4,.3,.4);part(webG,'ball',0xc9a0ff,i*.95+.1,.55,.1,.14,.14,.14)}
-  part(webG,'box',0x2a1a44,0,.18,0,6.6,.3,.5)}
-webG.rotation.y=Math.PI/2;webG.scale.x=1.38;
 const wallG=group(SX+26.95,15);{const r=mesh(wallG,G.lo,0x8f8b84,0,.6,0);r.scale.set(1.1,1.2,1.5);r.material=r.material.clone();r.material.flatShading=true;for(const[y,z,rz]of[[.75,-.25,.5],[.5,.25,-.5],[.95,.05,.1]]){const c=part(wallG,'box',0x1c1a18,-.55,y,z,.04,.42,.05);c.rotation.x=rz}}
-S.webOn=true;S.wallOn=true;
+S.wallOn=true;
 const mouthLight=group(23,23.9);
-function setWebCells(on){for(let z=16;z<=25;z++)for(const x of[SX+16,SX+17])if(land[z]&&land[z][x])solid[z][x]=on}function setWallCells(on){}
-setWebCells(true);setWallCells(true);
+function setWallCells(on){}
+setWallCells(true);
 let bombs=[];
 function worldAct3(){if(!S.act3)return false;const hx=hero.position.x,hz=hero.position.z,near=(x,z,r)=>Math.hypot(hx-x,hz-z)<r;
   if(S.slideOn&&hx>=SX-14&&hx<GX-14&&near(SX+24,3.6,2.4)){if(S.bombs<1){say('Fresh rocks block the old cliff road north. A bomb would shift them.');return true}placeBomb(true);return true}
-  if(S.webOn&&hx>=SX-14&&Math.abs(hx-(SX+16.5))<2.6&&hz>15.5){if(!S.lantern){say('A curtain of black mist-web.');return true}
-    S.webOn=false;setWebCells(false);sfx('hit',.6);for(let i=0;i<4;i++)burst(SX+16.5,16.5+i*2.3,0xff9a3d,12);tween(.8,k=>{webG.scale.y=Math.max(.001,1-k);webG.position.y=-.5*k}).then(()=>{webG.visible=false});banner('The web burns away');hud();return true}
-  if(!S.webOn&&S.wallOn&&hx>=SX-14&&near(SX+26.1,15,2.4)){if(S.bombs<1){say('A cracked boulder blocks the tunnel steps. Cold air breathes out around it. You would need a bomb.');return true}
+  if(S.wallOn&&hx>=SX-14&&near(SX+26.1,15,2.4)){if(S.bombs<1){say('A cracked boulder blocks the tunnel steps. Cold air breathes out around it. You would need a bomb.');return true}
     placeBomb(true);return true}
   return false}
 function bombTick(dt){for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.t-=dt;b.m.scale.setScalar((b.base||.28)*(1+Math.sin(b.t*30)*.1));if(b.m.userData.sp)b.m.userData.sp.scale.setScalar(.05+Math.random()*.06);if(b.t>0)continue;
@@ -3389,7 +3418,7 @@ function coralTick(dt,time){
   const rb=$('rol');if(rb)rb.hidden=!S.roll||!!S.cut;
   bombTick(dt);
   const idle=S.playing&&!S.cut&&!S.room&&$('talk').hidden;
-  if(!S.dun){webG.visible=S.webOn;wallG.visible=S.wallOn;
+  if(!S.dun){wallG.visible=S.wallOn;
     }
   if(S.dun!==3)return;
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=1.6+Math.sin(time*9)*.08;
@@ -3879,7 +3908,7 @@ function doorAct(){const hx=hero.position.x,hz=hero.position.z;
   for(const b of INSIDE)if(Math.hypot(hx-b.door[0],hz-(b.door[1]+.6))<1.0){enterInside(b);return true}
   if(Math.hypot(hx-40.2,hz-17.6)<1.5){const st=vStage();say(...[null,['NOTICE: The festival is cancelled. Anyone who sees Hollow Hand soldiers, tell Garrick or Tomas.','NOTICE: Bring your Motes to Marn’s Store and Brannoc’s Smithy, now open on the market square.'],
     ['NOTICE: The Hollow Hand’s Captain Vorn is gone from Whisperwood. Well done, whoever you are.','NOTICE: Keep children away from the hatch behind Garrick’s house.'],
-    ['NOTICE: Black mist-webs block the beach path south of the blue house. Fishermen say purple lights burn in the caves beyond.'],
+    ['NOTICE: Black mist has been seen on Saltmere Shore, east of the market. Fishermen say purple lights burn in the caves beyond.'],
     ['NOTICE: Two shards home. The mist steps back a little from the fields at night. Greyhaven sends word of refugees from the east.'],['NOTICE: MIRA IS HOME! Garrick says thank you, and that the next festival is on him.']][st]);return true}
   return false}
 function insideAct(){const b=S.inside,hx=hero.position.x-b.x0,hz=hero.position.z-b.z0;if(tideInside(hx,hz))return;
@@ -3907,7 +3936,7 @@ keeperAt(smithy,-.4,-1.9,{coat:0x5a4030,hair:0x3a2a1a,hat:0x3a2a1a,scarf:0x9a623
 keeperAt(tavern,2.4,-1.9,{coat:0x7a3a5a,hair:0xb5482a,hat:0x7a3a5a,scarf:0xffc83d},[null,
   ['Wenna [calm]: Rumor tonight: Hollow Hand soldiers marched into Whisperwood at dawn, toward the old ruins at its far north. Beat them there.','Wenna [smirk]: The fire is free. Sit, and your hearts mend.'],
   ['Wenna [calm]: Garrick was in last night. Didn’t drink. Just stared at the hatch behind his house through the window.'],
-  ['Wenna [calm]: Fishermen saw purple lights in the caves under the south shore. There’s a mist-web over the beach path past the blue house. A lantern might burn it.'],
+  ['Wenna [calm]: Fishermen saw purple lights in the caves under the south shore. Take the east road past the blue house. And take something that can crack stone.'],
   ['Wenna [smirk]: They say you sank a sea-witch! Rest here as long as you like, hero. And look at that painting. It keeps changing, I swear it.']]);
 /* ---------- villagers outside ---------- */
 const VILLAGERS=[];
@@ -3935,8 +3964,7 @@ function ctxLabel(){if(!S.playing||S.cut||S.menu||D.choice||!$('talk').hidden||S
   if(S.act2&&n(19.5,20.6,1.2))return 'Enter';
   if(S.prologueDone&&hx>100&&hx<150&&n(OX+22.5,3.9,1.5))return 'Enter';
   if(S.act3&&!S.wallOn&&hx>=SX-14&&n(SX+26.1,15,1.4))return 'Enter';
-  if(S.act3&&S.webOn&&S.lantern&&hx>=SX-14&&Math.abs(hx-(SX+16.5))<2.6&&hz>15.5)return 'Burn';
-  if(S.act3&&!S.webOn&&S.wallOn&&S.bombs>0&&hx>=SX-14&&n(SX+26.1,15,2.4))return 'Bomb';
+  if(S.act3&&S.wallOn&&S.bombs>0&&hx>=SX-14&&n(SX+26.1,15,2.4))return 'Bomb';
   if(n(40.2,17.6,1.5))return 'Read';
   if(hx>100&&hx<150&&woodsLabel(hx,hz))return woodsLabel(hx,hz);
   {const gl=greyLabel(hx,hz)||cinderLabel(hx,hz)||tideLabel(hx,hz)||scorchLabel(hx,hz);if(gl)return gl}
@@ -4165,14 +4193,14 @@ const MEM=[{id:'mem1',x:18.9,z:22.3,ghosts:gV,lines:['Twenty years ago. The Lant
   for(const s of[-1,1]){const e=new T.Mesh(G.dot,basic(0xff5a7a));e.scale.setScalar(.12);e.position.set(s*.16,1.05,.4);w.add(e)}w.visible=false;scene.add(w);ECHO.wisp=w}
 /* echo collision: old bridge and pier are solid ground there; Bram's planks are not there yet */
 function echoCell(x,z,r){const inside=(x0,x1,z0,z1)=>x-r>=x0&&x+r<=x1&&z-r>=z0&&z+r<=z1,touch=(x0,x1,z0,z1)=>x+r>x0&&x-r<x1&&z+r>z0&&z-r<z1;
-  if(inside(bx+.5,bx+2.5,12.6,16.8))return false;if(inside(SX+11.5,SX+13.5,21.5,29.2))return false;if(S.webOn&&inside(SX+15.4,SX+17.6,15.6,25.2))return false;
+  if(inside(bx+.5,bx+2.5,12.6,16.8))return false;if(inside(SX+11.5,SX+13.5,21.5,29.2))return false;
   if(S.treeDown&&touch(OX+11.6,OX+13.4,13.4,16.1))return true;return null}
 const canvasEl=renderer.domElement;
 function setEcho(on,from){S.echo=on;ECHO.from=from||ECHO.from;ECHO.t=ECHO.max;
   canvasEl.style.filter=on?'sepia(.55) saturate(.75) brightness(1.06) contrast(.95)':'';$('echoV').hidden=!on;$('echobar').hidden=!on;
   echoOnly.forEach(g=>g.visible=on);SHRINES.forEach(s=>s.f.material.color.setHex(on?0xffd27a:0x8fd8ff));
   VILLAGERS.forEach(v=>v.a.g.visible=!on);FERN.forEach(f=>f.a.g.visible=!on);npc.visible=!on;
-  if(typeof planks!=='undefined')planks.visible=!on&&pine.down;webG.visible=!on&&S.webOn;ECHEST.forEach(c=>{if(c.open||S[c.id])c.lid.rotation.x=-1.9});
+  if(typeof planks!=='undefined')planks.visible=!on&&pine.down;ECHEST.forEach(c=>{if(c.open||S[c.id])c.lid.rotation.x=-1.9});
   ECHO.wisp.visible=false;S.atkL=null;hud()}
 async function echoShift(on,s){S.cut=true;flash(on?'#fff3c4':'#c9e9ff');sfx('portal',.6,0,on?1.4:.8);await wait(.25);
   if(!on&&ECHO.from&&blocked(hero.position.x,hero.position.z,.28)===true){const f=ECHO.from;hero.position.set(f.x,0,f.z+1.1);camAt.copy(hero.position)}
@@ -4239,7 +4267,7 @@ const GREY=[];
   add(GX+19.6,24.6,{coat:0x2f6c88,hair:0x2a3a4a,hat:0x2f6c88,scarf:0xfff1d2,boot:0x2a2a30},Math.PI,()=>S.home5&&!S.sail5?rheaGo():['Rhea [calm]: My boat brought six families here from Corrin. Now I mend nets for boats I\u2019ll never sail again.','Rhea [sad]: Since your lighthouse went dark the fish have gone deep. Bring the light home, lamp-boy.']);
   add(GX+31.4,10.4,{coat:0xd9b26a,hair:0xd9b26a,hat:0xd9b26a,scarf:0x2fa7b8},-1.2,()=>['Osk [smirk]: Is that a fairy? Ma says fairies are Echo-things, and Echo-things are bad luck.','Flicker [shock]: I am NOT bad luck!','Osk [smirk]: Ilse keeps the Guild key on her belt. I’ve seen it. It’s HUGE.'],.72)}
 for(const f of GREY){const x=f.a.g.position.x-GX,z=f.a.g.position.z;if(z<11.4&&x>4.6&&x<33.4)f.a.g.position.y=GHT}
-function sefaReading(){const hints=[];if(!heartP.userData.got)hints.push('The cards show salt grass and a wall of black web. A heart waits on the north side of Saltmere Shore, past where the web stood.');
+function sefaReading(){const hints=[];if(!heartP.userData.got)hints.push('The cards show salt grass and white salt pans. A heart waits on the north side of Saltmere Shore.');
   if(S.cellDone){if(!S.ep2)hints.push('Twenty years back, a stone bridge crossed the Whisperwood river. East of the old stones, in that other time, something is kept for you.');if(!S.ep3)hints.push('An old pier, long gone, reached out to sea from Saltmere Shore. At its end, in the Echo, a box waits.');if(!S.ep1)hints.push('A woman once kept a flower garden in the east of Lantern Village. Only the Echo remembers it now.')}
   else hints.push('The cards show stone lanterns with cold blue flames. When the cellar under your village is clear, your little light will know what to do with them.');
   hints.push('The cards show a white door with no handle, high on a cliff. Not yet, child. Not yet.');return hints[0]}
@@ -6873,7 +6901,7 @@ function excl(a){const t=canvasTex(64,96,(x,w,h)=>{x.fillStyle='#ffd23d';x.strok
   const m=new T.Mesh(new T.PlaneGeometry(.35,.52),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));const p=a.g.position;m.position.set(p.x,2.55,p.z);m.quaternion.copy(cam.quaternion);scene.add(m);return m}
 
 const FLAGS=['duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
-  'key1','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
+  'key1','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
 let SAVE_DATA=null;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===SAVE_VER&&d.S&&d.S.prologueDone)SAVE_DATA=d}}catch(_){SAVE_DATA=null}
 let saveT=0,saveEvery=0,savedFade=0;
 function bossActive(){return vy.ph>0||[boss,ward,ori,grl,mg,kr].some(b=>b.st!=='off'&&b.st!=='dead')}
@@ -6909,7 +6937,6 @@ function restoreWorld(d){const w=d.world||{};
   if(S.celDoorK){gc[16][38]=gc[16][39]='.';doorK.position.y=-2.5}
   if(S.cellDone){ward.st='dead';ward.started=true;ward.v.g.visible=false}
   /* the shore and the Brine Tunnels */
-  if(S.webOn===false){setWebCells(false);webG.visible=false}
   if(S.wallOn===false){setWallCells(false);wallG.visible=false}
   if(S.tideLow){leverArm.rotation.z=-.8;openCells([[28,15],[29,15],[28,16],[29,16]]);tideWater.visible=false}
   if(w.kHook){kHook.open=true;kHook.lid.rotation.x=-1.9}
@@ -6944,7 +6971,7 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY)}catch(_){}SAVE_DATA=n
   const a1=Object.assign({},base);
   const a2=Object.assign({},a1,{lit:true,act2:true,key1:true,doorD:true,braz:3,bossKey:true,doorB:true,dmgMul:2,shards:1,hp:6,maxhp:6,treeDown:true,tendrilsCut:6,metBram:true,fk1:true,motes:80});
   const a3=Object.assign({},a2,{cellDone:true,lantern:true,celDoorN:true,bossKeyC:true,celDoorK:true,pendant:true,hp:7,maxhp:7,motes:120});
-  const a4=Object.assign({},a3,{act3:true,bombs:10,roll:true,thrust:true,coralDone:true,fins:true,hook:true,tideLow:true,bossKeyK:true,corDoorB:true,webOn:false,wallOn:false,pageT:true,shards:2,hp:8,maxhp:8,slideOn:false,ilse:true,maela1:true,eqB:'hook',motes:160});
+  const a4=Object.assign({},a3,{act3:true,bombs:10,roll:true,thrust:true,coralDone:true,fins:true,hook:true,tideLow:true,bossKeyK:true,corDoorB:true,wallOn:false,pageT:true,shards:2,hp:8,maxhp:8,slideOn:false,ilse:true,maela1:true,eqB:'hook',motes:160});
   const a5=Object.assign({},a4,{act4:true,bow:true,gateUp:true,wallF:true,armory:true,eyeL:true,eyeR:true,fortDone:true,fk4:true,shards:3,hp:9,maxhp:9,eqB:'bow',motes:200});
   const a5b=Object.assign({},a5,{home5:true,sail5:true});
   const a5c=Object.assign({},a5b,{tide6:true,slept:true,kraken:true,water:true,voy1:true,fk5:true,eqB:'water'});
@@ -7136,7 +7163,7 @@ function wgInstall(gltf){const root=gltf.scene,clip=gltf.animations.find(a=>a.na
 if(T.GLTFLoader&&!/[?&]oldgun\b/.test(location.search))new T.GLTFLoader().load('models/watergun.glb',g=>{try{wgInstall(g)}catch(e){console.warn('models/watergun.glb not used:',e)}},undefined,()=>{});
 
 hud();S.dirty=false;requestAnimationFrame(frame);
-window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
+window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
 })();
 </script>
 </body></html>
