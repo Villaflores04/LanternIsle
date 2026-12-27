@@ -1504,17 +1504,25 @@ function mdlRig(res,Name){const root=res.scene,found={};
     clip('walk',.64,{Head:a=>[Math.cos(a*2)*.04,0,Math.sin(a)*.04],Arm_L:a=>[Math.sin(a)*.55,0,0],Arm_R:a=>[-Math.sin(a)*.55,0,0],Leg_L:a=>[-Math.sin(a)*.6,0,0],Leg_R:a=>[Math.sin(a)*.6,0,0]}))}
 /* a one-piece model: sort its separate shapes into head, arms, legs and body by where they sit */
 function mdlSplit(root,Name){root.updateMatrixWorld(true);const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+  /* child models are built small: shrink the cut lines and joints with them */
+  const top=new T.Box3().setFromObject(root).max.y,h=top<1.2?top/1.4:1,shafts=[];
   const node=(k,parent,x,y)=>{const n=new T.Group();n.name=Name+'_'+k;n.position.set(x,y,0);parent.add(n);return n};
-  const body=node('Body',root,0,0),part={Body:body};for(const k in MDL_JOINT)part[k]=node(k,body,...MDL_JOINT[k]);
+  const body=node('Body',root,0,0),part={Body:body};for(const k in MDL_JOINT)part[k]=node(k,body,MDL_JOINT[k][0]*h,MDL_JOINT[k][1]*h);
+  const boxesOf=[];
   for(const o of meshes){const geo=o.geometry.clone().applyMatrix4(o.matrixWorld),P=geo.attributes.position,I=geo.index?geo.index.array:[...Array(P.count).keys()];
     const ids={},weld=[],par=[];for(let i=0;i<P.count;i++){const k=P.getX(i).toFixed(4)+','+P.getY(i).toFixed(4)+','+P.getZ(i).toFixed(4);weld[i]=k in ids?ids[k]:(ids[k]=par.push(par.length)-1)}
     const find=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};for(let t=0;t<I.length;t+=3){const a=find(weld[I[t]]);par[find(weld[I[t+1]])]=a;par[find(weld[I[t+2]])]=a}
     const boxes={},p=new T.Vector3();for(let i=0;i<P.count;i++){const c=find(weld[i]);(boxes[c]||(boxes[c]=new T.Box3())).expandByPoint(p.fromBufferAttribute(P,i))}
-    const kind={},lists={};for(const c in boxes){const b=boxes[c],x=(b.min.x+b.max.x)/2,y=(b.min.y+b.max.y)/2,w=b.max.x-b.min.x,side=x<0?'_L':'_R';
-      kind[c]=y>1.15&&Math.abs(x)>.4&&w<.2?null /* juggling balls: the game throws its own */:b.max.y<.34&&Math.abs(x)>.06&&w<.3?'Leg'+side:Math.abs(x)>.23&&y>.25&&y<.72?'Arm'+side:y>.78?'Head':'Body'}
+    boxesOf.push({o,geo,I,weld,find,boxes})}
+  const at=b=>({x:(b.min.x+b.max.x)/2/h,y:(b.min.y+b.max.y)/2/h,w:(b.max.x-b.min.x)/h,t:(b.max.y-b.min.y)/h});
+  /* long thin poles held at the side (spear, staff, rod): they and whatever tops them belong to that arm */
+  for(const{boxes}of boxesOf)for(const c in boxes){const q=at(boxes[c]);if(Math.abs(q.x)>.33&&q.w<.1&&q.t>.5)shafts.push(q.x)}
+  for(const{o,geo,I,weld,find,boxes}of boxesOf){const kind={},lists={};
+    for(const c in boxes){const{x,y,w,t}=at(boxes[c]),side=x<0?'_L':'_R',ear=y>.85&&y<1.15&&w<.2&&t<.25,held=!ear&&Math.abs(x)>.3&&shafts.some(sx=>Math.abs(sx-x)<.12);
+      kind[c]=Name==='Juggler'&&y>1.15&&Math.abs(x)>.4&&w<.2?null /* juggling balls: the game throws its own */:held?'Arm'+side:boxes[c].max.y/h<.34&&Math.abs(x)>.06&&w<.3?'Leg'+side:Math.abs(x)>.23&&y>.25&&y<.72?'Arm'+side:y>.78?'Head':'Body'}
     for(let t=0;t<I.length;t+=3){const k=kind[find(weld[I[t]])];if(k)(lists[k]||(lists[k]=[])).push(I[t],I[t+1],I[t+2])}
     for(const k in lists){const g=new T.BufferGeometry();for(const n of['position','normal','color'])if(geo.attributes[n])g.setAttribute(n,geo.attributes[n]);g.setIndex(lists[k]);
-      const piece=g.toNonIndexed(),at=MDL_JOINT[k];if(at)piece.translate(-at[0],-at[1],0);part[k].add(new T.Mesh(piece,o.material))}
+      const piece=g.toNonIndexed(),j=MDL_JOINT[k];if(j)piece.translate(-j[0]*h,-j[1]*h,0);part[k].add(new T.Mesh(piece,o.material))}
     o.parent.remove(o)}}
 function dressAs(g,r,name){if(!MDL.on)return;const who={g,r,name,m:null};MDL.cast.push(who);
   (MDL.buf['#'+name]||(MDL.buf['#'+name]=mdlParse(name).then(res=>{if(!res.animations.length)mdlRig(res,name[0].toUpperCase()+name.slice(1));mdlMerge(res.scene,res.animations,[name[0].toUpperCase()+name.slice(1)+'_Sword_mesh',name[0].toUpperCase()+name.slice(1)+'_Shield_mesh']);return res}))).then(res=>{
@@ -1525,12 +1533,15 @@ function dressAs(g,r,name){if(!MDL.on)return;const who={g,r,name,m:null};MDL.cas
       for(const c of res.animations)c.tracks=c.tracks.filter(t=>t.name!==j.name+'.position');p.add(j);return p};
     const arms=['Arm_L','Arm_R'].map(pivot).filter(Boolean).sort((a,b)=>a.position.x-b.position.x);
     const head=pivot('Head');for(const c of res.animations){act[c.name]=mixer.clipAction(c);act[c.name].play();act[c.name].setEffectiveWeight(c.name==='idle'?1:0)}
+    if(MDL_CHILD[name])root.scale.setScalar(1/(g.sc||1));else if(name==='brakka')root.scale.setScalar(.87);
     who.m={root,mixer,act,arms,head,sword:get(Name+'_Sword_mesh'),shield:get(Name+'_Shield_mesh'),walk:0,x:g.g.position.x,z:g.g.position.z,ph:Math.random()*9};
     mixer.update(who.m.ph);r.body.add(root)}).catch(e=>console.warn('models/'+name+'.glb not used:',e))}
+const MDL_CHILD={pia:1,tavi:1,nim:1,osk:1};
 const _mq=new T.Quaternion(),_me=new T.Euler();
 function charTick(dt){for(const c of MDL.cast){const M=c.m;if(!M)continue;const G=c.g.g,r=c.r;
-    if(!M.ready){M.ready=true;let ghost=null,tint=null;r.body.traverse(o=>{const m=o.material;if(o.isMesh&&m.transparent&&m.opacity<1&&!o.userData.keep){ghost=m.opacity;if(m.emissive&&m.emissiveIntensity<1&&m.emissive.getHex())tint=m}});
-      if(ghost!==null)M.root.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=ghost;if(tint&&o.material.emissive){o.material.emissive.copy(tint.emissive);o.material.emissiveIntensity=tint.emissiveIntensity}}})}
+    if(!M.ready){M.ready=true;let ghost=null;r.body.traverse(o=>{if(o.isMesh&&o.material.transparent&&!o.userData.keep&&(o.material.opacity<1||o.material.emissiveIntensity<1))ghost=ghost||o.material});
+      if(ghost){M.ghost=ghost;M.mats=[];M.root.traverse(o=>{if(o.isMesh){const m=o.material=o.material.clone();m.transparent=true;M.mats.push(m);if(ghost.emissive&&m.emissive&&ghost.emissive.getHex()){m.emissive.copy(ghost.emissive);m.emissiveIntensity=ghost.emissiveIntensity}}})}}
+    if(M.ghost)for(const m of M.mats)m.opacity=M.ghost.opacity;
     for(const o of r.body.children)if(o!==M.root)o.visible=false; /* the puppet, and anything pinned to it, stays hidden */
     const dx=G.position.x-M.x,dz=G.position.z-M.z;M.x=G.position.x;M.z=G.position.z;
     if(!G.visible||Math.abs(G.position.x-camAt.x)>18)continue;
@@ -2628,8 +2639,10 @@ function flameFlick(time){lampLight.intensity=1.35+Math.sin(time*13)*.12+Math.si
 /* ---------- actors ---------- */
 const base={boot:0x3a2c22,band:0x222222,scarf:0x666666,hat:0x333333};
 const NPCS=[],MDL_COAT={0xd96a8a:'mira',0x7b8591:'garrick',0x6a5acd:'tomas',
-  0x8a6b4f:'marn',0x4a6a8a:'dov',0xc9a03d:'pell',0x6a9a8a:'ada',0x5a4030:'brannoc',0x7a3a5a:'wenna',0xe8b23a:'juggler',0x4a1d78:'veyra'};
-function cast(x,z,o,sc=1){const g=group(x,z),r=person(g,Object.assign({},base,o));NPCS.push({g,rig:r,ph:Math.random()*6});g.scale.setScalar(sc);if(o.nohat)r.hat.visible=false;const a={g,rig:r,sc},who=MDL_COAT[o.coat];if(who)dressAs(a,r,who);return a}
+  0x8a6b4f:'marn',0x6a8a3a:'bram',0x5a7a4a:'hazel',0x3a4a5a:'torv',0x4a5a6a:'ilse',0x5a6a7a:'maela',0x6a3a8a:'sefa',0x2f6c88:'rhea',0xd9b26a:'osk',0x6a2a1a:'ondra',0x3a5a5a:'maddi',
+  0xb5533f:'nim',0x7a4a5a:'brisa',0x5a4a3a:'hask',0x4a4a3a:'corr',0x7a5a3a:'tavi',0x2f8ac8:'nalu',0x3a4a6a:'kaito',0x2a3a5a:'seren',0x6a4a2a:'brakka',0xd86a2a:'lio',0x8a1a2a:'mirelle',0x3a6a2a:'fen',
+  0x2a5a6a:'oru',0xef5b4c:'pia',0x3aa87a:'old_fisher',0xc8a02a:'stall_keeper',0x8fb8e8:'elen',0x4a6a8a:'dov',0xc9a03d:'pell',0x6a9a8a:'ada',0x5a4030:'brannoc',0x7a3a5a:'wenna',0xe8b23a:'juggler',0x4a1d78:'veyra'};
+function cast(x,z,o,sc=1){const g=group(x,z),r=person(g,Object.assign({},base,o));NPCS.push({g,rig:r,ph:Math.random()*6});g.scale.setScalar(sc);if(o.nohat)r.hat.visible=false;const a={g,rig:r,sc},who=o.plain?null:MDL_COAT[o.coat];if(who)dressAs(a,r,who);return a}
 const basic=c=>new T.MeshBasicMaterial({color:c});
 function staff(a){const g=new T.Group();g.position.set(.52,0,.12);a.g.add(g);part(g,'cyl',0x2a1e18,0,.95,0,.06,1.9,.06);const o=mesh(g,G.ball,basic(0xb06bff),0,2.0,0);o.scale.set(.26,.26,.26);part(g,'cone',0x3a2c40,0,1.84,0,.2,.2,.2);a.orb=o}
 const slump=a=>{a.rig.head.rotation.x=.55;a.rig.body.rotation.x=.12};
@@ -5184,7 +5197,7 @@ const arenaGap=a=>Math.abs(a)<.72||Math.abs(a+Math.PI/2)<.2||Math.abs(a)>Math.PI
   /* weapon racks */
   for(const s of[-1,1]){const rk=new T.Group();rk.position.set(s*7.6,0,-3.8);rk.rotation.y=s*.9;g.add(rk);part(rk,'box',0x6b4430,0,.9,0,1.6,.1,.1);for(const t of[-.7,.7])part(rk,'box',0x6b4430,t,.45,0,.1,.9,.1);for(let i=0;i<4;i++)part(rk,'box',[0xc9d0d6,0x8a5a36][i%2],-.5+i*.33,.9,.05,.05,1.3,.05)}}
 {const cols=[0xef5b4c,0x2f8ac8,0x3aa87a,0xc8a02a,0xa85ac8,0xe8a070,0x6a8ac8];let i=0;for(let a=-Math.PI;a<Math.PI;a+=.3){if(arenaGap(a))continue;for(const r of[0,1,2]){if((i+r)%3===2){i++;continue}const R=AT[r]-.32,x=TX+ARC[0]+Math.sin(a)*R,z=ARC[1]+Math.cos(a)*R;
-  const s=cast(x,z,{nohat:true,coat:cols[i%7],hair:[0x2a1a10,0x6a3a1a,0xd8b050,0x1a1a1a][i%4],hat:cols[i%7]},.66);s.g.position.y=.55+r*.55+.06;s.g.rotation.y=Math.atan2(TX+ARC[0]-x,ARC[1]-z);if(globalBake)globalBake(s.g);STANDERS.push({a:s,y:s.g.position.y,o:i*.7});i++}}}
+  const s=cast(x,z,{plain:true,nohat:true,coat:cols[i%7],hair:[0x2a1a10,0x6a3a1a,0xd8b050,0x1a1a1a][i%4],hat:cols[i%7]},.66);s.g.position.y=.55+r*.55+.06;s.g.rotation.y=Math.atan2(TX+ARC[0]-x,ARC[1]-z);if(globalBake)globalBake(s.g);STANDERS.push({a:s,y:s.g.position.y,o:i*.7});i++}}}
 if(globalBake)globalBake(tide);
 /* the inn interior */
 const shell=mkInterior(6,{name:'The Sleeping Shell',door:[TX+38,16.45],custom:true,hw:5.6,back:3.6,front:3.75,dim:true,
