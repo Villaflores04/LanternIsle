@@ -543,8 +543,9 @@ for(const[x,z]of[[14,2],[29,2],[44,3],[9,6],[29,8],[8,2],[11,2],[23,2],[26,2],[3
 const PIPHOME={chime:[]},WELLX={},BELL={};
 
 /* lighthouse */
-const LH={x:5,z:20.5};
-for(const x of[4,5,6])for(const z of[19,20,21])solid[z][x]=true;
+const LH={x:17,z:41.5}; /* on its own island, as in the village model */
+/* until Pip can swim there, the lighthouse's story moments start from the beach facing the island; point these at LH later */
+const LHGO={x:17,z:23.6};
 const lh=group(LH.x,LH.z-.5);
 const lamp=new T.Mesh(G.cyl,new T.MeshStandardMaterial({color:0x7d93a8,emissive:0x000000,roughness:.1}));lamp.position.y=6.38;lamp.scale.set(1.15,.95,1.15);lh.add(lamp);lamp.userData.keep=1;
 const sockets=[];for(const[x,z]of[[-1.02,.46],[-.77,.8],[-.42,1.04],[0,1.12],[.42,1.04],[.77,.8],[1.02,.46]]){const m=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshStandardMaterial({color:0x2a3a4a,emissive:0x000000,roughness:.4}));m.position.set(x,3.41,z+.02);m.scale.setScalar(.14);m.userData.keep=1;lh.add(m);sockets.push(m)}
@@ -1660,7 +1661,7 @@ function advance(){
 function say(...l){if(S.skip)return Promise.resolve();if(D.done)closeTalk();lines=l;return new Promise(r=>{D.done=r;advance()})}
 const showLine=advance;
 $('talk').onclick=advance;
-function getShell(){S.shells++;jingle();say(S.shells<3?'You found a Lamp Ember! '+(3-S.shells)+' to go.':'You have all three Lamp Embers! Head to the lighthouse on the southwest shore.');hud()}
+function getShell(){S.shells++;jingle();say(S.shells<3?'You found a Lamp Ember! '+(3-S.shells)+' to go.':'You have all three Lamp Embers! Go to the south beach, facing the lighthouse island.');hud()}
 
 function act(){
   if(!S.playing||S.menu||D.choice)return;
@@ -2936,7 +2937,7 @@ function dunStrike(hit){vyStrike(hit);kdStrike(hit);volcStrike(hit);if(!S.dun)kr
 function dunTick(dt,time){
   if(S.sealCool>0)S.sealCool-=dt;
   const idle=S.playing&&!S.cut&&!S.room&&$('talk').hidden;
-  if(idle&&!S.dun&&S.shells===3&&!S.lit&&Math.hypot(hero.position.x-LH.x,hero.position.z-LH.z)<2.9){lampScene();return}
+  if(idle&&!S.dun&&S.shells===3&&!S.lit&&Math.hypot(hero.position.x-LHGO.x,hero.position.z-LHGO.z)<2.2){lampScene();return}
   seal.visible=!S.prologueDone;
   if(S.dun!==1)return;
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=1.15+Math.sin(time*9)*.08;
@@ -3826,7 +3827,7 @@ function ctxLabel(){if(!S.playing||S.cut||S.menu||D.choice||!$('talk').hidden||S
   if(S.dun)return dunLabel(hx,hz);
   if(S.echo)return echoLabel(hx,hz);{const sl=shrineLabel();if(sl)return sl}
   {const sl=questLabel(hx,hz)||sideLabel(hx,hz);if(sl)return sl}
-  if(S.act6&&n(LH.x,LH.z+1.2,1.4))return 'Enter';
+  if(S.act6&&n(LHGO.x,LHGO.z,1.4))return 'Enter';
   for(const b of INSIDE)if(n(b.door[0],b.door[1]+.6,1.0))return 'Enter';
   if(S.act2&&n(21,20,1.2))return 'Enter';
   if(S.prologueDone&&hx>100&&hx<150&&n(OX+22.5,3.9,1.5))return 'Enter';
@@ -6256,7 +6257,7 @@ async function twIntro(f){if(TW.seen[f])return;TW.seen[f]=true;const L=[
   await wait(.4);banner('Floor '+(f+1)+' · '+TWN[f]);await wait(.9);await say(...L)}
 async function twStairs(up){S.cut=true;sfx('door',.4);fade(1);await wait(.45);const f=TW.f+(up?1:-1);twArrive(f,up);await wait(.15);fade(0);await wait(.3);S.cut=false;twIntro(f)}
 async function exitTower(){S.cut=true;fade(1);await wait(.5);S.dun=0;tower.visible=false;lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.distance=18;
-  hero.position.set(LH.x,0,LH.z+1.6);S.face=0;camAt.copy(hero.position);S.moodN=null;playTheme(null);fade(0);hud();await wait(.4);S.cut=false}
+  hero.position.set(LHGO.x,0,LHGO.z);S.face=0;camAt.copy(hero.position);S.moodN=null;playTheme(null);fade(0);hud();await wait(.4);S.cut=false}
 function twRespawn(){if(TW.f===5){if(vy.ph>0){clearOrbs();vyRestart()}else hero.position.set(LRX,0,LRZ+6.2);camAt.copy(hero.position);return}if(S.carry){scene.remove(S.carry.g);S.carry=null}twArrive(TW.f,TW.f>0||true);camAt.copy(hero.position)}
 /* ---------- tools in the tower ---------- */
 function twHook(ahead){let best=null,bd=9;for(const q of TW.posts){if(q.f!==TW.f)continue;const d=ahead(TWX+q.f*20+q.x,q.z,6.6);if(d&&d<bd){bd=d;best=q}}if(!best)return false;twHookTo(best);return true}
@@ -6323,8 +6324,8 @@ function mistTick(dt,time){const on=mistZone();
   else if(S.act6&&!S.twD&&!S.dun){const g='Climb the Drowned Lighthouse. Its door stands open.';if(S.goalText!==g){S.goalText=g;hud()}}
   if(S.act5done&&!S.act6&&S.playing&&!S.cut&&!S.dun&&!S.inside&&!S.room&&hero.position.x<60&&hero.position.z>6&&$('talk').hidden&&!S.fin&&!travelling)homeScene6()}
 async function homeScene6(){S.cut=true;uiCut(true);S.skip=false;playTheme('dread');if(!VILLAGERS.length)spawnVillagers();const GV=VILLAGERS.find(v=>v.home[0]===21.4&&v.home[1]===22.6)||VILLAGERS[0],G_=GV.a;
-  G_.g.visible=true;G_.g.position.set(LH.x+3.2,0,LH.z+2.4);npc.position.set(LH.x+4.6,0,LH.z+1.4);camTo(LH.x+2.5,LH.z+2,true);
-  hero.position.set(LH.x+5.6,0,LH.z+3.6);S.face=-2.2;look(G_,hero.position.x,hero.position.z);npc.rotation.y=Math.atan2(hero.position.x-npc.position.x,hero.position.z-npc.position.z);await wait(.6);
+  G_.g.visible=true;G_.g.position.set(LHGO.x+2.2,0,LHGO.z-.6);npc.position.set(LHGO.x+3.4,0,LHGO.z-1.2);camTo(LHGO.x+1.5,LHGO.z,true);
+  hero.position.set(LHGO.x,0,LHGO.z);S.face=-2.2;look(G_,hero.position.x,hero.position.z);npc.rotation.y=Math.atan2(hero.position.x-npc.position.x,hero.position.z-npc.position.z);await wait(.6);
   await say('Black mist hangs over Lantern Village like a wet blanket. Every door is shut. High above, the lighthouse lamp burns a cold, sick violet.');
   await say('Garrick [shock]: Pip! Thank the tides, you’re back.','Garrick [sad]: The mist rolled in the night after you sailed. Then the lamp lit itself. Purple. Nobody’s touched that tower in twenty years.');
   await say('Tomas [sad]: Veyra is up there, lad. We all saw her on the gallery at dusk, a lantern in her hand.','Pip [calm]: Where’s Mira?');
@@ -6334,7 +6335,7 @@ async function homeScene6(){S.cut=true;uiCut(true);S.skip=false;playTheme('dread
   sfx('portal',.6);for(let i=0;i<4;i++)burst(LH.x,LH.z+1,[0x5fe08a,0x5fe0ff,0xffffff,0xff7a2a][i],8);
   await say('The four shards blaze in your pack: green, blue, white and red. The violet mist across the lighthouse door tears apart like cobwebs.','Garrick [calm]: ...Bring her home, Pip. Both of them, if you can.');
   S.act6=true;S.dirty=true;uiCut(false);S.cut=false;camTo(null);if(GV)G_.g.position.set(21.4,0,22.6);npc.position.set(14.5,0,22);playTheme(null);hud();flickerSay('Flicker [calm]: The lighthouse door. Right at the bottom of the tower. Let’s go.')}
-function towerDoorAct(){if(!S.act6||S.dun)return false;if(Math.hypot(hero.position.x-LH.x,hero.position.z-(LH.z+1.2))<1.4){enterTower();return true}return false}
+function towerDoorAct(){if(!S.act6||S.dun)return false;if(Math.hypot(hero.position.x-LHGO.x,hero.position.z-LHGO.z)<1.4){enterTower();return true}return false}
 
 /* ================= ACT 6 (part 2): the lamp room, Veyra, the ending ================= */
 const LRX=TWX+109,LRZ=9;
@@ -6528,7 +6529,7 @@ function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.g
   /* the game has its own animated sea */
   for(const c of[...root.children])if(/^(Sea|Shallows|Foam|Wash|Boat)/.test(c.name))root.remove(c);
   root.updateMatrixWorld(true);
-  const land_=get('Lighthouse');if(land_){const l=land_.clone();l.position.set(LH.x,0,LH.z-.5);l.children.filter(c=>/Lamp|Socket/.test(c.name)).forEach(c=>l.remove(c));scene.add(l)}
+  const tower_=get('Lighthouse');if(tower_)for(const c of[...tower_.children])if(/Lamp|Socket/.test(c.name))tower_.remove(c); /* the game's own lamp and lens sockets take their place */
   /* live pieces move into the game's own objects */
   const take=(name,into,at)=>{const o=get(name);if(!o)return;const w=new T.Vector3();o.getWorldPosition(w);o.parent.remove(o);into.add(o);o.position.copy(at||w.sub(into.position));return o};
   const zero=new T.Vector3();
