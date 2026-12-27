@@ -1554,6 +1554,23 @@ const MDL_FOE={
       root.rotation.set(rx,0,Math.sin(time*1.6)*.03);root.position.set(0,at.y-(1.6*c-.75*n),at.z-(1.6*n+.75*c));
       P.head.rotation.x=mg.head.rotation.x;P.jaw.rotation.x=mg.jaw.rotation.x;
       const cool=!mg.mouthGlow.visible,eye=mg.eye.material.color;e.lit.forEach(q=>{if(cool){q.color.setRGB(1.8,2.4,2.8);q.emissive.setHex(0)}else{q.color.setRGB(1,1,1);q.emissive.setHex(0x2a0c03)}});e.glow.forEach(q=>q.color.setScalar(eye.b>.9?1.7:eye.r>.7?1:.35))}},
+  /* small creatures */
+  cat:{file:'cat_biscuit',parts:{head:[0,.36,.08],tail:[0,.2,-.3]},
+    sort:b=>{const[x,y,z]=mdlMid(b);if(z<-.3)return'tail';if(y>.37&&z>0)return'head'},
+    drive:(e,P,time)=>{P.tail.rotation.z=CAT.tail.rotation.z;P.head.rotation.y=Math.sin(time*.7)*.3*(Math.sin(time*.23)>0?1:.2)}},
+  shorecrab:{file:'crab',
+    parts:(()=>{const q={};[-1,1].forEach((s,n)=>{[-.13,-.04,.06].forEach((z,i)=>q['leg'+(n*3+i)]=[s*.2,.15,z]);q['claw'+n]=[s*.19,.17,.09]});return q})(),
+    sort:b=>{const[x,y,z]=mdlMid(b),n=x<0?0:1;if(Math.abs(x)>.19&&y<.2&&z<.08)return'leg'+(n*3+(z<-.08?0:z<.01?1:2));if(Math.abs(x)>.17&&z>.08&&y<.3)return'claw'+n},
+    drive:(e,P,time)=>{const p=e.g.position,moved=Math.abs(p.x-e.lx)+Math.abs(p.z-e.lz)>1e-4;e.lx=p.x;e.lz=p.z;
+      for(let i=0;i<6;i++)P['leg'+i].rotation.z=moved?Math.sin(time*(e.run?26:13)+i*2.1)*.32:0;
+      for(let n=0;n<2;n++)P['claw'+n].rotation.x=e.run?-.35:Math.max(0,Math.sin(time*2+n*2.6+e.home[0]))*-.3}},
+  gull:{file:'gull',parts:{wing0:[-.12,.33,-.02],wing1:[.12,.33,-.02]},sort:b=>{const x=mdlMid(b)[0];if(Math.abs(x)>.13)return'wing'+(x<0?0:1)},
+    fit:(e,root)=>{root.scale.setScalar(.85);root.position.y=-.26;mdlNoShadow(root)},drive:(e,P)=>{for(let i=0;i<2;i++)P['wing'+i].rotation.z=e.wings[i].rotation.z}},
+  koi:{file:'koi',parts:{tail:[0,.11,-.24]},sort:b=>{if(mdlMid(b)[2]<-.24)return'tail'},
+    fit:(e,root)=>{root.position.y=-.1;mdlNoShadow(root)},drive:(e,P)=>P.tail.rotation.y=e.tail.rotation.y},
+  dragonfly:{file:'dragonfly',parts:{w0:[-.02,.25,.06],w1:[-.02,.25,-.04],w2:[.02,.25,.06],w3:[.02,.25,-.04]},
+    sort:b=>{const[x,y,z]=mdlMid(b);if(Math.abs(x)>.09)return'w'+((x<0?0:2)+(z>0?0:1))},
+    fit:(e,root)=>{root.position.y=-.21;mdlNoShadow(root)},drive:(e,P)=>{for(let i=0;i<4;i++)P['w'+i].rotation.z=e.wings[i].w.rotation.z}},
   wisp:{file:'grief_wisp',drive:(e,P,time,root)=>{root.position.y=.1+Math.sin(time*3)*.08;root.scale.set(1-Math.sin(time*6)*.03,1+Math.sin(time*6)*.07,1-Math.sin(time*6)*.03)}}};
 function dressFoe(e,host,kind){if(!MDL.on)return;const F=MDL_FOE[kind],parts=F.parts||{};
   (MDL.buf['#'+F.file]||(MDL.buf['#'+F.file]=mdlParse(F.file).then(res=>{if(F.parts)mdlCut(res.scene,parts,()=>F.sort,'c_','body');mdlMerge(res.scene,[],Object.keys(parts).map(k=>'c_'+k));return res}))).then(res=>{
@@ -1561,7 +1578,20 @@ function dressFoe(e,host,kind){if(!MDL.on)return;const F=MDL_FOE[kind],parts=F.p
     const old=host.children.filter(c=>c!==e.crust);host.add(root);old.forEach(c=>c.visible=false);
     if(e.tw!==undefined)root.traverse(o=>{if(o.isMesh)o.material=shadeMat}); /* the tower's shade-blobs keep their dark glow */
     if(F.fit)F.fit(e,root);if(F.drive)MDL.foes.push({e,F,P,root})}).catch(err=>console.warn('models/'+F.file+'.glb not used:',err))}
-function foeTick(time){for(const f of MDL.foes)if(f.e.g.visible)f.F.drive(f.e,f.P,time,f.root)}
+const mdlNoShadow=root=>root.traverse(o=>{if(o.isMesh)o.castShadow=false});
+/* eighteen fireflies are drawn in one batch: each body follows its glowing dot, wings beating */
+function fireflyModel(){if(!MDL.on)return;mdlParse('firefly').then(res=>{const root=res.scene,wing=[[-.02,.17,-.02],[.02,.17,-.02]];
+    mdlCut(root,{w0:wing[0],w1:wing[1]},()=>b=>{const[x,y,z]=mdlMid(b);if(Math.abs(x)>.04&&y>.15&&z<.03)return'w'+(x<0?0:1)},'c_','body');mdlMerge(root,[],['c_w0','c_w1']);
+    const batch=[];root.updateMatrixWorld(true);root.traverse(o=>{if(!o.isMesh||!o.geometry.attributes.position)return;const m=new T.InstancedMesh(o.geometry,o.material,fireflies.length);m.frustumCulled=false;m.userData.keep=1;scene.add(m);
+      batch.push({m,w:o.parent.name==='c_w0'?0:o.parent.name==='c_w1'?1:-1})});
+    MDL.fire={batch,wing,at:fireflies.map(f=>({x:f.m.position.x,z:f.m.position.z,a:f.a}))}}).catch(e=>console.warn('models/firefly.glb not used:',e))}
+const _fm=new T.Matrix4(),_fw=new T.Matrix4(),_fl=new T.Matrix4(),_fq=new T.Quaternion(),_fp=new T.Vector3(),_fs=new T.Vector3(.9,.9,.9),_fy=new T.Vector3(0,1,0);
+function fireflyTick(time){const F=MDL.fire;if(!F)return;const near=Math.abs(camAt.x-PX)<18;for(const b of F.batch)b.m.visible=near;if(!near)return;
+  fireflies.forEach((f,i)=>{const p=f.m.position,q=F.at[i],dx=p.x-q.x,dz=p.z-q.z;if(dx*dx+dz*dz>1e-6){q.a=Math.atan2(dx,dz);q.x=p.x;q.z=p.z}
+    _fq.setFromAxisAngle(_fy,q.a);_fp.set(0,.11,-.08).multiply(_fs).applyQuaternion(_fq).negate().add(p);_fm.compose(_fp,_fq,_fs);
+    const flap=Math.sin(time*40+i)*.6;for(const b of F.batch){if(b.w<0)b.m.setMatrixAt(i,_fm);else{const[x,y,z]=F.wing[b.w];_fl.makeRotationZ(b.w?flap:-flap).setPosition(x,y,z);b.m.setMatrixAt(i,_fw.multiplyMatrices(_fm,_fl))}}});
+  for(const b of F.batch)b.m.instanceMatrix.needsUpdate=true}
+function foeTick(time){fireflyTick(time);for(const f of MDL.foes)if(f.e.g.visible)f.F.drive(f.e,f.P,time,f.root)}
 function dressAs(g,r,name){if(!MDL.on)return;const who={g,r,name,m:null};MDL.cast.push(who);
   (MDL.buf['#'+name]||(MDL.buf['#'+name]=mdlParse(name).then(res=>{if(!res.animations.length)mdlRig(res,name[0].toUpperCase()+name.slice(1));mdlMerge(res.scene,res.animations,[name[0].toUpperCase()+name.slice(1)+'_Sword_mesh',name[0].toUpperCase()+name.slice(1)+'_Shield_mesh']);return res}))).then(res=>{
     const root=res.scene.clone(),Name=name[0].toUpperCase()+name.slice(1),get=n=>root.getObjectByName(n),mixer=new T.AnimationMixer(root),act={};
@@ -6721,6 +6751,11 @@ function henTick(c,dt,time,moving){const M=c.m,n=moving?(c.run?'flap':'walk'):Ma
 function mkCrab(x,z){const g=group(x,z);part(g,'ball',0xe8563a,0,.1,0,.32,.14,.24);for(const s of[-1,1]){part(g,'ball',0xe8563a,s*.2,.1,.12,.1,.08,.1);part(g,'ball',0x1a1a1a,s*.06,.2,.1,.03,.04,.03);for(let i=0;i<3;i++)part(g,'box',0xc8462a,s*.18,.05,-.06+i*.06,.14,.02,.02)}CRITTERS.push({g,kind:'crab',home:[x,z],t:0,dx:0,dz:0,hop:0});return g}
 [[12,15],[13.5,16.2],[30.5,13.4],[31.5,14.2]].forEach(([x,z])=>mkChicken(x,z));
 [[9,23.6],[26,24.4],[37,24.2],[SX+10,23.2],[SX+20,23.6]].forEach(([x,z])=>{if(typeof shore==='function')z=Math.min(z,shore(x)-.8);mkCrab(x,z)});
+koi.forEach(k=>dressFoe({g:k.g,tail:k.tail},k.g,'koi'));
+flies.forEach(f=>dressFoe(f,f.g,'dragonfly'));fireflyModel();
+for(const c of CRITTERS)if(c.kind==='crab')dressFoe(c,c.g,'shorecrab');
+for(const q of AGULLS)dressFoe({g:q.g,wings:q.wings.map(w=>w.w)},q.g,'gull');
+for(const q of gulls)dressFoe({g:q.g,wings:q.g.children.slice()},q.g,'gull');
 function lifeTick(dt,time){const h=hero.position,cut=S.cut;charTick(dt);
   for(const n of NPCS){if(!n.g.visible||n.g===hero)continue;const dx=h.x-n.g.position.x,dz=h.z-n.g.position.z,d=Math.abs(dx)+Math.abs(dz);if(d>9)continue;
     const head=n.rig.head;if(!head)continue;let want=0;if(!cut&&Math.hypot(dx,dz)<3.2){const a=Math.atan2(dx,dz)-n.g.rotation.y;want=Math.max(-.9,Math.min(.9,Math.atan2(Math.sin(a),Math.cos(a))))}
@@ -6750,6 +6785,7 @@ function hpTick(dt,time){const h=hero.position;for(const q of HPC){if(!q.g.visib
 /* ---------- side quest: Pell's lost cat, Biscuit, hiding in Whisperwood ---------- */
 const CAT=(()=>{const[X,Z]=hpFree(OX+44,9);const g=group(X,Z);part(g,'ball',0xe8a050,0,.22,0,.3,.24,.42);part(g,'ball',0xe8a050,0,.4,.2,.26,.24,.24);for(const s of[-1,1]){part(g,'cone',0xe8a050,s*.08,.55,.2,.08,.12,.06);part(g,'ball',0x2a3a1a,s*.06,.42,.31,.04,.05,.03)}
   const tail=part(g,'cyl',0xe8a050,0,.35,-.28,.05,.36,.05);tail.rotation.x=-.6;for(const[x,z]of[[-.09,.12],[.09,.12],[-.09,-.12],[.09,-.12]])part(g,'cyl',0xe8a050,x,.06,z,.06,.14,.06);part(g,'box',0xffffff,0,.22,.18,.12,.08,.04);return{g,x:X,z:Z,tail}})();
+dressFoe(CAT,CAT.g,'cat');
 function catTick(dt,time){if(S.catDone||S.cat){CAT.g.visible=false;return}CAT.tail.rotation.z=Math.sin(time*3)*.4;}
 function sideAct(){const h=hero.position;if(S.dun||S.inside)return false;
   if(!S.cat&&!S.catDone&&CAT.g.visible&&Math.hypot(h.x-CAT.x,h.z-CAT.z)<1.3){S.cat=true;S.dirty=true;sfx('hup',.4,0,1.6);say('A fluffy orange cat with a white bib. Its collar says BISCUIT.','Biscuit: Mrrrp.','You scoop the cat up. Pell in Lantern Village must be missing it.');return true}
