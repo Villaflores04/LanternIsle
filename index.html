@@ -5553,6 +5553,7 @@ function tPose(t,time){krShadow(t);const show=kr.root.visible;t.mesh.visible=t.s
   else{want=tentIdle(t,time,B);if(kr.gait){const w=tentWalk(t,B);want.forEach((q,i)=>q.lerp(w[i],kr.gait.amp))}}
   const dt=Math.max(0,Math.min(.05,time-t.time));t.time=time;
   if(!t.pts||kr.gait)t.pts=want;else{const k=1-Math.exp(-dt*(t.st==='slam'?45:t.st==='rest'?30:12));t.pts.forEach((p,i)=>p.lerp(want[i],i<3?1:k))}
+  if(KRM.ready)return; /* the model is shown instead: only the path is needed, not the hidden built-in arm's skin and suckers */
   const P=t.pts,a=t.mesh.geometry.attributes.position,frames=[];
   /* carry the "underneath" direction along the arm so the pink side follows every curl without flipping */
   _tD.set(0,-1,0);
@@ -5655,8 +5656,9 @@ function krReach(t,k,time){const A=t.arm,p=kpos(),B=A.b[0].getWorldPosition(new 
   const u=t.st==='warn'?1-Math.max(0,t.t)/(t.dur||1):1,e=Math.max(0,Math.min(1,(u-.2)/.55)),c=e*e*(3-2*e)*(1-k)*(1-k),shake=u>.75&&t.st==='warn'?Math.sin(time*45)*.04:0;
   const bent=krCurl(pts,c+shake,ox,oz);bent.forEach((q,i)=>{const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);if(i>t.N*.5&&d<3.1){const f=3.1/(d||1);q.x=p.x+dx*f;q.z=p.z+dz*f}});return bent}
 /* bend a bone so that its child lies in the world direction dir */
-function krAim(b,child,dir,k){const to=dir.clone().applyQuaternion(b.parent.getWorldQuaternion(new T.Quaternion()).invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
-  b.quaternion.premultiply(new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(from,to),k));b.updateWorldMatrix(false,true)}
+const _kaP=new T.Vector3(),_kaS=new T.Vector3(),_kaQ=new T.Quaternion();
+function krAim(b,child,dir,k){b.parent.matrixWorld.decompose(_kaP,_kaQ,_kaS);const to=dir.clone().applyQuaternion(_kaQ.invert()).normalize(),from=child.position.clone().normalize().applyQuaternion(b.quaternion);
+  b.quaternion.premultiply(new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(from,to),k));b.updateWorldMatrix(false,false) /* this bone only: the next one down is updated as it is aimed */}
 /* called every frame, after the fight has moved */
 function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible){if(M.contacts)M.contacts.visible=false;return}
   if(b.inv>M.inv+.1)M.jig=.66;M.inv=b.inv;M.jig=Math.max(0,M.jig-dt);M.flash=Math.max(0,(M.flash||0)-dt);M.rise=Math.max(0,M.rise-dt);
@@ -5686,8 +5688,9 @@ function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible){if(M.contact
   for(const A of M.arms){const t=b.tents.find(o=>o.arm===A);if(t&&t.pts)A.pts=t.pts;A.w+=((t?1:0)-A.w)*Math.min(1,dt*12);if(A.w<.01||!A.pts)continue;
     const P=A.pts,cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+P[i].distanceTo(P[i-1]));
     const total=cum[cum.length-1],own=A.len.reduce((x,y)=>x+y,0),f=1+(Math.max(.8,Math.min(1.7,total/own))-1)*A.w,at=d=>{let i=1;while(i<P.length-1&&cum[i]<d)i++;return P[i-1].clone().lerp(P[i],Math.max(0,Math.min(1,(d-cum[i-1])/(cum[i]-cum[i-1]||1))))};
-    let d=0;for(let k=0;k<11;k++){const bone=A.b[k],child=A.b[k+1];child.position.multiplyScalar(f);bone.updateWorldMatrix(false,true);d+=A.len[k]/own*total;
-      krAim(bone,child,at(d).sub(bone.getWorldPosition(new T.Vector3())),A.w)}}}
+    let d=0;for(let k=0;k<11;k++){const bone=A.b[k],child=A.b[k+1];child.position.multiplyScalar(f);bone.updateWorldMatrix(!k,false);d+=A.len[k]/own*total;
+      krAim(bone,child,at(d).sub(new T.Vector3().setFromMatrixPosition(bone.matrixWorld)),A.w)}
+    A.b[11].updateWorldMatrix(false,true)}}
 if(T.GLTFLoader&&!/[?&]oldkraken\b/.test(location.search))new T.GLTFLoader().load('models/kraken.glb',g=>{try{krInstall(g)}catch(e){console.warn('models/kraken.glb not used:',e)}},undefined,()=>{});
 /* phase colours for every purple part of the Kraken */
 function krTint(rage){if(KRM.tint)KRM.tint(rage);const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
