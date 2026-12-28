@@ -1998,9 +1998,13 @@ function autoTune(rawdt){frameAcc+=rawdt;frameN++;if(frameAcc<3)return;const fps
   if(++tuneWait<=0)return; /* let loading and the last change settle */
   if(fps>=55){slowN=0;return}if(++slowN<2)return;slowN=0;tuneWait=-1;
   const floor=Math.min(1,pixelBase);if(pixelNow>floor+.01){pixelNow=Math.max(floor,pixelNow-.25);renderer.setPixelRatio(pixelNow)}else sun.castShadow=false}
+/* hold the game to 60 frames a second: 90 and 120 Hz screens would otherwise draw twice the frames and run hot */
+let due=0;
+function frameDue(now){if(now<due-3)return false;due=Math.max(due+1000/60,now+8);return true}
 function frame(now){
   if(window.__dead)return;
   requestAnimationFrame(frame);
+  if(!frameDue(now))return;
   const rawdt=(now-last)/1000;let dt=Math.min(rawdt,.05);if(hitStop>0){hitStop-=dt;dt*=.06}if(S.menu&&!S.cut)dt=0;last=now;time+=dt;
   if(quality==='Auto'&&S.playing&&rawdt<.25&&!document.hidden)autoTune(rawdt);
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
