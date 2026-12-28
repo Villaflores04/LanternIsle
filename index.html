@@ -958,7 +958,7 @@ function treeModel(spec,detail){
   let q=spec.seed;const r=()=>(q=(q*48271)%2147483647)/2147483647;
   const pos=[],nor=[],col=[],V=(x,y,z)=>new T.Vector3(x,y,z),up=V(0,1,0);
   const push=(p,n,c)=>{pos.push(p.x,p.y,p.z);nor.push(n.x,n.y,n.z);col.push(c.r,c.g,c.b)};
-  function solidPart(geo,from,to,colorAt){const g=geo.index?geo.toNonIndexed():geo,d=to.clone().sub(from),len=d.length();
+  function solidPart(geo,from,to,colorAt){const g=geo.index?geo:geo,d=to.clone().sub(from),len=d.length();
     const m=new T.Matrix4().compose(from.clone().add(to).multiplyScalar(.5),new T.Quaternion().setFromUnitVectors(up,d.normalize()),V(1,len,1));
     g.applyMatrix4(m);g.computeVertexNormals();const p=g.attributes.position,n=g.attributes.normal;
     for(let i=0;i<p.count;i++){const v=V(p.getX(i),p.getY(i),p.getZ(i));push(v,V(n.getX(i),n.getY(i),n.getZ(i)),colorAt(v))}}
@@ -985,7 +985,7 @@ function treeModel(spec,detail){
     const clumps=[[0,1.5,0,.56],[.5,1.22,.14,.38],[-.48,1.26,.2,.39],[.1,1.2,-.5,.37],[-.12,1.14,.46,.37],[.28,1.74,.2,.34],[-.3,1.72,-.16,.33],[.03,1.98,0,.32]];
     for(let i=1;i<4;i++)solidPart(new T.CylinderGeometry(.035,.08,1,6),V(0,.7,0),V(clumps[i][0]*.8,clumps[i][1],clumps[i][2]*.8),barkAt);
     for(const[cx,cy,cz,R]of clumps){const c=V(cx,cy,cz);
-      const core=new T.IcosahedronGeometry(R*.8,detail||!MOBILE?1:0),g=core.index?core.toNonIndexed():core,p=g.attributes.position;
+      const core=new T.IcosahedronGeometry(R*.8,detail||!MOBILE?1:0),g=core.index?core:core,p=g.attributes.position;
       for(let i=0;i<p.count;i++){const d=V(p.getX(i),p.getY(i),p.getZ(i)),v=d.clone().add(c),n=d.normalize();push(v,n,shade(Math.max(0,Math.min(1,(v.y-1)*.55+n.y*.18)),.4))}
       const count=Math.round(R*R*(detail?(MOBILE?320:520):(MOBILE?70:175))),size=detail?.125:(MOBILE?.27:.2);
       for(let i=0;i<count;i++){const y=1-(i+.5)/count*1.7,rad=Math.sqrt(Math.max(0,1-y*y)),a=i*2.39996+cx*9,d=V(Math.cos(a)*rad,y,Math.sin(a)*rad);
@@ -1076,24 +1076,59 @@ const bushes=[];
 const leafGeo=(()=>{const v=[[0,0,-.5],[-.34,.1,-.08],[0,0,0],[.34,.1,-.08],[0,.06,.55]],f=[[0,1,2],[0,2,3],[1,4,2],[2,4,3]],p=[];
   for(const t of f)for(const o of[t,[t[0],t[2],t[1]]])for(const i of o)p.push(...v[i]);
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();return g})();
-const leafMat=new T.MeshStandardMaterial({roughness:.6,flatShading:true});
-function foliage(g){const n=190,im=new T.InstancedMesh(leafGeo,leafMat,n),o=new T.Object3D(),c=new T.Color(),out=new T.Vector3();
-  for(let i=0;i<n;i++){const y=1-(i+.5)/n*1.55,r=Math.sqrt(1-y*y),a=i*2.39996,k=.9+gr()*.2;
-    out.set(Math.cos(a)*r,y,Math.sin(a)*r);o.position.set(out.x*.4*k,.34+out.y*.36*k,out.z*.4*k);
-    o.lookAt(g.position.x+o.position.x+out.x,o.position.y+out.y,g.position.z+o.position.z+out.z);o.rotateX(1.05);o.rotateZ((gr()-.5)*1.2);
-    const sc=.17+gr()*.07;o.scale.set(sc,sc,sc);o.updateMatrix();im.setMatrixAt(i,o.matrix);
-    im.setColorAt(i,c.setHSL(.29-gr()*.05,.58,.28+Math.max(0,y)*.2+gr()*.08))}
-  im.castShadow=im.receiveShadow=true;g.add(im)}
-const flowerGeo=new T.SphereGeometry(.5,8,6);flowerGeo.boundingSphere=new T.Sphere(new T.Vector3(0,.45,0),.6);
-const flowerMats=[0xfff4f8,0xff6f8a].map(c=>new T.MeshStandardMaterial({color:c,roughness:.6}));
+const flowerGeo=new T.SphereGeometry(.5,8,6),flowerMats=[new T.MeshStandardMaterial({color:0xfff4f8,roughness:.6})]; /* petals that fly when a bush is cut */
+/* The bush: clumps of pointed leaves, dark inside and sunlit on top, with five-petal blossoms, buds and berries. Three shapes are built once and
+   shared, so each bush is a single draw however detailed it is. */
+const bushT={value:0};
+const bushMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.62});
+bushMat.onBeforeCompile=sh=>{sh.uniforms.bushT=bushT;sh.vertexShader='uniform float bushT;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+  `#include <begin_vertex>
+  {float ph=modelMatrix[3][0]*1.7+modelMatrix[3][2]*2.3,k=position.y*position.y*.045;
+   transformed.x+=sin(bushT*1.6+ph+position.z*5.)*k;transformed.z+=cos(bushT*1.3+ph+position.x*5.)*k*.7;}`)};
+function bushShape(seed){let q=seed;const R=()=>(q=(q*48271)%2147483647)/2147483647;
+  const P=[],N=[],C=[],V=(x,y,z)=>new T.Vector3(x,y,z),mid=V(0,.3,0),Y=V(0,1,0),c=new T.Color();
+  /* every face is written both ways round with the same normal, taken from the bush's middle, so it lights as one soft rounded mass */
+  const tri=(a,b,d,ca,cb,cd,soft)=>{for(const o of[[[a,ca],[b,cb],[d,cd]],[[a,ca],[d,cd],[b,cb]]])for(const[v,col]of o){const n=v.clone().sub(mid).normalize().lerp(soft,.35).normalize();P.push(v.x,v.y,v.z);N.push(n.x,n.y,n.z);C.push(col.r,col.g,col.b)}};
+  const frame=out=>{const t=Math.abs(out.y)>.92?V(1,0,0):V(0,1,0),u=new T.Vector3().crossVectors(t,out).normalize();return[u,new T.Vector3().crossVectors(out,u)]};
+  function leaf(at,out,len,col){const[u,w]=frame(out),a=R()*6.283,along=u.clone().multiplyScalar(Math.cos(a)).addScaledVector(w,Math.sin(a)).addScaledVector(out,.45).normalize(),side=new T.Vector3().crossVectors(along,out).normalize();
+    const at_=(l,s,up)=>at.clone().addScaledVector(along,l*len).addScaledVector(side,s*len).addScaledVector(out,up*len);
+    const base=at_(-.5,0,0),tip=at_(.62,0,-.06),spine=at_(.02,0,-.02),l1=at_(-.12,-.34,.12),r1=at_(-.12,.34,.12),l2=at_(.24,-.25,.08),r2=at_(.24,.25,.08);
+    const dk=col.clone().multiplyScalar(.72),lt=col.clone().lerp(c.set(0xd8f27a),.28),rib=col.clone().lerp(c.set(0xbfe870),.2),nrm=out.clone().lerp(Y,.25).normalize();
+    for(const[x,y,z,cx,cy,cz]of[[base,l1,spine,dk,col,rib],[base,spine,r1,dk,rib,col],[spine,l1,l2,rib,col,col],[spine,r2,r1,rib,col,col],[spine,l2,tip,rib,col,lt],[spine,tip,r2,rib,lt,col]])tri(x,y,z,cx,cy,cz,nrm)}
+  /* the clumps: one broad middle, a ring around the foot and a few on top */
+  const clumps=[[0,.3,0,.3]];
+  for(let i=0;i<5;i++){const a=i*1.2566+R()*.6;clumps.push([Math.cos(a)*.25,.19+R()*.07,Math.sin(a)*.25,.19+R()*.04])}
+  for(let i=0;i<3;i++){const a=i*2.09+R();clumps.push([Math.cos(a)*.14,.45+R()*.08,Math.sin(a)*.14,.18+R()*.04])}
+  const deep=new T.Color(0x23652f),body=new T.Color(0x43a53a),sun=new T.Color(0xaee352);
+  const inside=(p,skip)=>clumps.some((k,i)=>i!==skip&&Math.hypot(p.x-k[0],p.y-k[1],p.z-k[2])<k[3]*.72);
+  const spots=[];
+  clumps.forEach(([cx,cy,cz,r],ci)=>{const n=Math.round(r*r*1450);
+    for(let i=0;i<n;i++){const y=1-(i+.5)/n*1.8,h=Math.sqrt(Math.max(0,1-y*y)),a=i*2.39996+ci,out=V(Math.cos(a)*h,y,Math.sin(a)*h),at=V(cx,cy,cz).addScaledVector(out,r*(.82+R()*.3));
+      if(at.y<.03||inside(at,ci))continue;
+      const t=Math.min(1,Math.max(0,(at.y-.06)/.62+(R()-.5)*.3)),col=t<.5?deep.clone().lerp(body,t*2):body.clone().lerp(sun,(t-.5)*2);
+      col.offsetHSL((R()-.5)*.03,0,(R()-.5)*.05);leaf(at,out,.1+R()*.05,col);
+      if(at.y>.24&&out.y>-.1)spots.push([at,out])}
+    /* a dark heart so no gap shows right through */
+    const core=new T.IcosahedronGeometry(r*.6,1).attributes.position,v=[V(),V(),V()];
+    for(let i=0;i<core.count;i+=3){v.forEach((p,k)=>p.set(core.getX(i+k)+cx,Math.max(0,core.getY(i+k)+cy),core.getZ(i+k)+cz));tri(v[0],v[1],v[2],deep,body,deep,Y)}});
+  /* blossoms spread apart over the top and sides, then buds and berries between them */
+  const used=[],pick=gap=>{for(let k=0;k<60;k++){const s=spots[R()*spots.length|0];if(s&&used.every(u=>u.distanceTo(s[0])>gap)){used.push(s[0]);return s}}};
+  const white=new T.Color(0xfffaf4),blush=new T.Color(0xffa9c4),gold=new T.Color(0xffd23d),amber=new T.Color(0xf09a1e);
+  for(let f=0;f<9;f++){const s=pick(.17);if(!s)break;const out=s[1].clone().lerp(Y,.45).normalize(),at=s[0].clone().addScaledVector(s[1],.055),[u,w]=frame(out),r=.07+R()*.018,turn=R()*6.283;
+    const pt=(a,d,up)=>at.clone().addScaledVector(u,Math.cos(a)*d).addScaledVector(w,Math.sin(a)*d).addScaledVector(out,up);
+    for(let k=0;k<5;k++){const a=turn+k*1.2566,o=pt(a,0,.004),l=pt(a-.62,r*.82,.02),m=pt(a,r*1.08,.016),rr=pt(a+.62,r*.82,.02);tri(o,l,m,blush,white,white,out);tri(o,m,rr,blush,white,white,out)}
+    for(let k=0;k<6;k++)tri(pt(0,0,.03),pt(k*1.0472,r*.3,.016),pt((k+1)*1.0472,r*.3,.016),gold,amber,amber,out)}
+  const ball=(at,r,col,lit,out)=>{const g=new T.IcosahedronGeometry(r,0).attributes.position,v=[V(),V(),V()];
+    for(let i=0;i<g.count;i+=3){v.forEach((p,k)=>p.set(g.getX(i+k),g.getY(i+k),g.getZ(i+k)));const shade=v.map(p=>p.y>0?lit:col);v.forEach(p=>p.add(at));tri(v[0],v[1],v[2],shade[0],shade[1],shade[2],out)}};
+  for(let f=0;f<7;f++){const s=pick(.1);if(!s)break;const at=s[0].clone().addScaledVector(s[1],.045),berry=f<4;
+    for(let k=0;k<(berry?3:2);k++)ball(at.clone().add(V((R()-.5)*.06,(R()-.5)*.045,(R()-.5)*.06)),berry?.024:.019,new T.Color(berry?0xc4243c:0xf07ba6),new T.Color(berry?0xff6a5e:0xffd2e2),s[1])}
+  /* a few blades of grass to seat it on the ground */
+  for(let i=0;i<22;i++){const a=i*.2856+R()*.2,d=.34+R()*.1,base=V(Math.cos(a)*d,0,Math.sin(a)*d),lean=V(Math.cos(a)*.06,.11+R()*.09,Math.sin(a)*.06),side=V(-Math.sin(a)*.022,0,Math.cos(a)*.022);
+    tri(base.clone().add(side),base.clone().sub(side),base.clone().add(lean),body,body,sun,Y)}
+  const g=new T.BufferGeometry();for(const[k,a]of[['position',P],['normal',N],['color',C]])g.setAttribute(k,new T.Float32BufferAttribute(a,3));g.computeBoundingSphere();return g}
+const bushShapes=[7,1234,98765].map(bushShape);
 function makeBush(x,z,shell){const cx=Math.round(x),cz=Math.round(z),was=solid[cz][cx];solid[cz][cx]=true;const g=group(x,z);
-  part(g,'ball',0x2f7a34,0,.3,0,.66,.56,.66);foliage(g);
-  const petals=new T.InstancedMesh(flowerGeo,flowerMats[0],35),eyes=new T.InstancedMesh(flowerGeo,flowerMats[1],7),o=new T.Object3D(); /* two draws for all the flowers */
-  for(let i=0;i<7;i++){const a=i*2.4+cx,h=.45+(i%3)*.12,r=.42*Math.sqrt(Math.max(.1,1-Math.pow((h-.34)/.39,2)));
-    const bx=Math.cos(a)*r,bz=Math.sin(a)*r;
-    for(let k=0;k<5;k++){o.position.set(bx+Math.cos(k*1.26)*.045,h,bz+Math.sin(k*1.26)*.045);o.scale.set(.062,.035,.062);o.updateMatrix();petals.setMatrixAt(i*5+k,o.matrix)}
-    o.position.set(bx,h+.015,bz);o.scale.set(.05,.045,.05);o.updateMatrix();eyes.setMatrixAt(i,o.matrix)}
-  petals.castShadow=petals.receiveShadow=true;g.add(petals,eyes);
+  const h=Math.abs(cx*7+cz*13),m=new T.Mesh(bushShapes[h%3],bushMat);m.rotation.y=h*2.4;m.scale.setScalar(1.04+(h%5)*.03);m.castShadow=m.receiveShadow=true;g.add(m);
   bushes.push({x,z,g,shell,cx,cz,was})}
 function bush(x,z,shell){if(!land[z][x]||solid[z][x])return;makeBush(x,z,shell)}
 function removeBush(i){const b=bushes[i];scene.remove(b.g);solid[b.cz][b.cx]=b.was;bushes.splice(i,1)}
@@ -1554,7 +1589,7 @@ function mdlMerge(root,anims,keep=[]){root.updateMatrixWorld(true);
   return root}
 /* colours may be stored as whole numbers: the factor that brings them back to 0..1 */
 const mdlScale=a=>!a.normalized?1:a.array instanceof Uint16Array?1/65535:1/255;
-function mdlColoured(o,key,mx){const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()),m=o.material,c=m.color.clone();if(key==='glow')c.add(m.emissive);
+function mdlColoured(o,key,mx){const g=(o.geometry.index?o.geometry:o.geometry.clone()),m=o.material,c=m.color.clone();if(key==='glow')c.add(m.emissive);
   /* a part's colour is its material's, times any colour painted on its points; the game draws in display colour, so convert */
   const n=g.attributes.position.count,col=new Float32Array(n*3),own=g.attributes.color,k=own?mdlScale(own):1,t=new T.Color();
   for(let i=0;i<n;i++){t.copy(c);if(own){t.r*=own.getX(i)*k;t.g*=own.getY(i)*k;t.b*=own.getZ(i)*k}t.r=Math.min(1,t.r);t.g=Math.min(1,t.g);t.b=Math.min(1,t.b);t.convertLinearToSRGB();col[i*3]=t.r;col[i*3+1]=t.g;col[i*3+2]=t.b}
@@ -1590,7 +1625,7 @@ function mdlCut(root,parts,sorter,prefix,rest){root.updateMatrixWorld(true);cons
   for(const{o,geo,I,weld,find,boxes}of cut){const kind={},lists={};for(const c in boxes){const k=sort(boxes[c]);kind[c]=k===undefined?rest:k}
     for(let t=0;t<I.length;t+=3){const k=kind[find(weld[I[t]])];if(k!==null)(lists[k]||(lists[k]=[])).push(I[t],I[t+1],I[t+2])}
     for(const k in lists){const g=new T.BufferGeometry();for(const n of['position','normal','color'])if(geo.attributes[n])g.setAttribute(n,geo.attributes[n]);g.setIndex(lists[k]);
-      const piece=g.toNonIndexed(),j=parts[k];if(j)piece.translate(-j[0],-j[1],-j[2]);(made[k]||root).add(new T.Mesh(piece,o.material))}
+      const piece=g,j=parts[k];if(j)piece.translate(-j[0],-j[1],-j[2]);(made[k]||root).add(new T.Mesh(piece,o.material))}
     o.parent.remove(o)}}
 /* a one-piece person: head, arms, legs and body, sorted by where each shape sits */
 function mdlSplit(root,Name,big){
@@ -1780,7 +1815,7 @@ function burst(x,z,color,n=8){if(color===0xf2d9a0)return sandSpray(x,z,n);const 
     m.position.set(x,.5,z);scene.add(m);bits.push({m,v,t:.6,drop:.05+Math.random()*.07})}}
 
 /* a cut bush: leaves and petals that fly up, flutter down, lie a moment and shrink away */
-const cutMats=[0x3f9a3a,0x66c44c,0x2f7a34,0x8fd45a].map(c=>new T.MeshStandardMaterial({color:c,roughness:.7,flatShading:true}));
+const cutMats=[0x2f8a36,0x5cb03e,0x1f6a30,0x86cf45].map(c=>new T.MeshStandardMaterial({color:c,roughness:.7,flatShading:true}));
 function leafBurst(x,z){const R=Math.random;for(let i=0;i<40;i++){const petal=i>=32,m=new T.Mesh(petal?flowerGeo:leafGeo,petal?flowerMats[0]:cutMats[i%4]),a=R()*6.28,sp=.6+R()*2.2,size=petal?.07+R()*.04:.14+R()*.12,life=1+R()*.6,spin=[(R()-.5)*12,(R()-.5)*12],sway=R()*6.28;
     m.position.set(x+Math.cos(a)*.25,.25+R()*.45,z+Math.sin(a)*.25);m.rotation.set(R()*6,R()*6,R()*6);if(petal)m.scale.set(size,size*.3,size);else m.scale.setScalar(size);m.castShadow=!petal;scene.add(m);
     bits.push({m,t:life,v:[Math.cos(a)*sp,1.8+R()*2.4,Math.sin(a)*sp],step(b,dt){const q=m.position,drag=Math.exp(-2.4*dt);b.v[0]*=drag;b.v[2]*=drag;b.v[1]=Math.max(-.9,b.v[1]-8*dt);
@@ -2142,7 +2177,7 @@ function frame(now){
   const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut&&!S.itemPose;S.run=run;
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
   if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz>2.55&&Math.abs(lx)<.6)S.exitRoom=true}
-  sea.uT.value=time;waterT.value+=dt*(RTX.on?RTX.water:1);boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
+  sea.uT.value=time;bushT.value=time;waterT.value+=dt*(RTX.on?RTX.water:1);boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
   if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<.6&&Math.abs(hx-(SX+24))<1.6)travel('grey')}}
   leaves.forEach((m,i)=>{m.visible=camAt.x>60&&camAt.x<150;if(!m.visible)return;const k=(time*.12+i*.137)%1;m.position.set(camAt.x+((i*7.31)%18)-9+Math.sin(time+i)*.6,4*(1-k),camAt.z+((i*3.77)%14)-8);m.rotation.set(time*2+i,time+i,time*1.5)});
   if(run){
@@ -2224,7 +2259,7 @@ let globalBake=null;
   scene.updateMatrixWorld(true);
   const bakedMats={},bakedMat=(r,f)=>bakedMats[r+'|'+f]||(bakedMats[r+'|'+f]=grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:r,metalness:.02,flatShading:f})));
   const canBake=m=>{const q=m.material;return q&&q.isMeshStandardMaterial&&!q.map&&!q.transparent&&!q.vertexColors&&q.side===T.FrontSide&&q.emissive.getHex()===0&&!m.userData.keep&&!m.userData.dyn&&m.visible&&m.geometry.attributes.normal};
-  const flat=new Map(),nonIdx=g=>{let v=flat.get(g);if(!v){v=g.index?g.toNonIndexed():g;flat.set(g,v)}return v};
+  const flat=new Map(),nonIdx=g=>{let v=flat.get(g);if(!v){v=g.index?g:g;flat.set(g,v)}return v};
   const v3=new T.Vector3(),m4=new T.Matrix4(),n3=new T.Matrix3();
   function emit(bk,geo,mx,r,g,b){const src=nonIdx(geo),P=src.attributes.position,N=src.attributes.normal;n3.getNormalMatrix(mx);
     for(let i=0;i<P.count;i++){v3.fromBufferAttribute(P,i).applyMatrix4(mx);bk.pos.push(v3.x,v3.y,v3.z);v3.fromBufferAttribute(N,i).applyMatrix3(n3).normalize();bk.nor.push(v3.x,v3.y,v3.z);bk.col.push(r,g,b)}}
