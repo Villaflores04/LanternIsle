@@ -1473,7 +1473,10 @@ function animateHero(time){
    Each moving part is merged into one vertex-coloured mesh so a character costs a few draw calls, not dozens. ?oldmodels shows the built-in figures. */
 const MDL={on:!!T.GLTFLoader&&!/[?&]oldmodels\b/.test(location.search),buf:{},cast:[],foes:[]};
 function mdlFetch(name){return MDL.buf[name]||(MDL.buf[name]=fetch('models/'+name+'.glb').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}))}
-function mdlParse(name){return mdlFetch(name).then(b=>new Promise((ok,no)=>new T.GLTFLoader().parse(b,'',ok,no)))}
+/* one model at a time, with a breather between: several arriving together would otherwise be built in one go and freeze the game */
+let mdlLine=Promise.resolve();
+function mdlParse(name){return mdlFetch(name).then(b=>new Promise((ok,no)=>{mdlLine=mdlLine.then(()=>new Promise(next=>{
+  const done=(f,v)=>{f(v);setTimeout(next,40)};try{new T.GLTFLoader().parse(b,'',r=>done(ok,r),e=>done(no,e))}catch(e){done(no,e)}}))}))}
 const mdlLit=skinned=>grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.02,skinning:!!skinned}));
 /* merge the meshes hanging under each joint (a joint = the root, anything a clip moves, or a part named in keep) */
 function mdlMerge(root,anims,keep=[]){root.updateMatrixWorld(true);
