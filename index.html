@@ -1700,6 +1700,16 @@ function burst(x,z,color,n=8){if(color===0xf2d9a0)return sandSpray(x,z,n);const 
     const m=new T.Mesh(dropGeo,dropMats[color]||(dropMats[color]=new T.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false})));
     m.position.set(x,.5,z);scene.add(m);bits.push({m,v,t:.6,drop:.05+Math.random()*.07})}}
 
+/* straw knocked out of a manikin: thin tapered stalks in a few golds that tumble, drift down and lie a moment */
+const strawGeo=new T.CylinderGeometry(.01,.028,.3,4),strawMats=[0xe8c25c,0xc99a3a,0xa67a2c].map(c=>new T.MeshStandardMaterial({color:c,roughness:.9,flatShading:true}));
+function strawBurst(x,z){for(let i=0;i<16;i++){const m=new T.Mesh(strawGeo,strawMats[i%3]),a=Math.random()*6.28,sp=.5+Math.random()*1.5,life=.8+Math.random()*.4;
+    m.position.set(x+Math.cos(a)*.15,.75+Math.random()*.4,z+Math.sin(a)*.15);m.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);m.scale.setScalar(.6+Math.random()*.6);scene.add(m);
+    const size=m.scale.x,spin=[(Math.random()-.5)*14,(Math.random()-.5)*14];
+    bits.push({m,t:life,v:[Math.cos(a)*sp,1.2+Math.random()*2,Math.sin(a)*sp],step(b,dt){const q=b.m.position,drag=Math.exp(-2.2*dt);b.v[0]*=drag;b.v[2]*=drag;b.v[1]=Math.max(-1.6,b.v[1]-9*dt);
+      q.x+=b.v[0]*dt;q.z+=b.v[2]*dt;
+      if(q.y>.1){q.y=Math.max(.1,q.y+b.v[1]*dt);b.m.rotation.x+=spin[0]*dt;b.m.rotation.z+=spin[1]*dt}else{b.m.rotation.x=Math.PI/2;b.v[0]=b.v[2]=0}
+      b.m.scale.setScalar(size*Math.min(1,Math.max(0,b.t)/.25))}})}}
+
 /* ---------- sound ---------- */
 let ac,muted=false;
 const VOL={m:.7,s:.8,vib:true};try{const v=JSON.parse(localStorage.getItem('lanternIsle.vol')||'null');if(v)Object.assign(VOL,v)}catch(_){}
@@ -1869,7 +1879,7 @@ function strike(){
   for(let i=bushes.length-1;i>=0;i--){const b=bushes[i];if(!hit(b.x,b.z,0))continue;
     scene.remove(b.g);solid[b.z][b.x]=false;bushes.splice(i,1);(S.cutB=S.cutB||[]).push(b.x+','+b.z);burst(b.x,b.z,0x66c44c,22);burst(b.x,b.z,0xfff4f8,5);sfx('rustle',.6);
     if(b.shell)drop(b.x,b.z,'heart');else if(Math.random()<.6)drop(b.x,b.z,Math.random()<.35?'heart':'mote')}
-  for(const dm of dummies){if(!dm.g.visible||!hit(dm.x,dm.z,.2))continue;dm.t=.6;{const ux=dm.x-hero.position.x,uz=dm.z-hero.position.z,ul=Math.hypot(ux,uz)||1;dm.ux=ux/ul;dm.uz=uz/ul}S.dh=(S.dh||0)+1;sfx('hit',.5);spark(dm.x,dm.z,0xffffff);burst(dm.x,dm.z,0xd9b86a,7)}
+  for(const dm of dummies){if(!dm.g.visible||!hit(dm.x,dm.z,.2))continue;dm.t=.6;{const ux=dm.x-hero.position.x,uz=dm.z-hero.position.z,ul=Math.hypot(ux,uz)||1;dm.ux=ux/ul;dm.uz=uz/ul}S.dh=(S.dh||0)+1;sfx('hit',.5);spark(dm.x,dm.z,0xffffff);strawBurst(dm.x,dm.z)}
   if(spin)S.spinDone=true;
   dunStrike(hit);
   for(const e of enemies){if(e.dead||e.hurt>0||!hit(e.g.position.x,e.g.position.z,e.r))continue;
