@@ -150,9 +150,17 @@ scene.add(sun,sun.target);
 const RTX={level:0 /* 0 off, 1 on */,get on(){return this.level>0},rough:.34,rim:.5,tint:.6,water:1,bloom:.2};
 try{const v=+localStorage.getItem('lanternIsle.rtx');if(v===1||v===2)RTX.level=1 /* 2 was the old Ultra */}catch(_){}
 const REFL={uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0}};
-const TOY={uRtx:{value:0},uToyRough:{value:.34},uToyRim:{value:.5},uToyTint:{value:.6},uToyDay:{value:1}};
+const TOY={uRtx:{value:0},uToyRough:{value:.34},uToyRim:{value:.5},uToyTint:{value:.6},uToyDay:{value:1},
+  /* lantern light: a top-down map of where the village lamps shine, read by every lit surface (far cheaper than a real light per post) */
+  uLampTex:{value:null},uLampK:{value:0},uLampBox:{value:new T.Vector4(-20,-18,1/90,1/60)}};
 /* 1. toy/vinyl surface: added to every lit material, and switched by the uRtx uniform so nothing has to recompile */
 function toyLit(sh){Object.assign(sh.uniforms,TOY);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLampW;')
+    .replace('#include <project_vertex>','#include <project_vertex>\n{vec4 lw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nlw=instanceMatrix*lw;\n#endif\nvLampW=(modelMatrix*lw).xyz;}');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uLampTex;uniform float uLampK;uniform vec4 uLampBox;varying vec3 vLampW;')
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    if(uLampK>0.01){float lamp=texture2D(uLampTex,(vLampW.xz-uLampBox.xy)*uLampBox.zw).r*(1.0-smoothstep(2.6,4.6,vLampW.y))*uLampK;
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.82,.52,.22)*lamp;}`);
   sh.fragmentShader=sh.fragmentShader
     .replace('#include <common>','#include <common>\nuniform float uRtx,uToyRough,uToyRim,uToyTint,uToyDay;')
     /* smooth painted-plastic sheen */
@@ -1991,6 +1999,7 @@ function frame(now){
         else if(avg<.0125&&pixelNow*1.12<pixelCap){pixelNow=Math.min(pixelBase,pixelNow*1.12);renderer.setPixelRatio(pixelNow);tuneWait=-3}}}}
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
   for(let i=CULLED.length;i--;)if(CULLED[i][0].instanceMatrix.version!==CULLED[i][1]){CULLED[i][0].frustumCulled=false;CULLED.splice(i,1)}
+  {const k=TOY.uLampK,to=S.moodN==='night'||S.moodN==='mist6'?1:S.moodN==='dusk'?.55:0;k.value+=(to-k.value)*Math.min(1,dt*2)} /* lamps light the ground after dark */
   tickPro(dt,time);saveTick(dt);festTick(dt,time);villageTick(dt,time);woodsTick(dt,time);echoTick(dt,time);dunTick(dt,time);celTick(dt,time);floorTick(dt,time);coralTick(dt,time);fortTick(dt,time);posternTick();cinderTick(dt,time);mineTick(dt,time);volcTick(dt,time);tideTick(dt,time);scorchTick(dt,time);heldBombTick(dt,time);aimTick(dt,time);fuseTick();pipTick(dt,time);
   const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut&&!S.itemPose;S.run=run;
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
@@ -6736,13 +6745,18 @@ function villageDummies(root){const ring=root.getObjectByName('SparringRing');if
     made.forEach((d,n)=>{if(!take[n].length)return;const geo=o.geometry.clone();geo.setIndex(take[n]);const m=new T.Mesh(geo,o.material);
       o.matrixWorld.decompose(m.position,m.quaternion,m.scale);m.position.sub(d.g.position);m.castShadow=m.receiveShadow=true;d.g.add(m)});
     o.geometry=o.geometry.clone();o.geometry.setIndex(rest)}}
+/* paint each lamp's pool of light into the map */
+function villageLampMap(root){const c=document.createElement('canvas');c.width=720;c.height=480;const g=c.getContext('2d'),v=new T.Vector3();g.fillStyle='#000';g.fillRect(0,0,720,480);g.globalCompositeOperation='lighter';
+  for(const o of root.children){if(!/^(lamp_\d+|FestivalLantern)$/.test(o.name))continue;o.getWorldPosition(v);const x=(v.x+20)*8,z=(v.z+18)*8,r=(o.name==='FestivalLantern'?7.5:5.8)*8,q=g.createRadialGradient(x,z,0,x,z,r);
+    for(const[k,a]of[[0,205],[.2,170],[.45,95],[.7,36],[1,0]])q.addColorStop(k,'rgb('+a+','+a+','+a+')');g.fillStyle=q;g.fillRect(x-r,z-r,r*2,r*2)}
+  const t=new T.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=T.LinearFilter;TOY.uLampTex.value=t}
 function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.getObjectByName(n);
   root.traverse(o=>{const m=o.material;if(!m)return;o.castShadow=o.receiveShadow=true;if(done.has(m))return;done.add(m);
     for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=renderer.capabilities.getMaxAnisotropy()} /* the game draws in sRGB space */
     m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);m.needsUpdate=true});
   /* the game has its own animated sea */
   for(const c of[...root.children])if(/^(Sea|Shallows|Foam|Wash|Boat)/.test(c.name))root.remove(c);
-  root.updateMatrixWorld(true);villageDummies(root);
+  root.updateMatrixWorld(true);villageDummies(root);villageLampMap(root);
   const tower_=get('Lighthouse');if(tower_)for(const c of[...tower_.children])if(/Lamp|Socket/.test(c.name))tower_.remove(c); /* the game's own lamp and lens sockets take their place */
   /* live pieces move into the game's own objects */
   const take=(name,into,at)=>{const o=get(name);if(!o)return;const w=new T.Vector3();o.getWorldPosition(w);o.parent.remove(o);into.add(o);o.position.copy(at||w.sub(into.position));return o};
