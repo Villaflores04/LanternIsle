@@ -958,7 +958,7 @@ function treeModel(spec,detail){
   let q=spec.seed;const r=()=>(q=(q*48271)%2147483647)/2147483647;
   const pos=[],nor=[],col=[],V=(x,y,z)=>new T.Vector3(x,y,z),up=V(0,1,0);
   const push=(p,n,c)=>{pos.push(p.x,p.y,p.z);nor.push(n.x,n.y,n.z);col.push(c.r,c.g,c.b)};
-  function solidPart(geo,from,to,colorAt){const g=geo.index?geo:geo,d=to.clone().sub(from),len=d.length();
+  function solidPart(geo,from,to,colorAt){const g=geo.index?geo.toNonIndexed():geo,d=to.clone().sub(from),len=d.length();
     const m=new T.Matrix4().compose(from.clone().add(to).multiplyScalar(.5),new T.Quaternion().setFromUnitVectors(up,d.normalize()),V(1,len,1));
     g.applyMatrix4(m);g.computeVertexNormals();const p=g.attributes.position,n=g.attributes.normal;
     for(let i=0;i<p.count;i++){const v=V(p.getX(i),p.getY(i),p.getZ(i));push(v,V(n.getX(i),n.getY(i),n.getZ(i)),colorAt(v))}}
@@ -985,7 +985,7 @@ function treeModel(spec,detail){
     const clumps=[[0,1.5,0,.56],[.5,1.22,.14,.38],[-.48,1.26,.2,.39],[.1,1.2,-.5,.37],[-.12,1.14,.46,.37],[.28,1.74,.2,.34],[-.3,1.72,-.16,.33],[.03,1.98,0,.32]];
     for(let i=1;i<4;i++)solidPart(new T.CylinderGeometry(.035,.08,1,6),V(0,.7,0),V(clumps[i][0]*.8,clumps[i][1],clumps[i][2]*.8),barkAt);
     for(const[cx,cy,cz,R]of clumps){const c=V(cx,cy,cz);
-      const core=new T.IcosahedronGeometry(R*.8,detail||!MOBILE?1:0),g=core.index?core:core,p=g.attributes.position;
+      const core=new T.IcosahedronGeometry(R*.8,detail||!MOBILE?1:0),g=core.index?core.toNonIndexed():core,p=g.attributes.position;
       for(let i=0;i<p.count;i++){const d=V(p.getX(i),p.getY(i),p.getZ(i)),v=d.clone().add(c),n=d.normalize();push(v,n,shade(Math.max(0,Math.min(1,(v.y-1)*.55+n.y*.18)),.4))}
       const count=Math.round(R*R*(detail?(MOBILE?320:520):(MOBILE?70:175))),size=detail?.125:(MOBILE?.27:.2);
       for(let i=0;i<count;i++){const y=1-(i+.5)/count*1.7,rad=Math.sqrt(Math.max(0,1-y*y)),a=i*2.39996+cx*9,d=V(Math.cos(a)*rad,y,Math.sin(a)*rad);
@@ -1566,7 +1566,7 @@ function mdlMerge(root,anims,keep=[]){root.updateMatrixWorld(true);
   return root}
 /* colours may be stored as whole numbers: the factor that brings them back to 0..1 */
 const mdlScale=a=>!a.normalized?1:a.array instanceof Uint16Array?1/65535:1/255;
-function mdlColoured(o,key,mx){const g=(o.geometry.index?o.geometry:o.geometry.clone()),m=o.material,c=m.color.clone();if(key==='glow')c.add(m.emissive);
+function mdlColoured(o,key,mx){const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()),m=o.material,c=m.color.clone();if(key==='glow')c.add(m.emissive);
   /* a part's colour is its material's, times any colour painted on its points; the game draws in display colour, so convert */
   const n=g.attributes.position.count,col=new Float32Array(n*3),own=g.attributes.color,k=own?mdlScale(own):1,t=new T.Color();
   for(let i=0;i<n;i++){t.copy(c);if(own){t.r*=own.getX(i)*k;t.g*=own.getY(i)*k;t.b*=own.getZ(i)*k}t.r=Math.min(1,t.r);t.g=Math.min(1,t.g);t.b=Math.min(1,t.b);t.convertLinearToSRGB();col[i*3]=t.r;col[i*3+1]=t.g;col[i*3+2]=t.b}
@@ -1602,7 +1602,7 @@ function mdlCut(root,parts,sorter,prefix,rest){root.updateMatrixWorld(true);cons
   for(const{o,geo,I,weld,find,boxes}of cut){const kind={},lists={};for(const c in boxes){const k=sort(boxes[c]);kind[c]=k===undefined?rest:k}
     for(let t=0;t<I.length;t+=3){const k=kind[find(weld[I[t]])];if(k!==null)(lists[k]||(lists[k]=[])).push(I[t],I[t+1],I[t+2])}
     for(const k in lists){const g=new T.BufferGeometry();for(const n of['position','normal','color'])if(geo.attributes[n])g.setAttribute(n,geo.attributes[n]);g.setIndex(lists[k]);
-      const piece=g,j=parts[k];if(j)piece.translate(-j[0],-j[1],-j[2]);(made[k]||root).add(new T.Mesh(piece,o.material))}
+      const piece=g.toNonIndexed(),j=parts[k];if(j)piece.translate(-j[0],-j[1],-j[2]);(made[k]||root).add(new T.Mesh(piece,o.material))}
     o.parent.remove(o)}}
 /* a one-piece person: head, arms, legs and body, sorted by where each shape sits */
 function mdlSplit(root,Name,big){
@@ -2236,7 +2236,7 @@ let globalBake=null;
   scene.updateMatrixWorld(true);
   const bakedMats={},bakedMat=(r,f)=>bakedMats[r+'|'+f]||(bakedMats[r+'|'+f]=grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:r,metalness:.02,flatShading:f})));
   const canBake=m=>{const q=m.material;return q&&q.isMeshStandardMaterial&&!q.map&&!q.transparent&&!q.vertexColors&&q.side===T.FrontSide&&q.emissive.getHex()===0&&!m.userData.keep&&!m.userData.dyn&&m.visible&&m.geometry.attributes.normal};
-  const flat=new Map(),nonIdx=g=>{let v=flat.get(g);if(!v){v=g.index?g:g;flat.set(g,v)}return v};
+  const flat=new Map(),nonIdx=g=>{let v=flat.get(g);if(!v){v=g.index?g.toNonIndexed():g;flat.set(g,v)}return v};
   const v3=new T.Vector3(),m4=new T.Matrix4(),n3=new T.Matrix3();
   function emit(bk,geo,mx,r,g,b){const src=nonIdx(geo),P=src.attributes.position,N=src.attributes.normal;n3.getNormalMatrix(mx);
     for(let i=0;i<P.count;i++){v3.fromBufferAttribute(P,i).applyMatrix4(mx);bk.pos.push(v3.x,v3.y,v3.z);v3.fromBufferAttribute(N,i).applyMatrix3(n3).normalize();bk.nor.push(v3.x,v3.y,v3.z);bk.col.push(r,g,b)}}
