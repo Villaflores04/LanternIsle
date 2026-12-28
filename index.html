@@ -128,10 +128,13 @@ const MOBILE=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 /* render quality: '1080p', '720p' and '480p' fix the internal resolution by the screen's short side; 'Auto' lets the frame-time tuner adapt */
 const QUAL={'1080p':1080,'720p':720,'480p':480,'Auto':1080},QORDER=['1080p','720p','480p','Auto'];
-let quality='720p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
+/* phone tiers: the GPU's name picks how sharp Auto may get. Desktops are left alone */
+const GPU=(()=>{let name='';try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');name=String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER))}catch(_){}
+  const fast=/Immortalis|Mali-G7[12]\d|Adreno[^0-9]*(7[345]\d|8\d\d)|Apple|Xclipse 9/i.test(name);return{name,tier:!MOBILE?'desktop':fast?'high':'standard',maxRatio:!MOBILE?9:fast?1.75:1.25}})();
+let quality=MOBILE?'Auto':'720p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
 const shortSide=()=>Math.max(1,Math.min(box.clientWidth||innerWidth,box.clientHeight||innerHeight));
-const qRatio=()=>Math.min(devicePixelRatio||1,Math.max(quality==='480p'?.25:1,QUAL[quality]/shortSide()));
-let pixelBase=qRatio(),pixelNow=pixelBase,pixelCap=pixelBase+.01;
+const qRatio=()=>Math.min(devicePixelRatio||1,quality==='Auto'?GPU.maxRatio:9,Math.max(quality==='480p'?.25:1,QUAL[quality]/shortSide()));
+let pixelBase=qRatio(),pixelNow=pixelBase;
 renderer.setPixelRatio(pixelNow);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?T.PCFShadowMap:T.PCFSoftShadowMap;
 box.prepend(renderer.domElement);
@@ -262,7 +265,7 @@ function rtxRender(){
 function rtxApply(){const on=RTX.on&&rtxOK;TOY.uRtx.value=on?1:0;TOY.uToyRough.value=RTX.rough;TOY.uToyRim.value=RTX.rim;TOY.uToyTint.value=RTX.tint;
   const b=document.getElementById('rtxB');b.textContent=!rtxOK?'RTX not supported':on?'RTX: On':'RTX: Off';b.disabled=!rtxOK;
   if(!on)REFL.uReflOn.value=0;applyQuality()}
-function applyQuality(){pixelBase=qRatio();pixelCap=pixelBase+.01;if(quality!=='Auto'||pixelNow>pixelBase)pixelNow=pixelBase;renderer.setPixelRatio(pixelNow);
+function applyQuality(){if(quality!=='Auto')sun.castShadow=true;pixelBase=qRatio();if(quality!=='Auto'||pixelNow>pixelBase)pixelNow=pixelBase;renderer.setPixelRatio(pixelNow);
   const sz=MOBILE&&quality!=='1080p'?1024:2048;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
   const b=document.getElementById('qual');if(b)b.textContent='Quality: '+quality}
 function resize(){const w=box.clientWidth,h=box.clientHeight;applyQuality();renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
@@ -1987,16 +1990,19 @@ function travel(dest){travelling=true;$('fade').style.opacity=1;beep(440,.35,'tr
     if(dest==='grey'&&!S.ilse)setTimeout(()=>{if(S.playing&&!S.cut&&$('talk').hidden)say('A woman in a watch captain\u2019s coat steps out from the gate and blocks your way.','Flicker [calm]: Better talk to her, Pip.')},800);
     if(dest==='shore'&&!S.fk3){S.fk3=true;flickerSay('Flicker [calm]: Salt air! But look how the mist sits on the water out here. Something is wrong with this beach.')}
     $('fade').style.opacity=0;travelling=false},450)}
-const camV=new T.Vector3(),camW=new T.Vector3(),camAt=hero.position.clone(),lhLook=new T.Vector3(LH.x,1.5,LH.z+1);let last=performance.now(),time=0,frameAcc=0,frameN=0,tuneWait=-3,frameNo=0;
+const camV=new T.Vector3(),camW=new T.Vector3(),camAt=hero.position.clone(),lhLook=new T.Vector3(LH.x,1.5,LH.z+1);let last=performance.now(),time=0,frameAcc=0,frameN=0,tuneWait=-2,frameNo=0;
+/* Auto: average three seconds of frames. Two slow readings in a row (under 55 fps) lower the resolution a step; shadows go only once
+   it is at its lowest. It stays down until the game is reopened or the Quality setting is changed, so the picture never flickers between levels */
+let slowN=0;
+function autoTune(rawdt){frameAcc+=rawdt;frameN++;if(frameAcc<3)return;const fps=frameN/frameAcc;frameAcc=0;frameN=0;
+  if(++tuneWait<=0)return; /* let loading and the last change settle */
+  if(fps>=55){slowN=0;return}if(++slowN<2)return;slowN=0;tuneWait=-1;
+  const floor=Math.min(1,pixelBase);if(pixelNow>floor+.01){pixelNow=Math.max(floor,pixelNow-.25);renderer.setPixelRatio(pixelNow)}else sun.castShadow=false}
 function frame(now){
   if(window.__dead)return;
   requestAnimationFrame(frame);
   const rawdt=(now-last)/1000;let dt=Math.min(rawdt,.05);if(hitStop>0){hitStop-=dt;dt*=.06}if(S.menu&&!S.cut)dt=0;last=now;time+=dt;
-  if(quality==='Auto'&&S.playing&&rawdt<.25&&!document.hidden){frameAcc+=rawdt;frameN++;
-    if(frameN>=40){const avg=frameAcc/frameN;frameAcc=0;frameN=0;tuneWait++;
-      if(tuneWait>0){
-        const floor=Math.min(pixelBase,Math.max(1,720/shortSide()));if(avg>.0185&&pixelNow>floor+.01){pixelCap=pixelNow;pixelNow=Math.max(floor,pixelNow*.86);renderer.setPixelRatio(pixelNow);tuneWait=-2}
-        else if(avg<.0125&&pixelNow*1.12<pixelCap){pixelNow=Math.min(pixelBase,pixelNow*1.12);renderer.setPixelRatio(pixelNow);tuneWait=-3}}}}
+  if(quality==='Auto'&&S.playing&&rawdt<.25&&!document.hidden)autoTune(rawdt);
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
   for(let i=CULLED.length;i--;)if(CULLED[i][0].instanceMatrix.version!==CULLED[i][1]){CULLED[i][0].frustumCulled=false;CULLED.splice(i,1)}
   {const k=TOY.uLampK,to=S.moodN==='night'||S.moodN==='mist6'?1:S.moodN==='dusk'?.55:0;k.value+=(to-k.value)*Math.min(1,dt*2)} /* lamps light the ground after dark */
