@@ -2051,6 +2051,14 @@ if(/[?&]diag\b/.test(location.search)){
     if(now-start>8000&&(gap>45||changed.length)){log.unshift(((now-start)/1000).toFixed(1)+'s '+(gap>45?'pause '+Math.round(gap)+'ms'+(long?' (script '+Math.round(long)+'ms)':'')+' ':'')+changed.join(', '));log.length=Math.min(log.length,12)}
     long=0;el.textContent='DIAG '+((now-start)/1000).toFixed(0)+'s  quality '+quality+'  '+n.canvas+'  RTX '+(n.rtx?'on':'off')+'\n'+(log.join('\n')||'nothing noted yet')};
   requestAnimationFrame(tick)}
+/* three.js works out the position of every object every frame, hidden areas and puppets included, which took most of each frame.
+   For the frame's own drawing, hidden branches are skipped; anything that moved above them is redone when they're shown */
+const SKIP={on:false},o3Sync=T.Object3D.prototype.updateMatrixWorld;
+T.Object3D.prototype.updateMatrixWorld=function(force){
+  if(!SKIP.on)return o3Sync.call(this,force);
+  if(this.matrixAutoUpdate)this.updateMatrix();
+  if(this.matrixWorldNeedsUpdate||force){if(this.parent)this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);else this.matrixWorld.copy(this.matrix);this.matrixWorldNeedsUpdate=false;force=true}
+  const c=this.children;for(let i=0,n=c.length;i<n;i++){if(c[i].visible)c[i].updateMatrixWorld(force);else if(force)c[i].matrixWorldNeedsUpdate=true}};
 function frame(now){
   if(window.__dead)return;
   requestAnimationFrame(frame);
@@ -2134,7 +2142,9 @@ function frame(now){
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
   if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
+  SKIP.on=true;scene.updateMatrixWorld();SKIP.on=false;scene.autoUpdate=false;
   if(RTX.on&&rtxOK)rtxRender();else{renderer.setRenderTarget(null);renderer.render(scene,cam)}
+  scene.autoUpdate=true;
 }
 let globalBake=null;
 /* ---------- build-time optimisation: fewer draw calls, less work per frame ---------- */
