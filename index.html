@@ -2009,6 +2009,20 @@ function autoTune(rawdt){frameAcc+=rawdt;frameN++;if(frameAcc<3)return;const fps
 /* hold the game to 60 frames a second: 90 and 120 Hz screens would otherwise draw twice the frames and run hot */
 let due=0;
 function frameDue(now){if(now<due-3)return false;due=Math.max(due+1000/60,now+8);return true}
+/* ?diag : notes what changed around any stall or screen-wide change, for tracking down flicker */
+if(/[?&]diag\b/.test(location.search)){
+  const el=document.createElement('pre');el.id='diag';el.style.cssText='position:fixed;left:4px;top:72px;z-index:300;margin:0;padding:6px 8px;background:rgba(0,0,0,.7);color:#fff;font:11px/1.35 monospace;pointer-events:none;white-space:pre-wrap;max-width:70vw';document.body.appendChild(el);
+  const log=[],state=()=>({shaders:renderer.info.programs.length,meshes:renderer.info.memory.geometries,textures:renderer.info.memory.textures,canvas:renderer.domElement.width+'x'+renderer.domElement.height,
+    mood:S.moodN||'-',sun:sun.intensity.toFixed(1),sky:hemi.intensity.toFixed(1),shadows:sun.castShadow,fog:!!scene.fog,rtx:RTX.on,reflect:REFL.uReflOn.value,fade:getComputedStyle(document.getElementById('fade')).opacity});
+  let prev=null,at=performance.now(),long=0,lost=0;const start=at;
+  try{new PerformanceObserver(l=>{for(const e of l.getEntries())long=Math.max(long,e.duration)}).observe({entryTypes:['longtask']})}catch(_){}
+  renderer.domElement.addEventListener('webglcontextlost',()=>{lost++});
+  const tick=now=>{requestAnimationFrame(tick);const gap=now-at;at=now;const n=state(),changed=[];
+    if(prev)for(const k in n)if(n[k]!==prev[k])changed.push(k+' '+prev[k]+'>'+n[k]);prev=n;
+    if(lost){changed.push('GRAPHICS LOST');lost=0}
+    if(now-start>8000&&(gap>45||changed.length)){log.unshift(((now-start)/1000).toFixed(1)+'s '+(gap>45?'pause '+Math.round(gap)+'ms'+(long?' (script '+Math.round(long)+'ms)':'')+' ':'')+changed.join(', '));log.length=Math.min(log.length,12)}
+    long=0;el.textContent='DIAG '+((now-start)/1000).toFixed(0)+'s  quality '+quality+'  '+n.canvas+'  RTX '+(n.rtx?'on':'off')+'\n'+(log.join('\n')||'nothing noted yet')};
+  requestAnimationFrame(tick)}
 function frame(now){
   if(window.__dead)return;
   requestAnimationFrame(frame);
