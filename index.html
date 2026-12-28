@@ -128,10 +128,15 @@ const MOBILE=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 /* render quality: '1080p', '720p' and '480p' fix the internal resolution by the screen's short side; 'Auto' lets the frame-time tuner adapt */
 const QUAL={'1080p':1080,'720p':720,'480p':480,'Auto':1080},QORDER=['1080p','720p','480p','Auto'];
-/* phone tiers: the GPU's name picks how sharp Auto may get. Desktops are left alone */
+/* One performance profile per phone chip. A browser cannot read the processor's name, so each chip is recognised by its graphics chip
+   (chips sharing one get the same profile). To support another chip, add a line. maxRatio: sharpest Auto may render. aniso: ground
+   texture filtering. Phones and computers that match nothing keep the default settings */
+const PROFILES=[
+  {chip:'Helio G99',gpu:/Mali-G57(?!\d)(?!\s*MC(?!2))/i,maxRatio:1.5,aniso:4},
+  {chip:'Dimensity 8400 and flagships',gpu:/Immortalis|Mali-G7[12]\d|Adreno[^0-9]*(7[345]\d|8\d\d)|Apple|Xclipse 9/i,maxRatio:1.75,aniso:16}];
 const GPU=(()=>{let name='';try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');name=String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER))}catch(_){}
-  const fast=/Immortalis|Mali-G7[12]\d|Adreno[^0-9]*(7[345]\d|8\d\d)|Apple|Xclipse 9/i.test(name);return{name,tier:!MOBILE?'desktop':fast?'high':'standard',maxRatio:!MOBILE?9:fast?1.75:1.25}})();
-let quality=MOBILE?'Auto':'720p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
+  const p=MOBILE?PROFILES.find(q=>q.gpu.test(name)):null;return{name,chip:p?p.chip:'default',maxRatio:p?p.maxRatio:9,aniso:p?p.aniso:16}})();
+let quality=GPU.chip!=='default'?'Auto':'720p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
 const shortSide=()=>Math.max(1,Math.min(box.clientWidth||innerWidth,box.clientHeight||innerHeight));
 const qRatio=()=>Math.min(devicePixelRatio||1,quality==='Auto'?GPU.maxRatio:9,Math.max(quality==='480p'?.25:1,QUAL[quality]/shortSide()));
 let pixelBase=qRatio(),pixelNow=pixelBase;
@@ -368,7 +373,7 @@ const smooth=(x,z)=>(Math.sin(x*.55+z*.23)+Math.sin(z*.47-x*.31)+2)/4;
 const groundY=(x,z)=>seaX(x)?-sstep(shore(x)-.6,shore(x)+1.5,z)*.9:0;
 const speck=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#f1f1f1';x.fillRect(0,0,256,256);
   for(let i=0;i<1500;i++){x.fillStyle=['#e2e2e2','#ffffff','#e9e9e9','#d9d9d9'][i%4];x.beginPath();x.ellipse(6+gr()*244,6+gr()*244,1+gr()*3,1+gr()*2,gr()*3,0,7);x.fill()}
-  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t})();
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());return t})();
 const rectDist=(x,z,x0,x1,z0,z1)=>{const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1);return Math.hypot(dx,dz)};
 function terrain(x0,x1,z0,z1,paint){const TS=12,tm=new T.MeshStandardMaterial({map:speck,vertexColors:true,roughness:.92});
   for(let tx=x0;tx<x1;tx+=TS)for(let tz=z0;tz<z1;tz+=TS){const ax=tx,bx=Math.min(tx+TS,x1),az=tz,bz=Math.min(tz+TS,z1),g=new T.PlaneGeometry(bx-ax,bz-az,(bx-ax)*4,(bz-az)*4);
@@ -6764,7 +6769,7 @@ function villageLampMap(root){const c=document.createElement('canvas');c.width=7
   const t=new T.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=T.LinearFilter;TOY.uLampTex.value=t}
 function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.getObjectByName(n);
   root.traverse(o=>{const m=o.material;if(!m)return;o.castShadow=o.receiveShadow=true;if(done.has(m))return;done.add(m);
-    for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=renderer.capabilities.getMaxAnisotropy()} /* the game draws in sRGB space */
+    for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())} /* the game draws in sRGB space */
     m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);m.needsUpdate=true});
   /* the game has its own animated sea */
   for(const c of[...root.children])if(/^(Sea|Shallows|Foam|Wash|Boat)/.test(c.name))root.remove(c);
