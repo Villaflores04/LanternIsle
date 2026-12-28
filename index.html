@@ -1,4 +1,19 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Lantern Isle</title><meta name="claude:search" content="Lantern Isle is a 3D Zelda-like action adventure played in the browser. A boy with a sword explores an island village, forest ruins, a flooded cellar and coral caves, fights mist creatures and bosses, and follows a story told in cutscenes with character portraits. Works with keyboard or on-screen touch controls, and saves progress automatically."><style>html,body{height:100%;margin:0}[hidden]{display:none!important}</style></head><body><title>Lantern Isle</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Lantern Isle</title><meta name="claude:search" content="Lantern Isle is a 3D Zelda-like action adventure played in the browser. A boy with a sword explores an island village, forest ruins, a flooded cellar and coral caves, fights mist creatures and bosses, and follows a story told in cutscenes with character portraits. Works with keyboard or on-screen touch controls, and saves progress automatically."><style>html,body{height:100%;margin:0}[hidden]{display:none!important}/* settings panel */
+#menu{width:min(340px,calc(100% - 24px));max-height:calc(100% - 80px);overflow:hidden;gap:10px;padding:12px}
+.short #menu{top:8px;max-height:calc(100% - 16px);width:min(420px,calc(100% - 24px));gap:6px}
+#menu .mhead{display:flex;align-items:center;justify-content:space-between}#menu #mx{width:40px;min-height:40px;padding:0;font-size:24px;background:#8d9aa7}
+#menu .tabs{display:flex;gap:4px;background:rgba(23,50,74,.12);border-radius:999px;padding:4px}#menu .tabs button{flex:1;min-height:36px;padding:4px;border:0;box-shadow:none;background:none;color:var(--ink)}#menu .tabs button.on{background:var(--ink);color:#fff}
+#menu .mbody{overflow-y:auto;min-height:0;flex:1;overscroll-behavior:contain;padding:2px 2px 6px}#menu .pane{display:flex;flex-direction:column;gap:14px}#menu .pane[hidden]{display:none}
+#menu .pane>*{flex:none}#menu small{font-weight:400;font-size:13px;opacity:.75}#menu .mr.col{gap:6px}
+#menu .seg button{min-height:40px;box-shadow:none;border-width:2px;font-size:14px;padding:6px 2px}
+#menu button.sw{min-width:72px;min-height:40px;box-shadow:none;background:#8d9aa7}#menu button.sw.on{background:#3a9d5d}
+#menu button:disabled{opacity:.45;cursor:default}
+#menu input[type=range]{width:100%;height:32px;accent-color:var(--coral);margin:0}
+#menu .card2{display:flex;flex-direction:column;gap:8px;border:2px solid var(--ink);border-radius:14px;padding:10px;background:#fff6}
+#menu .act2 #msSave{background:var(--coral)}#menu .act2 #msLoad{background:#2f8fbf}
+#menu summary{font-weight:700;cursor:pointer;padding:8px 0}#menu details .chap{margin-top:8px}#menu details #chRestore{width:100%;margin-top:8px}
+#menu #mclose{flex:none}
+</style></head><body><title>Lantern Isle</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
 <style>
@@ -85,17 +100,28 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   <button id="bagb" aria-label="Bag" hidden><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M11 10c0-5 10-5 10 0" fill="none" stroke="#5a3418" stroke-width="2.4"/><rect x="5" y="9.5" width="22" height="17.5" rx="4" fill="#c98a4b" stroke="#5a3418" stroke-width="2"/><path d="M5 14c0-3 2-4.5 4.5-4.5h13c2.5 0 4.5 1.5 4.5 4.5v2.5c-5 2.4-17 2.4-22 0z" fill="#a8693a" stroke="#5a3418" stroke-width="2" stroke-linejoin="round"/><rect x="13.3" y="14.6" width="5.4" height="5" rx="1.2" fill="#ffd23d" stroke="#5a3418" stroke-width="1.6"/><path d="M9 21.5v3M23 21.5v3" stroke="#7a4824" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   <div id="bagBack" hidden></div><div id="bag" hidden><div class="bh"><b class="mh">Bag</b><button id="bagX" aria-label="Close bag">×</button></div><div id="bagGrid"></div><div id="bagInfo">Tap an item, then choose a button.</div><div class="seg"><button id="putA" disabled>Put on A</button><button id="putB" disabled>Put on B</button></div><button id="bagClose">Close</button></div>
   <button id="gear" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#fff8e6" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
-  <div id="menu" hidden><b class="mh">Settings</b>
-    <div class="mr"><span>Sound</span><button id="mute">Sound on</button></div>
-    <div class="mr"><span>Music</span><input type="range" id="musV" min="0" max="100" value="70" style="width:46%"></div>
-    <div class="mr"><span>Effects</span><input type="range" id="sfxV" min="0" max="100" value="80" style="width:46%"></div>
-    <div class="mr col"><span>Text speed</span><div class="seg"><button id="ts0">Slow</button><button id="ts1">Normal</button><button id="ts2">Fast</button></div></div>
-    <div class="mr"><span>Vibration</span><button id="vibB">Vibration on</button></div>
-    <div class="mr col"><span>Save slot <small style="font-weight:400">(switching reloads the game)</small></span><div class="seg"><button id="sl1">Slot 1</button><button id="sl2">Slot 2</button><button id="sl3">Slot 3</button></div></div>
-    <div class="mr"><span>Graphics</span><button id="qual">Quality: 720p</button></div>
-    <div class="mr"><span>Enhanced shaders</span><button id="rtxB">RTX: Off</button></div>
-    <div class="mr col"><span>Full screen</span><div class="seg"><button id="fsOff" class="on">Off</button><button id="fsPor">Portrait</button><button id="fsLan">Landscape</button></div></div>
-    <div class="mr col"><span>Chapters <small style="font-weight:400">(loads the start of an act, replaces your save)</small></span><div class="chap" id="chaps"></div><button id="chRestore" hidden>Restore my previous save</button></div>
+  <div id="menu" hidden role="dialog" aria-label="Settings">
+    <div class="mhead"><b class="mh">Settings</b><button id="mx" aria-label="Close settings">×</button></div>
+    <div class="tabs" role="tablist"><button id="tabGame" role="tab">Game</button><button id="tabSound" role="tab">Sound</button><button id="tabDisp" role="tab">Display</button></div>
+    <div class="mbody">
+      <div class="pane" id="paneGame">
+        <div class="card2"><div class="mr"><span>My save</span><small id="msInfo"></small></div><div class="seg act2"><button id="msSave">Save now</button><button id="msLoad">Load</button></div><small id="msHint"></small></div>
+        <div class="mr col"><span>Save slot <small>(switching reloads the game)</small></span><div class="seg"><button id="sl1">Slot 1</button><button id="sl2">Slot 2</button><button id="sl3">Slot 3</button></div></div>
+        <div class="mr col"><span>Text speed</span><div class="seg"><button id="ts0">Slow</button><button id="ts1">Normal</button><button id="ts2">Fast</button></div></div>
+        <div class="mr"><span>Vibration</span><button id="vibB" class="sw">On</button></div>
+        <details><summary>Chapters</summary><small>Loads the start of an act and replaces your autosave.</small><div class="chap" id="chaps"></div><button id="chRestore" hidden>Restore my previous save</button></details>
+      </div>
+      <div class="pane" id="paneSound" hidden>
+        <div class="mr"><span>Sound</span><button id="mute" class="sw on">On</button></div>
+        <div class="mr col"><span>Music <small id="musN"></small></span><input type="range" id="musV" min="0" max="100" value="70" aria-label="Music volume"></div>
+        <div class="mr col"><span>Effects <small id="sfxN"></small></span><input type="range" id="sfxV" min="0" max="100" value="80" aria-label="Effects volume"></div>
+      </div>
+      <div class="pane" id="paneDisp" hidden>
+        <div class="mr col"><span>Graphics <small>(lower runs smoother and cooler)</small></span><div class="seg" id="qual"><button data-q="Auto">Auto</button><button data-q="480p">480p</button><button data-q="720p">720p</button><button data-q="1080p">1080p</button></div></div>
+        <div class="mr"><span>Enhanced shaders</span><button id="rtxB" class="sw">Off</button></div>
+        <div class="mr col"><span>Full screen</span><div class="seg"><button id="fsOff" class="on">Off</button><button id="fsPor">Portrait</button><button id="fsLan">Landscape</button></div></div>
+      </div>
+    </div>
     <button id="mclose">Resume</button></div>
   <div id="stick"><div id="knob"></div></div>
   <button class="act" id="atk">Swing</button>
@@ -268,11 +294,11 @@ function rtxRender(){
   const L=P.last.uniforms;L.tB1.value=P.b1.texture;L.tB2.value=P.b2.texture;L.px.value.set(1/mw,1/mh);L.uSea.value=REFL.uReflOn.value;
   L.inv.value.copy(cam.projectionMatrix).invert();L.world.value.copy(cam.matrixWorld);L.uT.value=waterT.value;L.uBloom.value=RTX.bloom;rtxDraw(P.last,null)}
 function rtxApply(){const on=RTX.on&&rtxOK;TOY.uRtx.value=on?1:0;TOY.uToyRough.value=RTX.rough;TOY.uToyRim.value=RTX.rim;TOY.uToyTint.value=RTX.tint;
-  const b=document.getElementById('rtxB');b.textContent=!rtxOK?'RTX not supported':on?'RTX: On':'RTX: Off';b.disabled=!rtxOK;
+  const b=document.getElementById('rtxB');b.textContent=!rtxOK?'Not supported':on?'On':'Off';b.disabled=!rtxOK;b.classList.toggle('on',on);
   if(!on)REFL.uReflOn.value=0;applyQuality()}
 function applyQuality(){if(quality!=='Auto')sun.castShadow=true;pixelBase=qRatio();if(quality!=='Auto'||pixelNow>pixelBase)pixelNow=pixelBase;renderer.setPixelRatio(pixelNow);
   const sz=MOBILE&&quality!=='1080p'?1024:2048;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
-  const b=document.getElementById('qual');if(b)b.textContent='Quality: '+quality}
+  for(const q of document.querySelectorAll('#qual button'))q.classList.toggle('on',q.dataset.q===quality)}
 function resize(){const w=box.clientWidth,h=box.clientHeight;applyQuality();renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 
 /* ---------- screen modes ---------- */
@@ -1985,15 +2011,15 @@ aimBtn('atk','A',()=>{S.holdA=true;act()},()=>{S.holdA=false;if(S.aim&&S.aim.src
 $('jmp').onpointerdown=e=>{e.preventDefault();jump()};
 aimBtn('grd','B',()=>{S.holdB=true;pressB()},()=>{S.holdB=false;if(S.aim&&S.aim.src==='B')aimRelease()});
 $('skip').onclick=e=>{e.target.blur();if(S.train)S.skipTrain=true;else S.skip=true;closeTalk()};
-$('qual').onclick=e=>{quality=QORDER[(QORDER.indexOf(quality)+1)%QORDER.length];try{localStorage.setItem('lanternIsle.quality',quality)}catch(_){}applyQuality();renderer.setSize(box.clientWidth,box.clientHeight);e.target.blur()};
+$('qual').onclick=e=>{const q=e.target.dataset.q;if(!q)return;quality=q;try{localStorage.setItem('lanternIsle.quality',quality)}catch(_){}applyQuality();renderer.setSize(box.clientWidth,box.clientHeight);e.target.blur()};
 $('rtxB').onclick=e=>{RTX.level=(RTX.level+1)%2;rtxApply();try{localStorage.setItem('lanternIsle.rtx',String(RTX.level))}catch(_){}e.target.blur()};
 rtxApply();
 addEventListener('pointerdown',()=>{if(ac&&ac.state==='suspended')ac.resume()}); /* a game that loaded itself has had no tap yet */
-$('mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Sound off':'Sound on';e.target.blur()};
-$('musV').value=Math.round(VOL.m*100);$('sfxV').value=Math.round(VOL.s*100);$('vibB').textContent=VOL.vib?'Vibration on':'Vibration off';
-$('musV').oninput=e=>{VOL.m=e.target.value/100;saveVol()};$('sfxV').oninput=e=>{VOL.s=e.target.value/100;saveVol()};
+$('mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Off':'On';e.target.classList.toggle('on',!muted);e.target.blur()};
+$('musV').value=Math.round(VOL.m*100);$('sfxV').value=Math.round(VOL.s*100);{const v=$('vibB');v.textContent=VOL.vib?'On':'Off';v.classList.toggle('on',!!VOL.vib)}const volLabels=()=>{$('musN').textContent=Math.round(VOL.m*100)+'%';$('sfxN').textContent=Math.round(VOL.s*100)+'%'};volLabels();
+$('musV').oninput=e=>{VOL.m=e.target.value/100;volLabels();saveVol()};$('sfxV').oninput=e=>{VOL.s=e.target.value/100;volLabels();saveVol()};
 [0,1,2].forEach(n=>{const b=$('ts'+n);b.classList.toggle('on',(VOL.ts==null?1:VOL.ts)===n);b.onclick=e=>{e.stopPropagation();VOL.ts=n;saveVol();[0,1,2].forEach(k=>$('ts'+k).classList.toggle('on',k===n))}});
-$('vibB').onclick=e=>{VOL.vib=!VOL.vib;e.target.textContent=VOL.vib?'Vibration on':'Vibration off';saveVol();buzz(30);e.target.blur()};
+$('vibB').onclick=e=>{VOL.vib=!VOL.vib;e.target.textContent=VOL.vib?'On':'Off';e.target.classList.toggle('on',VOL.vib);saveVol();buzz(30);e.target.blur()};
 $('fsP').onclick=()=>{enterScreen('portrait');(SAVE_DATA?$('cont'):$('go')).onclick(true)};
 $('fsL').onclick=()=>{enterScreen('landscape');(SAVE_DATA?$('cont'):$('go')).onclick(true)};
 $('go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch(_){}
@@ -2013,7 +2039,8 @@ function hurt(from){if(S.inv>0)return;buzz(40);
   for(let i=0;i<5;i++)slide(hero.position,dx/d*.2,dz/d*.2,.28);
   if(S.hp<=0&&S.grell){S.hp=S.maxhp;S.inv=2;hud();say('Pip [angry]: Not yet... get UP!');return}
   if(S.hp<=0&&S.potion>0){S.potion=0;S.hp=S.maxhp;S.inv=2;jingle();hud();say('You drank the red potion! Your hearts are full again.');return}
-  if(S.hp<=0){S.hp=S.maxhp;S.inv=2;respawn();say(S.dun?'The crypt spits you back out. Try again!':'You washed up back at the village. Try again!')}
+  if(S.hp<=0){S.hp=S.maxhp;S.inv=2;respawn();const m=manualSave(),msg=S.dun?'The crypt spits you back out.':'You washed up back at the village.';
+    if(m)ask('Defeated',msg+' Load your save from '+msWhen(m)+'?','Load save','Keep going').then(y=>{if(y)loadManual()});else say(msg+' Try again!')}
   hud()}
 
 function areaName(t){const b=$('banner');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
@@ -4460,9 +4487,10 @@ function greyLabel(hx,hz){if(hx<GX-14||hx>=QX-10)return null;const p=hero.positi
 
 /* ================= SETTINGS MENU (top right): sound, graphics, full screen; pauses play while open ================= */
 function updFs(){const cur=mode||'off';for(const[id,m]of[['fsOff','off'],['fsPor','portrait'],['fsLan','landscape']]){const b=document.getElementById(id);if(b){b.classList.toggle('on',cur===m);b.setAttribute('aria-pressed',cur===m)}}}
-function toggleMenu(open){S.menu=open;$('menu').hidden=!open;$('gear').setAttribute('aria-expanded',open);if(open){for(const k in keys)keys[k]=false;stick.x=stick.z=0}}
+function toggleMenu(open){if(open)msRefresh();S.menu=open;$('menu').hidden=!open;$('gear').setAttribute('aria-expanded',open);if(open){for(const k in keys)keys[k]=false;stick.x=stick.z=0}}
 $('gear').onclick=e=>{e.stopPropagation();toggleMenu($('menu').hidden);e.currentTarget.blur()};
-$('mclose').onclick=e=>{toggleMenu(false);e.target.blur()};
+$('mclose').onclick=$('mx').onclick=e=>{toggleMenu(false);e.target.blur()};
+{const T_=[['tabGame','paneGame'],['tabSound','paneSound'],['tabDisp','paneDisp']],pick=id=>{for(const[t,p]of T_){const on=t===id;$(t).classList.toggle('on',on);$(t).setAttribute('aria-selected',on);$(p).hidden=!on}};for(const[t]of T_)$(t).onclick=e=>{e.stopPropagation();pick(t);e.target.blur()};pick('tabGame')}
 $('fsOff').onclick=e=>{leaveScreen();updFs();e.target.blur()};
 $('fsPor').onclick=e=>{enterScreen('portrait').then(updFs);updFs();e.target.blur()};
 $('fsLan').onclick=e=>{enterScreen('landscape').then(updFs);updFs();e.target.blur()};
@@ -7158,7 +7186,21 @@ function snapshot(){const o={};for(const k of FLAGS)if(S[k]!==undefined)o[k]=S[k
   const pos=S.dun?null:[+hero.position.x.toFixed(2),+hero.position.z.toFixed(2),+S.face.toFixed(3)];
   return{v:SAVE_VER,t:Date.now(),S:o,dun:S.dun||0,pos,world:{chest:chest.open,heart:!!heartP.userData.got,c1:c1.open,c2:c2.open,k1:k1.open,k2:k2.open,kHook:kHook.open,kBoss:kBoss.open,kFins:kFins.open,
     braz:braz.map(b=>b.lit),sconces:sconces.map(b=>b.lit)}}}
-function writeSave(){if(window.__dead)return false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()));SAVE_DATA=true;const el=$('saved');el.classList.add('on');savedFade=1.4;return true}catch(_){return false}}
+function writeSave(){if(window.__dead||loadingSave)return false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()));SAVE_DATA=true;const el=$('saved');el.classList.add('on');savedFade=1.4;return true}catch(_){return false}}
+/* manual save: a second copy per slot that only the Save now button writes, so autosave never overwrites it */
+const MANUAL_KEY=SAVE_KEY+'.manual';let loadingSave=false;
+function manualSave(){try{const d=JSON.parse(localStorage.getItem(MANUAL_KEY));return d&&d.v===SAVE_VER&&d.S?d:null}catch(_){return null}}
+const msWhen=d=>new Date(d.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function msRefresh(){const d=manualSave(),ok=canSave();$('msInfo').textContent=d?msWhen(d):'none yet';$('msSave').disabled=!ok;$('msLoad').disabled=!d;
+  $('msHint').textContent=!ok?'You can’t save right now. Try outdoors or in a quiet spot, away from bosses and scenes.':S.dun?'Loading a save made in a dungeon starts you at its entrance.':'If you’re defeated, you can return here.'}
+function loadManual(){const d=manualSave();if(!d)return;loadingSave=true;
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(d));sessionStorage.setItem('lanternIsle.auto','1')}catch(_){loadingSave=false;say('Sorry, this device won’t let the game load that save.');return}
+  fade(1,'#0d1f2d');banner('Loading your save…');setTimeout(restart,250)}
+$('msSave').onclick=e=>{e.stopPropagation();e.target.blur();if(!canSave())return msRefresh();
+  try{localStorage.setItem(MANUAL_KEY,JSON.stringify(snapshot()))}catch(_){$('msHint').textContent='This device won’t let the game save.';return}
+  writeSave();msRefresh();$('msHint').textContent='Saved ✓'};
+$('msLoad').onclick=e=>{e.stopPropagation();e.target.blur();const d=manualSave();if(!d)return;toggleMenu(false);
+  ask('Load save','Go back to your save from '+msWhen(d)+'? Progress since then is lost.','Load','Cancel').then(y=>{if(y)loadManual()})};
 function saveTick(dt){if(savedFade>0){savedFade-=dt;if(savedFade<=0)$('saved').classList.remove('on')}
   saveT+=dt;saveEvery+=dt;if(saveT<.8)return;saveT=0;
   if(!canSave())return;
@@ -7206,7 +7248,7 @@ function continueGame(){let d;try{d=JSON.parse(localStorage.getItem(SAVE_KEY))}c
   else{if(d.pos&&!blocked(d.pos[0],d.pos[1],.28)){hero.position.set(d.pos[0],0,d.pos[1]);S.face=d.pos[2]}camAt.copy(hero.position);
     areaName(hero.position.x>=SH-10?'Scorchhollow':hero.position.x>=TX-10?'Tidecrest':hero.position.x>=QX+37?'Emberfall':hero.position.x>=QX-10?'Cinderreach':hero.position.x>=GX-14?'Greyhaven':hero.position.x>=SX-14?'Saltmere Shore':hero.position.x>60?'Whisperwood':'Lantern Village')}
   if(S.cellDone&&!S.act3)act3Start();setTimeout(()=>{S.goalText='';hud()},50)}
-function eraseSave(){try{localStorage.removeItem(SAVE_KEY)}catch(_){}SAVE_DATA=null}
+function eraseSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(MANUAL_KEY)}catch(_){}SAVE_DATA=null}
 /* title screen: Continue when a save exists; New game asks once before erasing it */
 {const go=$('go'),cont=$('cont'),begin=go.onclick;let armed2=false;
   if(SAVE_DATA){cont.hidden=false;go.textContent='New game'}
