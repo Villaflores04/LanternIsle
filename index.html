@@ -1700,6 +1700,16 @@ function burst(x,z,color,n=8){if(color===0xf2d9a0)return sandSpray(x,z,n);const 
     const m=new T.Mesh(dropGeo,dropMats[color]||(dropMats[color]=new T.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false})));
     m.position.set(x,.5,z);scene.add(m);bits.push({m,v,t:.6,drop:.05+Math.random()*.07})}}
 
+/* straw knocked out of a manikin: thin tapered stalks in a few golds that tumble, drift down and lie a moment */
+const strawGeo=new T.CylinderGeometry(.01,.028,.3,4),strawMats=[0xe8c25c,0xc99a3a,0xa67a2c].map(c=>new T.MeshStandardMaterial({color:c,roughness:.9,flatShading:true}));
+function strawBurst(x,z){for(let i=0;i<16;i++){const m=new T.Mesh(strawGeo,strawMats[i%3]),a=Math.random()*6.28,sp=.5+Math.random()*1.5,life=.8+Math.random()*.4;
+    m.position.set(x+Math.cos(a)*.15,.75+Math.random()*.4,z+Math.sin(a)*.15);m.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);m.scale.setScalar(.6+Math.random()*.6);scene.add(m);
+    const size=m.scale.x,spin=[(Math.random()-.5)*14,(Math.random()-.5)*14];
+    bits.push({m,t:life,v:[Math.cos(a)*sp,1.2+Math.random()*2,Math.sin(a)*sp],step(b,dt){const q=b.m.position,drag=Math.exp(-2.2*dt);b.v[0]*=drag;b.v[2]*=drag;b.v[1]=Math.max(-1.6,b.v[1]-9*dt);
+      q.x+=b.v[0]*dt;q.z+=b.v[2]*dt;
+      if(q.y>.1){q.y=Math.max(.1,q.y+b.v[1]*dt);b.m.rotation.x+=spin[0]*dt;b.m.rotation.z+=spin[1]*dt}else{b.m.rotation.x=Math.PI/2;b.v[0]=b.v[2]=0}
+      b.m.scale.setScalar(size*Math.min(1,Math.max(0,b.t)/.25))}})}}
+
 /* ---------- sound ---------- */
 let ac,muted=false;
 const VOL={m:.7,s:.8,vib:true};try{const v=JSON.parse(localStorage.getItem('lanternIsle.vol')||'null');if(v)Object.assign(VOL,v)}catch(_){}
@@ -1869,7 +1879,7 @@ function strike(){
   for(let i=bushes.length-1;i>=0;i--){const b=bushes[i];if(!hit(b.x,b.z,0))continue;
     scene.remove(b.g);solid[b.z][b.x]=false;bushes.splice(i,1);(S.cutB=S.cutB||[]).push(b.x+','+b.z);burst(b.x,b.z,0x66c44c,22);burst(b.x,b.z,0xfff4f8,5);sfx('rustle',.6);
     if(b.shell)drop(b.x,b.z,'heart');else if(Math.random()<.6)drop(b.x,b.z,Math.random()<.35?'heart':'mote')}
-  for(const dm of dummies){if(!dm.g.visible||!hit(dm.x,dm.z,.2))continue;dm.t=.45;S.dh=(S.dh||0)+1;sfx('hit',.5);spark(dm.x,dm.z,0xffffff);burst(dm.x,dm.z,0xd9b86a,7)}
+  for(const dm of dummies){if(!dm.g.visible||!hit(dm.x,dm.z,.2))continue;dm.t=.6;{const ux=dm.x-hero.position.x,uz=dm.z-hero.position.z,ul=Math.hypot(ux,uz)||1;dm.ux=ux/ul;dm.uz=uz/ul}S.dh=(S.dh||0)+1;sfx('hit',.5);spark(dm.x,dm.z,0xffffff);strawBurst(dm.x,dm.z)}
   if(spin)S.spinDone=true;
   dunStrike(hit);
   for(const e of enemies){if(e.dead||e.hurt>0||!hit(e.g.position.x,e.g.position.z,e.r))continue;
@@ -2709,7 +2719,8 @@ function tickPro(dt,time){
     bx=-.02+(h.x+.09+.02)*sk,by=.5+(h.y+.07-.5)*sk,bz=-.42+(h.z+.06+.42)*sk,by_=Math.PI+(.95-Math.PI)*sk;
     shieldG.position.set(bx+(-.05-bx)*gk,by+(.57-by)*gk,bz+(.5-bz)*gk);shieldG.rotation.y=by_*(1-gk);shieldG.rotation.x=-.15*gk;shieldG.scale.setScalar(1-.08*sk*(1-gk))}
   blobShadow.visible=!(S.lie&&S.lieX<-1);
-  for(const dm of dummies){if(dm.t>0){dm.t=Math.max(0,dm.t-dt);dm.g.rotation.z=Math.sin(time*34)*.22*dm.t/.45}else dm.g.rotation.z=0}
+  for(const dm of dummies){if(dm.t>0){dm.t=Math.max(0,dm.t-dt);const k=dm.t/.6,w=Math.sin((1-k)*19)*k; /* knocked away from Pip, then springs back and settles */
+      dm.g.rotation.set(w*.42*dm.uz,0,-w*.42*dm.ux);dm.g.scale.set(1+w*.08,1-w*.14,1+w*.08)}else{dm.g.rotation.set(0,0,0);dm.g.scale.set(1,1,1)}}
   if(D.typing){if(D.pos<D.full.length){const n0=Math.floor(D.pos);D.pos=Math.min(D.full.length,D.pos+dt*(S.fast?400:[26,44,90][VOL.ts==null?1:VOL.ts]));const n1=Math.floor(D.pos);if(n1!==n0){paint();if(n1%3===0&&D.who&&!S.fast&&!(D.who==='Flicker'&&flkSrc))blip(D.who)}}
     const open=D.pos<D.full.length&&Math.floor(time*9)%2===0;if(open!==D.open){D.open=open;drawFace(D.who,D.mood,open)}
     if(S.fast&&D.pos>=D.full.length&&!(S.hold&&S.hold.some(h=>D.full.includes(h)))){D.auto=(D.auto||0)+dt;if(D.auto>.12){D.auto=0;advance()}}}}
@@ -2878,7 +2889,7 @@ async function chapter3(c){
 async function training(c){
   const G_=c.garrick;S.cut=false;S.train=true;uiCut(false);$('skip').hidden=false;$('skip').textContent='Skip training ▸▸';
   camTo(null);mood('grey');playTheme('train');
-  makeDummy(27.8,19.3).g.visible=true;makeDummy(29.8,19.6).g.visible=true;makeDummy(29,21).g.visible=true;
+  if(!dummies.length){makeDummy(28.2,20).g.visible=true;makeDummy(29.4,20).g.visible=true} /* only if the village model failed to load */
   await moveTo(G_,20.0,22.2,2.4);look(G_,hero.position.x,hero.position.z);
   S.dh=0;S.goalText='Training: swing at a dummy (Space / Swing)';hud();
   await say('Garrick [calm]: Strike the dummies. Press Swing. Short and sharp — never wild.');
@@ -6711,13 +6722,27 @@ function villageChunks(g,cell=18){const I=g.index.array,P=g.attributes.position;
     let l=by.get(k);if(!l)by.set(k,l=[]);l.push(a,b,c)}
   const v=new T.Vector3();return[...by.values()].map(l=>{const c=new T.BufferGeometry();for(const n in g.attributes)c.setAttribute(n,g.attributes[n]);c.setIndex(new T.BufferAttribute(new Uint32Array(l),1));
     const box=new T.Box3();for(const i of l)box.expandByPoint(v.fromBufferAttribute(P,i));c.boundingBox=box;c.boundingSphere=box.getBoundingSphere(new T.Sphere());return c})}
+/* the two straw manikins are part of the sparring ring model: lift them out so each can be hit and rock on its own base */
+function villageDummies(root){const ring=root.getObjectByName('SparringRing');if(!ring)return;ring.updateMatrixWorld(true);
+  const at=ring.getWorldPosition(new T.Vector3()),parts=[],v=new T.Vector3();ring.traverse(o=>{if(o.isMesh)parts.push(o)});
+  const made=[-.62,.62].map(off=>{const g=new T.Group();g.position.set(at.x+off,at.y,at.z);scene.add(g);const d={g,x:g.position.x,z:g.position.z,t:0,off};dummies.push(d);return d});
+  for(const o of parts){if(o.material.name==='ring_darkwood')continue; /* the crossed feet stay planted */
+    const I=o.geometry.index.array,P=o.geometry.attributes.position,take=[[],[]],rest=[];
+    for(let i=0;i<I.length;i+=3){let side=-1;
+      for(let k=0;k<3;k++){v.fromBufferAttribute(P,I[i+k]).applyMatrix4(o.matrixWorld).sub(at);
+        const s2=v.y>.085&&Math.abs(v.z)<.33&&Math.abs(v.x)>.02&&Math.abs(v.x)<1.22?(v.x<0?0:1):-2;side=k===0||side===s2?s2:-2}
+      (side>=0?take[side]:rest).push(I[i],I[i+1],I[i+2])}
+    if(!take[0].length&&!take[1].length)continue;
+    made.forEach((d,n)=>{if(!take[n].length)return;const geo=o.geometry.clone();geo.setIndex(take[n]);const m=new T.Mesh(geo,o.material);
+      o.matrixWorld.decompose(m.position,m.quaternion,m.scale);m.position.sub(d.g.position);m.castShadow=m.receiveShadow=true;d.g.add(m)});
+    o.geometry=o.geometry.clone();o.geometry.setIndex(rest)}}
 function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.getObjectByName(n);
   root.traverse(o=>{const m=o.material;if(!m)return;o.castShadow=o.receiveShadow=true;if(done.has(m))return;done.add(m);
     for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=renderer.capabilities.getMaxAnisotropy()} /* the game draws in sRGB space */
     m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);m.needsUpdate=true});
   /* the game has its own animated sea */
   for(const c of[...root.children])if(/^(Sea|Shallows|Foam|Wash|Boat)/.test(c.name))root.remove(c);
-  root.updateMatrixWorld(true);
+  root.updateMatrixWorld(true);villageDummies(root);
   const tower_=get('Lighthouse');if(tower_)for(const c of[...tower_.children])if(/Lamp|Socket/.test(c.name))tower_.remove(c); /* the game's own lamp and lens sockets take their place */
   /* live pieces move into the game's own objects */
   const take=(name,into,at)=>{const o=get(name);if(!o)return;const w=new T.Vector3();o.getWorldPosition(w);o.parent.remove(o);into.add(o);o.position.copy(at||w.sub(into.position));return o};
