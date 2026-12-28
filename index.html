@@ -2037,20 +2037,48 @@ function autoTune(rawdt){frameAcc+=rawdt;frameN++;if(frameAcc<3)return;const fps
 /* hold the game to 60 frames a second: 90 and 120 Hz screens would otherwise draw twice the frames and run hot */
 let due=0;
 function frameDue(now){if(now<due-3)return false;due=Math.max(due+1000/60,now+8);return true}
-/* ?diag : notes what changed around any stall or screen-wide change, for tracking down flicker */
+/* ?diag : records every frame, for tracking down stutter and flicker. Press J (or the button) when you see it, then save the report */
+let DIAG=null;
 if(/[?&]diag\b/.test(location.search)){
-  const el=document.createElement('pre');el.id='diag';el.style.cssText='position:fixed;left:4px;top:72px;z-index:300;margin:0;padding:6px 8px;background:rgba(0,0,0,.7);color:#fff;font:11px/1.35 monospace;pointer-events:none;white-space:pre-wrap;max-width:70vw';document.body.appendChild(el);
-  const log=[],state=()=>({shaders:renderer.info.programs.length,meshes:renderer.info.memory.geometries,textures:renderer.info.memory.textures,canvas:renderer.domElement.width+'x'+renderer.domElement.height,
-    mood:S.moodN||'-',sun:sun.intensity.toFixed(1),sky:hemi.intensity.toFixed(1),shadows:sun.castShadow,fog:!!scene.fog,rtx:RTX.on,reflect:REFL.uReflOn.value,fade:getComputedStyle(document.getElementById('fade')).opacity});
-  let prev=null,at=performance.now(),long=0,lost=0;const start=at;
+  const box_=document.createElement('div');box_.id='diag';box_.style.cssText='position:fixed;left:4px;top:72px;z-index:300;background:rgba(0,0,0,.7);color:#fff;font:11px/1.35 monospace;padding:6px 8px;max-width:70vw;pointer-events:none';
+  box_.innerHTML='<pre style="margin:0;white-space:pre-wrap"></pre><button>Mark flicker (J)</button> <button>Save report</button>';document.body.appendChild(box_);
+  const text=box_.firstChild,[markB,saveB]=box_.querySelectorAll('button');for(const b of[markB,saveB])b.style.cssText='pointer-events:auto;font:12px monospace;margin-top:4px;padding:4px 8px';
+  renderer.info.autoReset=false; /* count every pass of a frame */
+  const F=[],slow=[],marks=[],changes=[],rafs=[],start=performance.now(),sec=t=>((t-start)/1000).toFixed(2);
+  let cur=null,prev=null,lastDraw=0,lastRaf=0,long=0,px=0,pz=0,shown=0;
   try{new PerformanceObserver(l=>{for(const e of l.getEntries())long=Math.max(long,e.duration)}).observe({entryTypes:['longtask']})}catch(_){}
-  renderer.domElement.addEventListener('webglcontextlost',()=>{lost++});
-  const tick=now=>{requestAnimationFrame(tick);const gap=now-at;at=now;const n=state(),changed=[];
-    if(prev)for(const k in n)if(n[k]!==prev[k])changed.push(k+' '+prev[k]+'>'+n[k]);prev=n;
-    if(lost){changed.push('GRAPHICS LOST');lost=0}
-    if(now-start>8000&&(gap>45||changed.length)){log.unshift(((now-start)/1000).toFixed(1)+'s '+(gap>45?'pause '+Math.round(gap)+'ms'+(long?' (script '+Math.round(long)+'ms)':'')+' ':'')+changed.join(', '));log.length=Math.min(log.length,12)}
-    long=0;el.textContent='DIAG '+((now-start)/1000).toFixed(0)+'s  quality '+quality+'  '+n.canvas+'  RTX '+(n.rtx?'on':'off')+'\n'+(log.join('\n')||'nothing noted yet')};
-  requestAnimationFrame(tick)}
+  const note=t=>changes.push(sec(performance.now())+'s '+t);
+  renderer.domElement.addEventListener('webglcontextlost',()=>note('GRAPHICS LOST'));
+  for(const ev of['visibilitychange','resize','blur','focus'])addEventListener(ev,()=>note(ev+(document.hidden?' (hidden)':'')));
+  const state=()=>({shaders:renderer.info.programs.length,meshes:renderer.info.memory.geometries,textures:renderer.info.memory.textures,canvas:renderer.domElement.width+'x'+renderer.domElement.height,
+    mood:S.moodN||'-',sun:sun.intensity.toFixed(1),sky:hemi.intensity.toFixed(1),shadows:sun.castShadow,fog:!!scene.fog,rtx:RTX.on,reflect:REFL.uReflOn.value,quality,fade:getComputedStyle(document.getElementById('fade')).opacity});
+  const raf=now=>{requestAnimationFrame(raf);if(lastRaf&&rafs.length<600)rafs.push(now-lastRaf);lastRaf=now};requestAnimationFrame(raf);
+  const line=f=>[sec(f.t),f.gap,f.up,f.draw,f.calls,f.tris,f.heap,f.step,f.x,f.z,f.ch].join('  ');
+  DIAG={
+    begin(){const t=performance.now();cur={t,gap:lastDraw?+(t-lastDraw).toFixed(1):0};lastDraw=t;renderer.info.reset()},
+    mid(){if(cur)cur.m=performance.now()},
+    end(){const f=cur;if(!f||!f.m)return;const t=performance.now();f.up=+(f.m-f.t).toFixed(1);f.draw=+(t-f.m).toFixed(1);
+      f.calls=renderer.info.render.calls;f.tris=Math.round(renderer.info.render.triangles/1000)+'k';f.heap=performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):'-';
+      f.step=+Math.hypot(camAt.x-px,camAt.z-pz).toFixed(3);px=camAt.x;pz=camAt.z;f.x=camAt.x.toFixed(1);f.z=camAt.z.toFixed(1);
+      const n=state(),ch=[];if(prev)for(const k in n)if(n[k]!==prev[k])ch.push(k+' '+prev[k]+'>'+n[k]);prev=n;
+      if(long){ch.push('longtask '+Math.round(long)+'ms');long=0}f.ch=ch.join(', ');
+      if(ch.length&&changes.length<400)changes.push(sec(f.t)+'s '+f.ch);
+      F.push(f);if(F.length>1800)F.shift();
+      if(f.gap>25&&t-start>5000&&slow.length<300)slow.push(line(f));
+      if(t-shown>500){shown=t;const L=F.slice(-120),avg=k=>(L.reduce((a,q)=>a+q[k],0)/L.length).toFixed(1);
+        text.textContent='DIAG '+sec(t)+'s  '+n.canvas+'  '+n.quality+'  RTX '+(n.rtx?'on':'off')+'\nfps '+(1000/avg('gap')).toFixed(0)+'  game '+avg('up')+'ms  draw '+avg('draw')+'ms\nslow frames '+slow.length+'  marked '+marks.length}}};
+  const mark=()=>{if(marks.length<20)marks.push({at:sec(performance.now()),frames:F.slice(-150).map(line)})};
+  markB.onclick=e=>{e.stopPropagation();mark();markB.blur()};addEventListener('keydown',e=>{if(e.code==='KeyJ'&&!e.repeat)mark()});
+  saveB.onclick=e=>{e.stopPropagation();saveB.blur();
+    const gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info'),sorted=a=>[...a].sort((p,q)=>p-q),pc=(a,p)=>a.length?sorted(a)[Math.min(a.length-1,a.length*p|0)].toFixed(1):'-';
+    const stat=(name,a)=>name+': median '+pc(a,.5)+'  95% '+pc(a,.95)+'  99% '+pc(a,.99)+'  max '+pc(a,1);
+    const cols='time_s  gap_ms  game_ms  draw_ms  calls  tris  heap_MB  camera_step  x  z  changes';
+    const out=['LANTERN ISLE DIAGNOSTIC REPORT',navigator.userAgent,'GPU '+(dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):'?'),'screen '+screen.width+'x'+screen.height+' dpr '+devicePixelRatio+' cores '+navigator.hardwareConcurrency,
+      'display refresh about '+(rafs.length?(1000/pc(rafs,.5)).toFixed(0):'?')+' Hz',JSON.stringify(state()),'length '+sec(performance.now())+'s, frames kept '+F.length,
+      stat('gap between frames ms',F.map(f=>f.gap)),stat('game logic ms',F.map(f=>f.up)),stat('drawing ms',F.map(f=>f.draw)),
+      '','== MARKED BY PLAYER ('+marks.length+') ==',...marks.flatMap(m=>['-- mark at '+m.at+'s: the frames before it',cols,...m.frames]),
+      '','== SLOW FRAMES ('+slow.length+') ==',cols,...slow,'','== CHANGES ==',...changes,'','== LAST 30 SECONDS ==',cols,...F.map(line)].join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/plain'}));a.download='lantern-diag.txt';document.body.appendChild(a);a.click();a.remove()}}
 /* three.js works out the position of every object every frame, hidden areas and puppets included, which took most of each frame.
    For the frame's own drawing, hidden branches are skipped; anything that moved above them is redone when they're shown */
 const SKIP={on:false},o3Sync=T.Object3D.prototype.updateMatrixWorld;
@@ -2063,6 +2091,7 @@ function frame(now){
   if(window.__dead)return;
   requestAnimationFrame(frame);
   if(!frameDue(now))return;
+  if(DIAG)DIAG.begin();
   const rawdt=(now-last)/1000;let dt=Math.min(rawdt,.05);if(hitStop>0){hitStop-=dt;dt*=.06}if(S.menu&&!S.cut)dt=0;last=now;time+=dt;
   if(quality==='Auto'&&S.playing&&rawdt<.25&&!document.hidden)autoTune(rawdt);
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
@@ -2142,9 +2171,11 @@ function frame(now){
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
   if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
+  if(DIAG)DIAG.mid();
   SKIP.on=true;scene.updateMatrixWorld();SKIP.on=false;scene.autoUpdate=false;
   if(RTX.on&&rtxOK)rtxRender();else{renderer.setRenderTarget(null);renderer.render(scene,cam)}
   scene.autoUpdate=true;
+  if(DIAG)DIAG.end();
 }
 let globalBake=null;
 /* ---------- build-time optimisation: fewer draw calls, less work per frame ---------- */
