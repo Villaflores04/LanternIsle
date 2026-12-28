@@ -2036,7 +2036,7 @@ function autoTune(rawdt){frameAcc+=rawdt;frameN++;if(frameAcc<3)return;const fps
   const floor=Math.min(1,pixelBase);if(pixelNow>floor+.01){pixelNow=Math.max(floor,pixelNow-.25);renderer.setPixelRatio(pixelNow)}else sun.castShadow=false}
 /* hold the game to 60 frames a second: 90 and 120 Hz screens would otherwise draw twice the frames and run hot */
 let due=0;
-function frameDue(now){if(now<due-3)return false;due=Math.max(due+1000/60,now+8);return true}
+function frameDue(now){if(now<due-3)return false;due=Math.min(Math.max(due+1000/60,now+8),now+1000/60+2);return true} /* the upper limit stops a 60.2 Hz screen losing a frame every few seconds */
 /* ?diag : records every frame, for tracking down stutter and flicker. Press J (or the button) when you see it, then save the report */
 let DIAG=null;
 if(/[?&]diag\b/.test(location.search)){
