@@ -109,7 +109,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
         <div class="mr col"><span>Save slot <small>(switching reloads the game)</small></span><div class="seg"><button id="sl1">Slot 1</button><button id="sl2">Slot 2</button><button id="sl3">Slot 3</button></div></div>
         <div class="mr col"><span>Text speed</span><div class="seg"><button id="ts0">Slow</button><button id="ts1">Normal</button><button id="ts2">Fast</button></div></div>
         <div class="mr"><span>Vibration</span><button id="vibB" class="sw">On</button></div>
-        <details><summary>Chapters</summary><small>Loads the start of an act and replaces your autosave.</small><div class="chap" id="chaps"></div><button id="chRestore" hidden>Restore my previous save</button></details>
+        <details><summary>Chapters</summary><small>Loads the start of an act and replaces your Continue save.</small><div class="chap" id="chaps"></div><button id="chRestore" hidden>Restore my previous save</button></details>
       </div>
       <div class="pane" id="paneSound" hidden>
         <div class="mr"><span>Sound</span><button id="mute" class="sw on">On</button></div>
@@ -1084,13 +1084,19 @@ function foliage(g){const n=190,im=new T.InstancedMesh(leafGeo,leafMat,n),o=new 
     const sc=.17+gr()*.07;o.scale.set(sc,sc,sc);o.updateMatrix();im.setMatrixAt(i,o.matrix);
     im.setColorAt(i,c.setHSL(.29-gr()*.05,.58,.28+Math.max(0,y)*.2+gr()*.08))}
   im.castShadow=im.receiveShadow=true;g.add(im)}
-function bush(x,z,shell){if(!land[z][x]||solid[z][x])return;solid[z][x]=true;const g=group(x,z);
+const flowerGeo=new T.SphereGeometry(.5,8,6);flowerGeo.boundingSphere=new T.Sphere(new T.Vector3(0,.45,0),.6);
+const flowerMats=[0xfff4f8,0xff6f8a].map(c=>new T.MeshStandardMaterial({color:c,roughness:.6}));
+function makeBush(x,z,shell){const cx=Math.round(x),cz=Math.round(z),was=solid[cz][cx];solid[cz][cx]=true;const g=group(x,z);
   part(g,'ball',0x2f7a34,0,.3,0,.66,.56,.66);foliage(g);
-  for(let i=0;i<7;i++){const a=i*2.4+x,h=.45+(i%3)*.12,r=.42*Math.sqrt(Math.max(.1,1-Math.pow((h-.34)/.39,2)));
+  const petals=new T.InstancedMesh(flowerGeo,flowerMats[0],35),eyes=new T.InstancedMesh(flowerGeo,flowerMats[1],7),o=new T.Object3D(); /* two draws for all the flowers */
+  for(let i=0;i<7;i++){const a=i*2.4+cx,h=.45+(i%3)*.12,r=.42*Math.sqrt(Math.max(.1,1-Math.pow((h-.34)/.39,2)));
     const bx=Math.cos(a)*r,bz=Math.sin(a)*r;
-    for(let k=0;k<5;k++)part(g,'ball',0xfff4f8,bx+Math.cos(k*1.26)*.045,h,bz+Math.sin(k*1.26)*.045,.062,.035,.062);
-    part(g,'ball',0xff6f8a,bx,h+.015,bz,.05,.045,.05)}
-  bushes.push({x,z,g,shell})}
+    for(let k=0;k<5;k++){o.position.set(bx+Math.cos(k*1.26)*.045,h,bz+Math.sin(k*1.26)*.045);o.scale.set(.062,.035,.062);o.updateMatrix();petals.setMatrixAt(i*5+k,o.matrix)}
+    o.position.set(bx,h+.015,bz);o.scale.set(.05,.045,.05);o.updateMatrix();eyes.setMatrixAt(i,o.matrix)}
+  petals.castShadow=petals.receiveShadow=true;g.add(petals,eyes);
+  bushes.push({x,z,g,shell,cx,cz,was})}
+function bush(x,z,shell){if(!land[z][x]||solid[z][x])return;makeBush(x,z,shell)}
+function removeBush(i){const b=bushes[i];scene.remove(b.g);solid[b.cz][b.cx]=b.was;bushes.splice(i,1)}
 const patch=[[38,5],[39,5],[41,5],[42,5],[38,7],[40,7],[42,7],[39,8],[41,8],[40,4]];
 patch.forEach((p,i)=>bush(p[0],p[1],i===6));
 for(const p of[[14,18],[19,18],[14,12],[19,12],[20,13],[13,9],[21,17],[9,17]])bush(...p);
@@ -1773,6 +1779,14 @@ function burst(x,z,color,n=8){if(color===0xf2d9a0)return sandSpray(x,z,n);const 
     const m=new T.Mesh(dropGeo,dropMats[color]||(dropMats[color]=new T.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false})));
     m.position.set(x,.5,z);scene.add(m);bits.push({m,v,t:.6,drop:.05+Math.random()*.07})}}
 
+/* a cut bush: leaves and petals that fly up, flutter down, lie a moment and shrink away */
+const cutMats=[0x3f9a3a,0x66c44c,0x2f7a34,0x8fd45a].map(c=>new T.MeshStandardMaterial({color:c,roughness:.7,flatShading:true}));
+function leafBurst(x,z){const R=Math.random;for(let i=0;i<40;i++){const petal=i>=32,m=new T.Mesh(petal?flowerGeo:leafGeo,petal?flowerMats[0]:cutMats[i%4]),a=R()*6.28,sp=.6+R()*2.2,size=petal?.07+R()*.04:.14+R()*.12,life=1+R()*.6,spin=[(R()-.5)*12,(R()-.5)*12],sway=R()*6.28;
+    m.position.set(x+Math.cos(a)*.25,.25+R()*.45,z+Math.sin(a)*.25);m.rotation.set(R()*6,R()*6,R()*6);if(petal)m.scale.set(size,size*.3,size);else m.scale.setScalar(size);m.castShadow=!petal;scene.add(m);
+    bits.push({m,t:life,v:[Math.cos(a)*sp,1.8+R()*2.4,Math.sin(a)*sp],step(b,dt){const q=m.position,drag=Math.exp(-2.4*dt);b.v[0]*=drag;b.v[2]*=drag;b.v[1]=Math.max(-.9,b.v[1]-8*dt);
+      if(q.y>.06){const f=Math.sin(b.t*9+sway)*.5*dt;q.x+=b.v[0]*dt+f;q.z+=b.v[2]*dt-f;q.y=Math.max(.06,q.y+b.v[1]*dt);m.rotation.x+=spin[0]*dt;m.rotation.z+=spin[1]*dt}else{m.rotation.x=0;m.rotation.z=0}
+      const k=Math.min(1,Math.max(0,b.t)/.3);if(petal)m.scale.set(size*k,size*.3*k,size*k);else m.scale.setScalar(size*k)}})}}
+
 /* straw knocked out of a manikin: thin tapered stalks in a few golds that tumble, drift down and lie a moment */
 const strawGeo=new T.CylinderGeometry(.01,.028,.3,4),strawMats=[0xe8c25c,0xc99a3a,0xa67a2c].map(c=>new T.MeshStandardMaterial({color:c,roughness:.9,flatShading:true}));
 function strawBurst(x,z){for(let i=0;i<16;i++){const m=new T.Mesh(strawGeo,strawMats[i%3]),a=Math.random()*6.28,sp=.5+Math.random()*1.5,life=.8+Math.random()*.4;
@@ -1950,7 +1964,7 @@ function strike(){
   const fx=Math.sin(S.face),fz=Math.cos(S.face),px=hero.position.x,pz=hero.position.z;
   const hit=(x,z,r)=>{const dx=x-px,dz=z-pz,d=Math.hypot(dx,dz);return d<(spin?1.8:1.55)+r&&(spin||d<.7+r||(dx*fx+dz*fz)/d>.2)};
   for(let i=bushes.length-1;i>=0;i--){const b=bushes[i];if(!hit(b.x,b.z,0))continue;
-    scene.remove(b.g);solid[b.z][b.x]=false;bushes.splice(i,1);(S.cutB=S.cutB||[]).push(b.x+','+b.z);burst(b.x,b.z,0x66c44c,22);burst(b.x,b.z,0xfff4f8,5);sfx('rustle',.6);
+    removeBush(i);(S.cutB=S.cutB||[]).push(b.x+','+b.z);leafBurst(b.x,b.z);sfx('rustle',.6);
     if(b.shell)drop(b.x,b.z,'heart');else if(Math.random()<.6)drop(b.x,b.z,Math.random()<.35?'heart':'mote')}
   for(const dm of dummies){if(!dm.g.visible||!hit(dm.x,dm.z,.2))continue;dm.t=.6;{const ux=dm.x-hero.position.x,uz=dm.z-hero.position.z,ul=Math.hypot(ux,uz)||1;dm.ux=ux/ul;dm.uz=uz/ul}S.dh=(S.dh||0)+1;sfx('hit',.5);spark(dm.x,dm.z,0xffffff);strawBurst(dm.x,dm.z)}
   if(spin)S.spinDone=true;
@@ -6888,6 +6902,8 @@ function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.g
   /* the game has its own animated sea */
   for(const c of[...root.children])if(/^(Sea|Shallows|Foam|Wash|Boat)/.test(c.name))root.remove(c);
   root.updateMatrixWorld(true);villageDummies(root);villageLampMap(root);
+  for(const o of root.children.filter(c=>/^bush/i.test(c.name))){const w=o.getWorldPosition(new T.Vector3()),x=+w.x.toFixed(2),z=+w.z.toFixed(2);root.remove(o);
+    if(!bushes.some(b=>Math.hypot(b.x-x,b.z-z)<1.2)&&!(S.cutB||[]).includes(x+','+z))makeBush(x,z)}
   const tower_=get('Lighthouse');if(tower_)for(const c of[...tower_.children])if(/Lamp|Socket/.test(c.name))tower_.remove(c); /* the game's own lamp and lens sockets take their place */
   /* live pieces move into the game's own objects */
   const take=(name,into,at)=>{const o=get(name);if(!o)return;const w=new T.Vector3();o.getWorldPosition(w);o.parent.remove(o);into.add(o);o.position.copy(at||w.sub(into.position));return o};
@@ -6959,7 +6975,7 @@ function lifeTick(dt,time){const h=hero.position,cut=S.cut;charTick(dt);
   if(S.playing&&!cut&&S.hp<=1&&S.maxhp>1){rig.body.position.y+=Math.abs(Math.sin(time*9))*.03;if(Math.random()<dt*1.5)puff(h.x+.2,1.3,h.z+.2,1,0xdff6ff)}}
 
 /* ---------- save slots ---------- */
-[1,2,3].forEach(n=>{const b=$('sl'+n);if(!b)return;b.classList.toggle('on',n===SLOT);b.onclick=e=>{e.stopPropagation();if(n===SLOT)return;ask('Save slot','Switch to slot '+n+'? Your current game stays saved in slot '+SLOT+'.','Switch','Cancel').then(y=>{if(!y)return;try{if(canSave())writeSave();localStorage.setItem('lanternIsle.slot',n)}catch(_){}fade(1,'#0d1f2d');setTimeout(restart,250)})}});
+[1,2,3].forEach(n=>{const b=$('sl'+n);if(!b)return;b.classList.toggle('on',n===SLOT);b.onclick=e=>{e.stopPropagation();if(n===SLOT)return;ask('Save slot','Switch to slot '+n+'? Progress since your last Save now is lost.','Switch','Cancel').then(y=>{if(!y)return;try{localStorage.setItem('lanternIsle.slot',n)}catch(_){}fade(1,'#0d1f2d');setTimeout(restart,250)})}});
 /* ---------- heart pieces: eight hidden around the isles, four make a new heart ---------- */
 const HPC=[];
 function hpFree(x,z){for(let r=0;r<6;r++)for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){const X=Math.round(x)+dx,Z=Math.round(z)+dz;if(land[Z]&&land[Z][X]&&!solid[Z][X])return[X+.5,Z+.5]}return[x,z]}
@@ -7179,7 +7195,7 @@ function excl(a){const t=canvasTex(64,96,(x,w,h)=>{x.fillStyle='#ffd23d';x.strok
 const FLAGS=['duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
   'key1','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
 let SAVE_DATA=null;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===SAVE_VER&&d.S&&d.S.prologueDone)SAVE_DATA=d}}catch(_){SAVE_DATA=null}
-let saveT=0,saveEvery=0,savedFade=0;
+let savedFade=0;
 function bossActive(){return vy.ph>0||[boss,ward,ori,grl,mg,kr].some(b=>b.st!=='off'&&b.st!=='dead')}
 function canSave(){return S.playing&&S.prologueDone&&!S.echo&&!S.cut&&!S.room&&!S.inside&&!D.choice&&!S.fin&&!S.train&&!travelling&&$('talk').hidden&&!bossActive()&&S.floor===0&&!S.onStair&&hero.position.y<.05&&!(S.rollT>0)&&S.hp>0}
 function snapshot(){const o={};for(const k of FLAGS)if(S[k]!==undefined)o[k]=S[k];
@@ -7192,7 +7208,7 @@ const MANUAL_KEY=SAVE_KEY+'.manual';let loadingSave=false;
 function manualSave(){try{const d=JSON.parse(localStorage.getItem(MANUAL_KEY));return d&&d.v===SAVE_VER&&d.S?d:null}catch(_){return null}}
 const msWhen=d=>new Date(d.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function msRefresh(){const d=manualSave(),ok=canSave();$('msInfo').textContent=d?msWhen(d):'none yet';$('msSave').disabled=!ok;$('msLoad').disabled=!d;
-  $('msHint').textContent=!ok?'You can’t save right now. Try outdoors or in a quiet spot, away from bosses and scenes.':S.dun?'Loading a save made in a dungeon starts you at its entrance.':'If you’re defeated, you can return here.'}
+  $('msHint').textContent=!ok?'You can’t save right now. Try outdoors or in a quiet spot, away from bosses and scenes.':S.dun?'Loading a save made in a dungeon starts you at its entrance.':'Autosave is off. Only Save now keeps your progress.'}
 function loadManual(){const d=manualSave();if(!d)return;loadingSave=true;
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(d));sessionStorage.setItem('lanternIsle.auto','1')}catch(_){loadingSave=false;say('Sorry, this device won’t let the game load that save.');return}
   fade(1,'#0d1f2d');banner('Loading your save…');setTimeout(restart,250)}
@@ -7201,15 +7217,14 @@ $('msSave').onclick=e=>{e.stopPropagation();e.target.blur();if(!canSave())return
   writeSave();msRefresh();$('msHint').textContent='Saved ✓'};
 $('msLoad').onclick=e=>{e.stopPropagation();e.target.blur();const d=manualSave();if(!d)return;toggleMenu(false);
   ask('Load save','Go back to your save from '+msWhen(d)+'? Progress since then is lost.','Load','Cancel').then(y=>{if(y)loadManual()})};
-function saveTick(dt){if(savedFade>0){savedFade-=dt;if(savedFade<=0)$('saved').classList.remove('on')}
-  saveT+=dt;saveEvery+=dt;if(saveT<.8)return;saveT=0;
-  if(!canSave())return;
-  if(S.dirty||(!S.dun&&saveEvery>20)){if(writeSave()){S.dirty=false;saveEvery=0}}}
+function saveTick(dt){ /* autosave is off; this only fades the Saved note */
+  if(savedFade>0){savedFade-=dt;if(savedFade<=0)$('saved').classList.remove('on')}
+}
 /* puts the world back the way the save describes */
 function restoreWorld(d){const w=d.world||{};
   if(w.chest){chest.open=true;lid.rotation.x=-1.9}
   if(w.heart){heartP.userData.got=true;heartP.visible=false}
-  for(const key of (S.cutB||[])){const[x,z]=key.split(',').map(Number),i=bushes.findIndex(b=>b.x===x&&b.z===z);if(i>=0){const b=bushes[i];scene.remove(b.g);solid[b.z][b.x]=false;bushes.splice(i,1)}}
+  for(const key of (S.cutB||[])){const[x,z]=key.split(',').map(Number),i=bushes.findIndex(b=>b.x===x&&b.z===z);if(i>=0)removeBush(i)}
   for(const sid of (S.picked||[])){const i=items.findIndex(it=>it.sid===sid);if(i>=0){scene.remove(items[i].g);items.splice(i,1)}}
   /* Whisperwood Ruins */
   if(w.c1){c1.open=true;c1.lid.rotation.x=-1.9}
