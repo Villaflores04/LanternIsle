@@ -2744,6 +2744,8 @@ function makePortal(x,z){const g=new T.Group();g.position.set(x,1.25,z);scene.ad
   disc.position.z=-.01;g.add(ring,disc,ring2,orbs);for(let i=0;i<8;i++){const o=new T.Mesh(G.ball,basic(i%2?0xffffff:0xd58bff));o.position.set(Math.cos(i*.785)*1.1,Math.sin(i*.785)*1.1,.02);o.scale.setScalar(.14);orbs.add(o)}
   g.userData={ring2,orbs};g.rotation.x=-.62;g.scale.setScalar(.01);return g}
 const dummies=[];
+/* the ring's own manikins are the dummies; only build stand-ins if the village model failed to load */
+function needDummies(){if(!dummies.length){makeDummy(28.2,20).g.visible=true;makeDummy(29.4,20).g.visible=true}}
 function makeDummy(x,z){const g=group(x,z);part(g,'cyl',0x6b4430,0,.55,0,.12,1.1,.12);part(g,'box',0x6b4430,0,.8,0,.9,.1,.1);part(g,'ball',0xd9b86a,0,1.1,0,.46,.5,.4);part(g,'ball',0xc7a24f,0,.72,0,.38,.5,.3);for(const s of[-.4,.4])part(g,'ball',0xd9b86a,s,.8,0,.16,.2,.16);
   const r=mesh(g,new T.TorusGeometry(.17,.03,6,18),0xef5b4c,0,.74,.16);r.userData.keep=1;part(g,'cyl',0x4a3426,0,.03,0,.5,.06,.5);if(globalBake)globalBake(g);const d={g,x,z,t:0};dummies.push(d);g.visible=false;return d}
 const flash=(c='#e9d4ff')=>{fadeEl.style.transition='none';fadeEl.style.background=c;fadeEl.style.opacity=.85;void fadeEl.offsetWidth;fadeEl.style.transition='opacity .6s';fadeEl.style.opacity=0;setTimeout(()=>fadeEl.style.background='#0d1f2d',700)};
@@ -2889,7 +2891,7 @@ async function chapter3(c){
 async function training(c){
   const G_=c.garrick;S.cut=false;S.train=true;uiCut(false);$('skip').hidden=false;$('skip').textContent='Skip training ▸▸';
   camTo(null);mood('grey');playTheme('train');
-  if(!dummies.length){makeDummy(28.2,20).g.visible=true;makeDummy(29.4,20).g.visible=true} /* only if the village model failed to load */
+  needDummies();
   await moveTo(G_,20.0,22.2,2.4);look(G_,hero.position.x,hero.position.z);
   S.dh=0;S.goalText='Training: swing at a dummy (Space / Swing)';hud();
   await say('Garrick [calm]: Strike the dummies. Press Swing. Short and sharp — never wild.');
@@ -3744,7 +3746,7 @@ async function festivalV2(){
   return F}
 
 async function festGames(F){const G_=F.garrick;S.cut=true;uiCut(true);look(G_,hero.position.x,hero.position.z);look(HP,G_.g.position.x,G_.g.position.z);camTo(27.5,21.5,true);
-  for(const[x,z]of[[27.8,19.3],[29.8,19.6],[29,21]])makeDummy(x,z).g.visible=true;
+  needDummies();
   await say('Garrick [smirk]: Ha! The errand boy wants a turn in the ring?','Pip [calm]: I want the boat ride.','Garrick [calm]: Honest, at least. Here. My old sword. Don’t cut your own foot off.');
   G_.hip.visible=false;armed=true;S.sword=true;sfx('hup',.4);itemGet('sword','Garrick’s Sword');
   await say('You borrowed Garrick’s Sword! Plain steel, an old leather grip, and heavier than it looks.');
@@ -3785,7 +3787,7 @@ async function festGames(F){const G_=F.garrick;S.cut=true;uiCut(true);look(G_,he
 
 async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   S.cut=true;uiCut(true);S.festNPCs=null;S.goalText='';hud();fade(1);await wait(.6);
-  dummies.forEach(d=>d.g.visible=false);mood('dusk');playTheme('night');
+  mood('dusk');playTheme('night');
   mira.g.position.set(16.5,0,21.0);jug.g.position.set(18.6,0,21.6);marn.g.position.set(14.6,0,22.9);dov.g.position.set(15.6,0,23.5);pell.g.position.set(17.4,0,23.4);
   G_.g.position.set(19.8,0,22.9);npc.position.set(13.8,0,22.2);hero.position.set(16.2,0,22.7);S.face=Math.PI;
   for(const a of[marn,dov,pell,G_])look(a,16.5,21);npc.rotation.y=Math.atan2(16.5-13.8,21-22.2);look(mira,16.5,25);look(HP,16.5,21);look(jug,16.5,21.5);
