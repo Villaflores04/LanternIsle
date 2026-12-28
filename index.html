@@ -1472,11 +1472,39 @@ function animateHero(time){
    The built-in figure stays as the invisible "puppet": the story keeps walking, turning and posing it, and the model follows.
    Each moving part is merged into one vertex-coloured mesh so a character costs a few draw calls, not dozens. ?oldmodels shows the built-in figures. */
 const MDL={on:!!T.GLTFLoader&&!/[?&]oldmodels\b/.test(location.search),buf:{},cast:[],foes:[]};
-function mdlFetch(name){return MDL.buf[name]||(MDL.buf[name]=fetch('models/'+name+'.glb').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}))}
+/* ---------- game files: kept on the device after the first download, and all loaded behind the loading screen ---------- */
+const ASSET={total:0,done:0,parsing:0,open:true,p:{},store:self.caches?caches.open('lanternIsle-files').catch(()=>null):Promise.resolve(null)};
+/* a saved copy is used unless the server says the file has changed (or can't be reached) */
+async function assetGet(url){
+  const store=await ASSET.store,hit=store&&await store.match(url).catch(()=>null),mark=r=>r.headers.get('etag')||r.headers.get('last-modified');
+  if(hit){try{const h=await fetch(url,{method:'HEAD',cache:'no-store'});if(!h.ok||!mark(h)||mark(h)===mark(hit))return hit.arrayBuffer()}catch(_){return hit.arrayBuffer()}}
+  try{const r=await fetch(url,hit?{cache:'reload'}:{});if(!r.ok)throw new Error(r.status);
+    const copy=store&&r.clone(),buf=await r.arrayBuffer();if(copy)await store.put(url,copy).catch(()=>{});return buf}
+  catch(e){if(hit)return hit.arrayBuffer();throw e}}
+function assetBuf(url){if(!ASSET.p[url]){ASSET.total++;const end=()=>{ASSET.done++};(ASSET.p[url]=assetGet(url)).then(end,end)}return ASSET.p[url]}
 /* one model at a time, with a breather between: several arriving together would otherwise be built in one go and freeze the game */
 let mdlLine=Promise.resolve();
-function mdlParse(name){return mdlFetch(name).then(b=>new Promise((ok,no)=>{mdlLine=mdlLine.then(()=>new Promise(next=>{
-  const done=(f,v)=>{f(v);setTimeout(next,40)};try{new T.GLTFLoader().parse(b,'',r=>done(ok,r),e=>done(no,e))}catch(e){done(no,e)}}))}))}
+function glbParse(b,path){ASSET.parsing++;return new Promise((ok,no)=>{mdlLine=mdlLine.then(()=>new Promise(next=>{
+  const done=(f,v)=>{f(v);setTimeout(()=>{ASSET.parsing--;next()},ASSET.open?0:40)};try{new T.GLTFLoader().parse(b,path,r=>done(ok,r),e=>done(no,e))}catch(e){done(no,e)}}))})}
+function loadGLB(url,ok,fail){assetBuf(url).then(b=>glbParse(b,'models/')).then(ok).catch(e=>{console.warn(url+' not loaded:',e);if(fail)fail(e)})}
+function mdlFetch(name){return MDL.buf[name]||(MDL.buf[name]=assetBuf('models/'+name+'.glb'))}
+function mdlParse(name){return mdlFetch(name).then(b=>glbParse(b,''))}
+/* voices are only decoded once sound starts, but are fetched now */
+const soundBuf=url=>assetBuf(url).then(b=>b.slice(0));
+for(const n of['pip_slash1','pip_slash2','pip_slash3','flicker1','flicker2','flicker3','flicker4','flicker5'])assetBuf('sounds/'+n+'.mp3');
+{const el=document.createElement('div');el.id='preload';el.style.cssText='position:fixed;inset:0;z-index:200;background:#0d1f2d;color:#fff8e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:Fredoka,system-ui,sans-serif;text-align:center;padding:16px';
+  el.innerHTML='<div style="font-size:34px;font-weight:700;color:#ffc83d">Lantern Isle</div><div style="width:min(360px,80vw);height:14px;border-radius:8px;background:#ffffff22;overflow:hidden"><i style="display:block;height:100%;width:0;background:#ffc83d;transition:width .2s"></i></div><div></div><div style="font-size:13px;opacity:.7">The first visit downloads the game. It is saved on this device for next time.</div><button hidden style="font:700 16px inherit;padding:8px 18px;border:0;border-radius:12px;background:#ffc83d;color:#0d1f2d">Play anyway</button>';
+  document.body.appendChild(el);const bar=el.querySelector('i'),text=el.children[2],skip=el.querySelector('button');
+  const keys=e=>{e.stopImmediatePropagation();e.preventDefault()};addEventListener('keydown',keys,true);
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  let calm=0,seen=-1,since=performance.now();
+  const close=()=>{clearInterval(iv);try{renderer.compile(scene,cam)}catch(_){} /* build the shaders now, not mid-play */
+    ASSET.open=false;removeEventListener('keydown',keys,true);el.remove()};
+  const iv=setInterval(()=>{const k=ASSET.total?ASSET.done/ASSET.total:0;bar.style.width=Math.round(k*100)+'%';
+    text.textContent=ASSET.done<ASSET.total?'Loading '+ASSET.done+' of '+ASSET.total:'Getting ready…';
+    if(ASSET.done!==seen){seen=ASSET.done;since=performance.now()}else if(performance.now()-since>20000)skip.hidden=false;
+    calm=ASSET.done===ASSET.total&&!ASSET.parsing?calm+1:0;if(calm>=3)close()},200);
+  skip.onclick=close}
 const mdlLit=skinned=>grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.02,skinning:!!skinned}));
 /* merge the meshes hanging under each joint (a joint = the root, anything a clip moves, or a part named in keep) */
 function mdlMerge(root,anims,keep=[]){root.updateMatrixWorld(true);
@@ -1802,10 +1830,10 @@ const buffers={};let bus=null;
 function loadSounds(){if(!ac||bus)return;bus=ac.createDynamicsCompressor();bus.connect(ac.destination);
   for(const name in WAVES){const d=WAVES[name](),b=ac.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);buffers[name]=b}
   /* Pip's recorded sword shouts, one for each slash of the combo; the made-up voice stands in if a file can't load. ?oldvoice keeps it */
-  if(!/[?&]oldvoice/.test(location.search))for(const n of[1,2,3])fetch('sounds/pip_slash'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+  if(!/[?&]oldvoice/.test(location.search))for(const n of[1,2,3])soundBuf('sounds/pip_slash'+n+'.mp3')
     .then(a=>new Promise((ok,no)=>ac.decodeAudioData(a,ok,no))).then(b=>{for(let c=0;c<b.numberOfChannels;c++)normalize(b.getChannelData(c),.85);buffers['pip'+n]=b}).catch(()=>{});
   /* Flicker's recorded calls: hey, look, uh-oh, ooh, giggle. The old text beeps stand in if a file can't load; ?oldvoice keeps them */
-  if(!/[?&]oldvoice/.test(location.search))for(const n of[1,2,3,4,5])fetch('sounds/flicker'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+  if(!/[?&]oldvoice/.test(location.search))for(const n of[1,2,3,4,5])soundBuf('sounds/flicker'+n+'.mp3')
     .then(a=>new Promise((ok,no)=>ac.decodeAudioData(a,ok,no))).then(b=>{for(let c=0;c<b.numberOfChannels;c++)normalize(b.getChannelData(c),.8);buffers['flk'+n]=b}).catch(()=>{})}
 /* one call as each of Flicker's lines appears, picked by her mood; a new line cuts off the last one */
 let flkSrc=null;
@@ -2257,7 +2285,7 @@ function roomInstall(gltf){const root=gltf.scene,cap=root.getObjectByName('Cap')
   const hide=g=>{for(const c of g.children){if(keep.has(c)||(bedQ&&c===bedQ))continue;if(c===ROOMX.group)hide(c);else c.visible=false}};hide(room);
   const under=new T.Mesh(new T.PlaneGeometry(70,50),new T.MeshBasicMaterial({color:0x0b0908}));under.rotation.x=-Math.PI/2;under.position.y=-.2;room.add(under); /* the dark surround */
   cap.visible=ROOMX.cap.visible;ROOMX.cap=cap;ROOMX.mats=mats;room.add(root);if(bedQ)bedQuiltSkin(bedQ)}
-if(T.GLTFLoader&&!/[?&]oldroom\b/.test(location.search))new T.GLTFLoader().load('models/bedroom.glb',g=>{try{roomInstall(g)}catch(e){console.warn('models/bedroom.glb not used:',e)}},undefined,()=>{});
+if(T.GLTFLoader&&!/[?&]oldroom\b/.test(location.search))loadGLB('models/bedroom.glb',g=>{try{roomInstall(g)}catch(e){console.warn('models/bedroom.glb not used:',e)}},()=>{});
 const RB=[[-4,-2.4,-3.3,-.5],[-1.95,-1.05,-3.3,-2.5],[.4,2.0,-3.3,-2.4],[2.5,3.95,.7,2.0],[-3.85,-2.55,-.5,.05],[3.95,4.5,-1.95,-.45],[-4.3,-3.65,2.2,2.95],[1.95,2.45,-3,-2.5],[1.85,2.5,.85,1.85] /* the stool by the table */];
 function roomBlocked(x,z,r){const lx=x-RX,lz=z-RZ;if(lx<-4.2+r||lx>4.2-r||lz<-3+r||lz>3.1-r)return true;return RB.some(b=>lx>b[0]-r&&lx<b[1]+r&&lz>b[2]-r&&lz<b[3]+r)}
 
@@ -5825,7 +5853,7 @@ function krModel(dt){const M=KRM,b=kr;if(!M.ready||!b.root.visible){if(M.contact
     let d=0;for(let k=0;k<11;k++){const bone=A.b[k],child=A.b[k+1];child.position.multiplyScalar(f);bone.updateWorldMatrix(!k,false);d+=A.len[k]/own*total;
       krAim(bone,child,at(d).sub(new T.Vector3().setFromMatrixPosition(bone.matrixWorld)),A.w)}
     A.b[11].updateWorldMatrix(false,true)}}
-if(T.GLTFLoader&&!/[?&]oldkraken\b/.test(location.search))new T.GLTFLoader().load('models/kraken.glb',g=>{try{krInstall(g)}catch(e){console.warn('models/kraken.glb not used:',e)}},undefined,()=>{});
+if(T.GLTFLoader&&!/[?&]oldkraken\b/.test(location.search))loadGLB('models/kraken.glb',g=>{try{krInstall(g)}catch(e){console.warn('models/kraken.glb not used:',e)}},()=>{});
 /* phase colours for every purple part of the Kraken */
 function krTint(rage){if(KRM.tint)KRM.tint(rage);const m=kr.mats;m.skin.color.setHex(rage?0xa81478:0x9022b2);m.skin.emissive.setHex(rage?0x4a061e:0);m.bumpM.color.setHex(rage?0xe0488c:0xc24ad6);m.skirtM.color.setHex(rage?0xc44a92:0xa858c8);m.armM.color.setHex(rage?0xffb0c0:0xffffff);m.armM.emissive.setHex(rage?0x300414:0)}
 function krReset(){const b=kr;clearOrbs();b.gait=null;b.body.rotation.x=0;b.hp=b.max;b.p2=false;b.st='idle';b.t=2;b.eyeT=3.2;b.root.visible=true;b.root.position.set(KHOME[0],0,KHOME[1]);b.root.rotation.y=Math.PI;b.lean=0;b.tents.forEach(t=>{t.st='idle';t.t=1.2+Math.random()*2;t.arm=null});if(KRM.arms)KRM.arms.forEach(A=>A.w=0);b.warn.forEach(w=>w.visible=false);b.sweepW.visible=false;b.sweep=null;krWaveEnd();b.waveT=4;b.nova=6;b.nT=0;b.body.rotation.z=0;krTint(false);b.iris.material.color.setHex(0xffffff);eyeOpen(0,true);$('bossfill').style.width='100%';$('bossfill').style.background=''}
@@ -6804,7 +6832,7 @@ function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.g
   window.__village=true}
 {const note=document.createElement('div');note.style.cssText='position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;font:700 14px sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:10px';note.textContent='Loading Lantern Village…';document.body.appendChild(note);
   const fail=e=>{console.warn('models/village.glb not loaded:',e);note.textContent='The village model did not load. Check your connection and reload.'};
-  if(T.GLTFLoader)new T.GLTFLoader().load('models/village.glb',g=>{try{villageInstall(g);note.remove()}catch(e){fail(e)}},undefined,fail);else fail('no loader')}
+  if(T.GLTFLoader)loadGLB('models/village.glb',g=>{try{villageInstall(g);note.remove()}catch(e){fail(e)}},fail);else fail('no loader')}
 
 function ambientTick(dt,time){if(BELL.g){BELL.g.rotation.z=Math.sin(time*.9)*.07;BELL.g.rotation.x=Math.sin(time*.63)*.03}if(BELL.vane)BELL.vane.rotation.y=Math.sin(time*.15)*1.2+time*.02;if(WELLX.bucket)WELLX.bucket.rotation.z=Math.sin(time*1.1)*.05;if(PIPHOME.chime)PIPHOME.chime.forEach((c,i)=>{c.rotation.z=Math.sin(time*2.3+i*1.3)*.25;c.rotation.x=Math.sin(time*1.7+i)*.15});if(S.room&&ROOMX.dust)ROOMX.dust.forEach(q=>{q.d.position.set(-.6+Math.sin(time*.3+q.o)*.6,.4+((time*.08+q.o*.13)%1)*2.2,-1.9+Math.cos(time*.25+q.o)*.8)});if(SALTW.hub)SALTW.hub.rotation.z-=dt*1.6;const on=coastal()&&!(S.act5done&&!S.act6done);AGULLS.forEach((q,i)=>{q.g.visible=on;if(!on){q.init=false;return}
     /* each gull flies its own slow path in world space; when it drifts far from the player it re-enters from the edge, so it never tracks the camera */
@@ -7275,7 +7303,7 @@ function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
   const blink=lids[0].visible?1:0,smile=(S.lift&&UPARMS.grin.visible)||S.cheer>0?1:0;
   for(const m of[P.body,P.hat])if(m){m.morphTargetInfluences[0]=blink;m.morphTargetInfluences[1]=smile}
   if(P.hat)P.hat.visible=rig.hat.visible}
-if(T.GLTFLoader&&!/[?&]oldpip\b/.test(location.search))new T.GLTFLoader().load('models/pip.glb',g=>{try{pipInstall(g)}catch(e){console.warn('models/pip.glb not used:',e)}},undefined,()=>{});
+if(T.GLTFLoader&&!/[?&]oldpip\b/.test(location.search))loadGLB('models/pip.glb',g=>{try{pipInstall(g)}catch(e){console.warn('models/pip.glb not used:',e)}},()=>{});
 
 /* ---------- Captain Vorn's 3D model (models/vorn.glb) ----------
    The fight logic is unchanged: it still moves, turns, scales and flickers boss.v.g. The model sits inside that group and its clips follow the
@@ -7314,19 +7342,19 @@ function vornSkin(dt){const M=VORNM,b=boss;if(!M.ready||S.dun!==1||dt<=0)return;
   else if(M.walk>0)n='walk';
   if(n!==M.cur){const a=M.act[n];a.reset().play();a.crossFadeFrom(M.act[M.cur],.08,false);M.cur=n}
   M.act[n].timeScale=speed;M.mixer.update(dt)}
-if(T.GLTFLoader&&!/[?&]oldvorn\b/.test(location.search))new T.GLTFLoader().load('models/vorn.glb',g=>{try{vornInstall(g)}catch(e){console.warn('models/vorn.glb not used:',e)}},undefined,()=>{});
+if(T.GLTFLoader&&!/[?&]oldvorn\b/.test(location.search))loadGLB('models/vorn.glb',g=>{try{vornInstall(g)}catch(e){console.warn('models/vorn.glb not used:',e)}},()=>{});
 
 hero.traverse(o=>{if(o.isMesh)o.receiveShadow=o.castShadow=false}); /* his sword, shield and the built-in Pip too, for the same reason as the model */
 if(T.GLTFLoader&&!/[?&]oldsword\b/.test(location.search)){
   const lit=pipLit(new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.25,side:T.DoubleSide})),gem=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const hand={g:sword,glb:{}},back={g:sheath,glb:{}};SW.on.push(hand,back);
-  for(const t of['steel','tide'])new T.GLTFLoader().load('models/sword-'+t+'.glb',res=>{
+  for(const t of['steel','tide'])loadGLB('models/sword-'+t+'.glb',res=>{
     const m=res.scene;m.traverse(o=>{if(o.isMesh){o.material=o.name==='glow'?gem:lit;o.userData.glbSword=1;o.castShadow=o.receiveShadow=false}});SW.model[t]=m;
     hand.glb[t]=m.clone();sword.add(hand.glb[t]);
     const b=back.glb[t]=m.clone();b.scale.setScalar(.86);b.position.z=-.1;sheath.add(b); /* on his back the model is the whole thing: no scabbard */
     /* slung diagonally across his back, outside the cape: hilt over the right shoulder, blade down to the left hip */
     sheath.position.set(-.24,.98,-.5);sheath.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(.82,.57,0),new T.Vector3(0,0,1),new T.Vector3(.57,-.82,0)));
-    swordLook()},undefined,()=>{})}
+    swordLook()})}
 /* ---------- the Water Gun's model and jet (models/watergun.glb) ---------- */
 function wgInstall(gltf){const root=gltf.scene,clip=gltf.animations.find(a=>a.name==='spray');if(!clip)throw new Error('missing spray animation');
   const srgb=c=>c.clone().convertLinearToSRGB(),fxParts=[],gun=new T.Group(),jet=new T.Group(),inner=new T.Group();
@@ -7340,7 +7368,7 @@ function wgInstall(gltf){const root=gltf.scene,clip=gltf.animations.find(a=>a.na
   inner.position.y=-1;jet.add(inner);jet.visible=false;scene.add(jet);
   const mixer=new T.AnimationMixer(inner),act=mixer.clipAction(clip);act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true;
   WG.src=gun;WG.fx={g:jet,mixer,act};WG.guns.splice(0).forEach(wgDress)}
-if(T.GLTFLoader&&!/[?&]oldgun\b/.test(location.search))new T.GLTFLoader().load('models/watergun.glb',g=>{try{wgInstall(g)}catch(e){console.warn('models/watergun.glb not used:',e)}},undefined,()=>{});
+if(T.GLTFLoader&&!/[?&]oldgun\b/.test(location.search))loadGLB('models/watergun.glb',g=>{try{wgInstall(g)}catch(e){console.warn('models/watergun.glb not used:',e)}},()=>{});
 
 hud();S.dirty=false;requestAnimationFrame(frame);
 /* instanced scenery in areas built after the pass above was drawn from anywhere: give each a sphere around its instances so it is skipped when off screen */
