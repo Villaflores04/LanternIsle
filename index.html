@@ -2815,7 +2815,7 @@ function renderMusic(T0,from,to){const sd=30/T0.bpm,tail=Math.max(...(T0.tr||[T0
   return off.startRendering()}
 function musicFeed(){const p=MUS.p;if(!p||!ac)return;const now=ac.currentTime;
   if(!p.vol){p.vol=ac.createGain();p.fade=ac.createGain();p.fade.gain.value=0;p.fade.connect(p.vol).connect(ac.destination)}
-  p.vol.gain.value=muted?0:VOL.m;
+  p.vol.gain.value=muted?0:VOL.m*3; /* background music plays at three times its written level */
   const from=Math.floor(p.L*p.k/p.n),to=Math.floor(p.L*(p.k+1)/p.n),buf=p.bufs[p.k];
   if(!buf){if(!MUS.busy){MUS.busy=true;const k=p.k;renderMusic(p.T0,from,to).then(b=>{p.bufs[k]=b;MUS.busy=false;musicFeed()},()=>{MUS.busy=false})}return}
   if(p.next!==null&&p.next-now>6)return;
