@@ -128,11 +128,15 @@ const MOBILE=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 /* render quality: '1080p', '720p' and '480p' fix the internal resolution by the screen's short side; 'Auto' lets the frame-time tuner adapt */
 const QUAL={'1080p':1080,'720p':720,'480p':480,'Auto':1080},QORDER=['1080p','720p','480p','Auto'];
-/* Helio G99 profile. A browser cannot read the processor's name, so it is recognised by its graphics chip, Mali-G57 MC2
-   (a few similar budget chips share it). Every other device keeps the default settings */
+/* One performance profile per phone chip. A browser cannot read the processor's name, so each chip is recognised by its graphics chip
+   (chips sharing one get the same profile). To support another chip, add a line. maxRatio: sharpest Auto may render. aniso: ground
+   texture filtering. Phones and computers that match nothing keep the default settings */
+const PROFILES=[
+  {chip:'Helio G99',gpu:/Mali-G57(?!\d)(?!\s*MC(?!2))/i,maxRatio:1.5,aniso:4},
+  {chip:'Dimensity 8400 and flagships',gpu:/Immortalis|Mali-G7[12]\d|Adreno[^0-9]*(7[345]\d|8\d\d)|Apple|Xclipse 9/i,maxRatio:1.75,aniso:16}];
 const GPU=(()=>{let name='';try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');name=String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER))}catch(_){}
-  const g99=MOBILE&&/Mali-G57(?!\d)(?!\s*MC(?!2))/i.test(name);return{name,g99,maxRatio:g99?1.5:9,aniso:g99?4:16}})();
-let quality=GPU.g99?'Auto':'720p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
+  const p=MOBILE?PROFILES.find(q=>q.gpu.test(name)):null;return{name,chip:p?p.chip:'default',maxRatio:p?p.maxRatio:9,aniso:p?p.aniso:16}})();
+let quality=GPU.chip!=='default'?'Auto':'720p';try{const q=localStorage.getItem('lanternIsle.quality');if(QUAL[q])quality=q}catch(_){}
 const shortSide=()=>Math.max(1,Math.min(box.clientWidth||innerWidth,box.clientHeight||innerHeight));
 const qRatio=()=>Math.min(devicePixelRatio||1,quality==='Auto'?GPU.maxRatio:9,Math.max(quality==='480p'?.25:1,QUAL[quality]/shortSide()));
 let pixelBase=qRatio(),pixelNow=pixelBase;
