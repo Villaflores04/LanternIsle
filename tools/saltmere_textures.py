@@ -72,7 +72,7 @@ top=list(J['scenes'][J.get('scene',0)]['nodes'])
 for i in top:
     node=J['nodes'][i];nm=node.get('name','')
     if 'Ground' in nm or nm.startswith(('SEA_','BG_Sea','HERO_Pump_Rotor')): continue
-    t=list(node.get('translation',[0,0,0]));t[1]-=H0(t[0],t[2])+(.3 if nm=='HERO_Pier' else 0);node['translation']=[float(v) for v in t]
+    t=list(node.get('translation',[0,0,0]));t[1]-=H0(t[0],t[2])+(.2 if nm=='HERO_Pier' else 0);node['translation']=[float(v) for v in t]
 for n,M in ground:
     pr=J['meshes'][n['mesh']]['primitives'][0];L=acc(J,B,pr['attributes']['POSITION']).astype(float)
     P=L@M[:3,:3].T+M[:3,3];P[:,1]=np.where((P[:,2]>21.8)&(P[:,1]<0),P[:,1],0)
