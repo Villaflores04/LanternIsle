@@ -6916,7 +6916,7 @@ function villageTufts(root){const cells=new Map(),old=[],v=new T.Vector3();
     list.forEach((c,i)=>{const r=hash(c.x,c.z),k=Math.min(1.45,Math.max(.75,(c.hi-c.lo)/.27))*(.9+r*.25);d.position.set(c.x,c.lo,c.z);d.rotation.set(0,r*6.28,0);d.scale.setScalar(k);d.updateMatrix();im.setMatrixAt(i,d.matrix);
       im.setColorAt(i,col.setRGB(.9+hash(c.z,c.x)*.25,.92+r*.14,.85))});
     im.receiveShadow=true;scene.add(im)}
-  window.__tufts=cells.size}
+  window.__tufts=(window.__tufts||0)+cells.size}
 function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.getObjectByName(n);
   root.traverse(o=>{const m=o.material;if(!m)return;o.castShadow=o.receiveShadow=true;if(done.has(m))return;done.add(m);
     for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())} /* the game draws in sRGB space */
@@ -6950,10 +6950,12 @@ function saltmereInstall(gltf){const root=gltf.scene,done=new Set();
       for(let i=0;i<c.count;i++){t.setRGB(c.getX(i),c.getY(i),c.getZ(i)).convertLinearToSRGB();a.set([t.r,t.g,t.b],i*3)}o.geometry.setAttribute('color',new T.BufferAttribute(a,3))}
     if(done.has(m))return;done.add(m);
     for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())}
+    if(m.map&&/^salt_ground/.test(m.name))meadow(m);
     m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);m.needsUpdate=true});
   for(const o of[...root.children])if(/^BL_(Sign|Mark)|^(SEA_|BG_Sea)/.test(o.name))root.remove(o); /* the game has its own sea and signpost */
   root.position.set(SX,0,0);root.updateMatrixWorld(true);
   const hub=root.getObjectByName('HERO_Pump_Rotor');if(hub){scene.attach(hub);SALTW.hub=hub}
+  villageTufts(root); /* the same living grass as Lantern Village */
   const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
   for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);
     mesh_.castShadow=!mt.transparent&&!/ground|^blade|^stone/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
