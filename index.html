@@ -914,10 +914,14 @@ for(let i=0;i<30;i++){const c=kinds2[Math.floor(gr()*kinds2.length)];if(solid[c[
   part(scene,'cyl',0xfff0d0,x,.1*k,z,.09*k,.2*k,.09*k);part(scene,'ball',0xe4473c,x,.22*k,z,.3*k,.18*k,.3*k);part(scene,'ball',0xffffff,x+.05,.3*k,z+.04,.07,.04,.07)}
 const leaves=[];for(let i=0;i<50;i++){const m=part(scene,'box',[0xe8a02f,0xd9772b,0xf0bc3a][i%3],0,0,0,.13,.015,.09);m.castShadow=false;m.userData.dyn=1;leaves.push(m)}
 const wind={uT:{value:0},uHero:{value:new T.Vector3()}};
-function tuftGeo(){const pos=[],col=[],nor=[],root=new T.Color(0x559c35),tip=new T.Color(0xa9de5c);
-  for(let i=0;i<7;i++){const a=i*2.4,r=i?.05+(i%3)*.035:0,bx=Math.cos(a)*r,bz=Math.sin(a)*r,h=.17+(i%4)*.045,w=.032,lx=bx*1.5,lz=bz*1.5;
-    const p=[[bx-w,0,bz],[bx+w,0,bz],[bx+lx,h,bz+lz]],k=[root,root,tip];
-    for(const o of[[0,1,2],[1,0,2]])for(const v of o){pos.push(...p[v]);col.push(k[v].r,k[v].g,k[v].b);nor.push(0,1,0)}}
+/* a clump of curved blades: each bends outward as it rises, dark at the root and sunlit at the tip */
+function tuftGeo(){const pos=[],col=[],nor=[],root=new T.Color(0x3f842c),body=new T.Color(0x66ac3a),tip=new T.Color(0xc2ea6c);
+  const blades=MOBILE?6:8;
+  for(let i=0;i<blades;i++){const a=i*2.4,r=i?.035+(i%3)*.035:0,bx=Math.cos(a)*r,bz=Math.sin(a)*r,h=.19+((i*5)%7)*.026,w=.024+(i%3)*.004,
+      d=a+Math.sin(i*3.1)*.6,lean=.05+(i%4)*.026,ox=Math.cos(d),oz=Math.sin(d),sx=-oz*w,sz=ox*w;
+    const at=(t,side)=>[bx+ox*lean*t*t+sx*side,h*(t*1.18-t*t*.18),bz+oz*lean*t*t+sz*side];
+    const p=[at(0,-1),at(0,1),at(.55,-.72),at(.55,.72),at(1,0)],k=[root,root,body,body,tip];
+    for(const f of[[0,1,3],[0,3,2],[2,3,4]])for(const o of[f,[f[1],f[0],f[2]]])for(const v of o){pos.push(...p[v]);col.push(k[v].r,k[v].g,k[v].b);nor.push(0,1,0)}}
   const g=new T.BufferGeometry();for(const[n,d]of[['position',pos],['color',col],['normal',nor]])g.setAttribute(n,new T.Float32BufferAttribute(d,3));return g}
 const grassMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.8});
 grassMat.onBeforeCompile=sh=>{toyLit(sh);Object.assign(sh.uniforms,wind);
@@ -6907,9 +6911,38 @@ function villageLampMap(root){const c=document.createElement('canvas');c.width=7
   for(const o of root.children){if(!/^(lamp_\d+|FestivalLantern)$/.test(o.name))continue;o.getWorldPosition(v);const x=(v.x+20)*8,z=(v.z+18)*8,r=(o.name==='FestivalLantern'?7.5:5.8)*8,q=g.createRadialGradient(x,z,0,x,z,r);
     for(const[k,a]of[[0,205],[.2,170],[.45,95],[.7,36],[1,0]])q.addColorStop(k,'rgb('+a+','+a+','+a+')');g.fillStyle=q;g.fillRect(x-r,z-r,r*2,r*2)}
   const t=new T.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=T.LinearFilter;TOY.uLampTex.value=t}
+/* fine blades tiled over the painted village ground, so it stays crisp close up. Mid grey changes nothing; only green ground takes it. */
+const meadowTex=(()=>{const n=256,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');let q=4211;const R=()=>(q=(q*48271)%2147483647)/2147483647;
+  x.fillStyle='#808080';x.fillRect(0,0,n,n);x.lineCap='round';
+  for(let i=0;i<2600;i++){const px=R()*n,py=R()*n,len=5+R()*8,bend=(R()-.5)*2,lean=(R()-.5)*6;x.lineWidth=.6+R()*.8;
+    x.strokeStyle=['#5e7658','#6e8864','#98a874','#a6b880','#8a9c74'][i%5];
+    for(const dx of[-n,0,n])for(const dy of[-n,0,n]){x.beginPath();x.moveTo(px+dx,py+dy);x.quadraticCurveTo(px+dx+bend,py+dy-len*.6,px+dx+lean,py+dy-len);x.stroke()}}
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());return t})();
+function meadow(m){m.userData.grain=1;m.onBeforeCompile=sh=>{GRAIN.on(sh);sh.uniforms.uMeadow={value:meadowTex};
+    sh.fragmentShader='uniform sampler2D uMeadow;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    {float gk=clamp((diffuseColor.g-diffuseColor.r)*7.0,0.0,1.0);diffuseColor.rgb*=mix(vec3(1.0),texture2D(uMeadow,vWP.xz/2.6).rgb*1.99,gk*.55);}`)};
+  m.customProgramCacheKey=()=>'meadow'}
+/* the village model's flat spikes of grass are swapped for the curved tufts, one per clump, culled in blocks */
+function villageTufts(root){const cells=new Map(),old=[],v=new T.Vector3();
+  root.traverse(o=>{if(o.isMesh&&/^blade_/.test(o.material.name))old.push(o)});
+  for(const o of old){const p=o.geometry.attributes.position,a=p.isInterleavedBufferAttribute?p.data.array:p.array,
+      unit=!p.normalized?1:a instanceof Int16Array?1/32767:a instanceof Uint16Array?1/65535:a instanceof Int8Array?1/127:1/255;
+    for(let i=0;i<p.count;i++){v.set(p.getX(i),p.getY(i),p.getZ(i)).multiplyScalar(unit).applyMatrix4(o.matrixWorld);
+      const key=Math.floor(v.x/.34)+','+Math.floor(v.z/.34);let c=cells.get(key);if(!c)cells.set(key,c={x:0,z:0,n:0,lo:v.y,hi:v.y});c.x+=v.x;c.z+=v.z;c.n++;c.lo=Math.min(c.lo,v.y);c.hi=Math.max(c.hi,v.y)}
+    o.parent.remove(o)}
+  const blocks=new Map();for(const c of cells.values()){c.x/=c.n;c.z/=c.n;const key=Math.floor(c.x/8)+','+Math.floor(c.z/8);if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(c)}
+  const geo=tuftGeo(),col=new T.Color(),d=new T.Object3D(),hash=(a,b)=>{const h=Math.sin(a*12.9898+b*78.233)*43758.5453;return h-Math.floor(h)};
+  for(const list of blocks.values()){const g=geo.clone(),box=new T.Box3();for(const c of list)box.expandByPoint(v.set(c.x,c.lo,c.z));
+    g.boundingSphere=box.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=.8;
+    const im=new T.InstancedMesh(g,grassMat,list.length);
+    list.forEach((c,i)=>{const r=hash(c.x,c.z),k=Math.min(1.45,Math.max(.75,(c.hi-c.lo)/.27))*(.9+r*.25);d.position.set(c.x,c.lo,c.z);d.rotation.set(0,r*6.28,0);d.scale.setScalar(k);d.updateMatrix();im.setMatrixAt(i,d.matrix);
+      im.setColorAt(i,col.setRGB(.9+hash(c.z,c.x)*.25,.92+r*.14,.85))});
+    im.receiveShadow=true;scene.add(im)}
+  window.__tufts=cells.size}
 function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.getObjectByName(n);
   root.traverse(o=>{const m=o.material;if(!m)return;o.castShadow=o.receiveShadow=true;if(done.has(m))return;done.add(m);
     for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())} /* the game draws in sRGB space */
+    if(m.map&&/^(ground|forest|island_ground)/i.test(m.name))meadow(m);
     m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);m.needsUpdate=true});
   /* the game has its own animated sea */
   for(const c of[...root.children])if(/^(Sea|Shallows|Foam|Wash|Boat)/.test(c.name))root.remove(c);
@@ -6924,6 +6957,7 @@ function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.g
   if(get('CellarHatch')){hatch.clear();take('CellarHatch',hatch,zero)}
   const bell=get('BellTower_Bell');if(bell){const g=new T.Group();bell.getWorldPosition(g.position);scene.add(g);take('BellTower_Bell',g,zero);BELL.g=g}
   root.updateMatrixWorld(true);
+  villageTufts(root);
   const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
   for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);mesh_.castShadow=!mt.transparent&&!/ground|forest/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
   window.__village=true}
