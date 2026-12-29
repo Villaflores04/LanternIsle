@@ -382,14 +382,14 @@ function dressChest(g,lid,m=0xffc83d){
 const OX=100,SX=170,GX=234,QX=1200,W=2000,H=30,land=[],solid=[];const GSTREETS=[[16,18,11.6,27],[4,34,15.4,17],[10.6,13.2,11.6,15.4],[25.6,28.2,11.6,15.4],[8,10,17,19.6],[24,26,17,19.6]];const coastX=x=>x<60||x>=SX-14;const seaX=x=>x<60||(x>=SX-14&&x<GX-14)||(x>=QX-10&&x<1800);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 let gs=99;const gr=()=>(gs=(gs*48271)%2147483647)/2147483647;
-const shore=x=>24.8+Math.sin(x*.35)*.7+Math.sin(x*.13+2)*.9;
+const shore=x=>x>=SX-14&&x<SX+48?22.4+Math.sin(x*.35)*.15:24.8+Math.sin(x*.35)*.7+Math.sin(x*.13+2)*.9;
 const inGap=x=>x>=16&&x<=17;
 const isPath=(x,z)=>x>=GX-14?GSTREETS.some(r=>x-GX>=r[0]&&x-GX<=r[1]&&z>=r[2]&&z<=r[3]):x>=SX-14?(z>=19&&z<=20&&x<=SX+28)||(x>=SX+8&&x<=SX+15&&z>=9&&z<=10):x<60?(inGap(x)&&z<=23)||(z>=15&&z<=16&&x>=5&&x<=44)||(z>=19&&z<=20&&x>=38&&x<=50)||(x>=37&&x<=38&&z>=6&&z<=22)||Math.hypot(x-37.5,z-14.5)<3.2||(z>=6&&z<=7&&x>=8&&x<=26)||(x>=5&&x<=6&&z>=16&&z<=18)
   :(inGap(x-OX)&&z>=17)||(z>=17&&z<=18&&x>=OX+9&&x<=OX+23)||Math.hypot(x-OX-16.5,z-8)<4.3||(z>=14&&z<=15)||(x>=OX+12&&x<=OX+13&&z>=11&&z<=16)||(x>=OX+11&&x<=OX+14&&z>=11&&z<=12)||(x>=OX+20&&x<=OX+23&&z>=3&&z<=5);
 for(let z=0;z<H;z++){land[z]=[];solid[z]=[];for(let x=0;x<W;x++){
   const a=x>=2&&x<=47&&z>=2&&z<shore(x)-.2||inGap(x)&&z<2||x>=48&&x<=50&&z>=19&&z<=20;
   const b=x>=OX+4&&x<=OX+29&&z>=3&&z<=26||inGap(x-OX)&&z>26;
-  const c=x>=SX+4&&x<=SX+30&&z>=3&&z<shore(x)-.2||x>=SX+1&&x<=SX+3&&z>=19&&z<=20||x>=SX+23&&x<=SX+25&&z>=0&&z<=2;
+  const c=x>=SX+4&&x<=SX+30&&z>=3&&z<shore(x)-.2||x>=SX+1&&x<=SX+3&&z>=19&&z<=20||x>=SX+27&&x<=SX+28&&z>=0&&z<=2;
   const gg=x>=GX+4&&x<=GX+34&&z>=3&&z<=26||x>=GX+16&&x<=GX+18&&z>=27&&z<=29;
   land[z][x]=a||b||c||gg;solid[z][x]=!(a||b||c||gg);}}
 const dummy=new T.Object3D();
@@ -423,6 +423,7 @@ terrain(OX-14,OX+48,-14,42,(c,x,z)=>{const lx=x-OX;
   if(r<4.6){const tile=(Math.floor(r*1.4)+Math.floor((Math.atan2(z-8,lx-16.5)+3.15)*(1+Math.floor(r*1.4))))%2;c.lerp(tile?P.stone:P.stone2,1-sstep(4.1,4.6,r+noise(x,z)*.2))}});
 const kinds={grass:[],path:[],sand:[]},kinds2=[];
 for(let z=0;z<H;z++)for(let x=0;x<W;x++){if(x>=QX-10)break;if(!land[z][x])continue;
+  if(x>=SX-14&&x<SX+48)continue; /* Saltmere's grass is part of its model */
   if(coastX(x)&&x>=60)kinds[isPath(x,z)?'path':seaX(x)&&z>shore(x)-2.3?'sand':'grass'].push([x,z]);else if(x>=60&&!isPath(x,z))kinds2.push([x,z])}
 
 /* ---------- the sea (south side only) ---------- */
@@ -438,7 +439,7 @@ const netTex=(()=>{const N=256,K=7,d=new Uint8Array(N*N*4);let q=9973;const R=()
 const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT,uNet:{value:netTex},uRtx:TOY.uRtx,uRefl:REFL.uRefl,uReflM:REFL.uReflM,uReflOn:REFL.uReflOn},
   vertexShader:`uniform float uT;varying vec2 w;varying float vh;
   void main(){vec3 p=position;vec4 q=modelMatrix*vec4(p,1.0);w=q.xz;
-    float d=w.y-(24.8+sin(w.x*.35)*.7+sin(w.x*.13+2.0)*.9);
+    float d=w.y-((w.x>156.0&&w.x<218.0)?22.4+sin(w.x*.35)*.15:24.8+sin(w.x*.35)*.7+sin(w.x*.13+2.0)*.9);
     float a=smoothstep(.3,3.0,d),b=smoothstep(3.0,12.0,d);
     float hh=(sin(w.x*1.1+uT*1.4)+sin(w.y*1.6-uT*1.9))*.035*a+(sin(dot(w,vec2(.42,.9))*.9-uT*1.1)*.09+sin(dot(w,vec2(-.7,.5))*1.3+uT*1.5)*.05)*b;
     q.y+=hh;vh=hh;
@@ -454,7 +455,7 @@ const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{u
     #endif
     ;}
   void main(){
-    float d=w.y-(24.8+sin(w.x*.35)*.7+sin(w.x*.13+2.0)*.9);
+    float d=w.y-((w.x>156.0&&w.x<218.0)?22.4+sin(w.x*.35)*.15:24.8+sin(w.x*.35)*.7+sin(w.x*.13+2.0)*.9);
     float wob=(n(w*1.7+uT*.35)-.5)*.35;
     float sw=sin(uT*.95+n(vec2(w.x*.11,3.0))*5.0),edge=-.22-.3*sw+wob*.45+(n(w*3.3+uT*.15)-.5)*.16;
     float k=d-edge;
@@ -598,71 +599,46 @@ let forestN=0;
 forest(OX-12,OX+46,-12,40,(x,z)=>(x>OX+3.2&&x<OX+29.8&&z>2.2&&z<26.8)||(Math.abs(x-OX-16.5)<1.9&&z>20),MOBILE?['amber','rust','pine']:['amber','rust','gold','amber','pine']);
 
 /* ---------- Saltmere Shore: the beach east of the village, a rock ridge, the mist-web gap and the cave cliff ---------- */
-terrain(SX-14,SX+48,-14,30,(c,x,z)=>{const lx=x-SX;c.copy(P.g1).lerp(P.g2,smooth(x,z));
-  const out=Math.max(3.5-lx,lx-30.5,2.5-z,Math.abs(z-19.5)>1.2?0:0);c.lerp(P.floor,sstep(-.4,1.4,(lx<3.5&&Math.abs(z-19.5)<1.1?-1:out)+noise(x,z)*.3));
-  const d=Math.min(rectDist(lx,z,-14,28,19,20),rectDist(lx,z,8,15,9,10));c.lerp(P.path,1-sstep(.3,.75,d+noise(x*1.4,z*1.4)*.16));
-  const k=z-shore(x)+noise(x,z)*.22;c.lerp(P.sand,sstep(-6.4,-5.2,k+noise(x*.6,z*.6)*.9));c.lerp(P.sand,.12*Math.max(0,Math.sin(x*2.6+z*.8+noise(x,z)*2))*sstep(-6,-3,k)*(1-sstep(-1,-.4,k)));c.lerp(P.wet,sstep(-.65,-.15,k));c.lerp(P.bed,sstep(.4,2.2,k))});
-forest(SX-12,SX+46,-12,28,(x,z)=>(x>SX+3.2&&x<SX+30.8&&z>2.2)||(x>SX+22&&x<SX+26&&z>-2.5)||(Math.abs(z-19.5)<2.4&&x<SX+5)||z>shore(x)-1.4,['oakA','pine','oakB']);
-for(let z=3;z<=15;z++){solid[z][SX+16]=solid[z][SX+17]=true;stone(SX+16.5+(gr()-.5)*.3,.22,z,1.4,.75+gr()*.4,1.25,'sea')}
-{const tg=group(SX+27.6,15);
-  for(const[x,z,k]of[[.2,-1.5,1.3],[1.1,-.9,1.25],[1.5,0,1.4],[1.1,1,1.25],[.2,1.5,1.3],[-.4,-1.45,.95],[-.4,1.45,.95]])stone(SX+27.6+x,.05,15+z,k,k*.48,k,'sea');
+for(const[x0,x1,z0,z1]of[[SX-14,SX-4.5,-6,30],[SX+38.5,SX+48,-6,30],[SX-14,SX+48,-14,-6],[SX-4.5,SX+38.5,25,30]])terrain(x0,x1,z0,z1,(c,x,z)=>{const lx=x-SX;c.copy(P.g1).lerp(P.g2,smooth(x,z));
+  c.lerp(P.path,1-sstep(.3,.75,rectDist(lx,z,-14,-3,19,20)+noise(x*1.4,z*1.4)*.16));
+  const k=z-shore(x)+noise(x,z)*.22;c.lerp(P.sand,sstep(-4.4,-3.4,k+noise(x*.6,z*.6)*.9));c.lerp(P.wet,sstep(-.65,-.15,k));c.lerp(P.bed,sstep(.4,2.2,k))});
+forest(SX-12,SX+46,-12,28,(x,z)=>(x>SX-4.6&&x<SX+38.6&&z>-6.2)||z>shore(x)-1.4,['oakA','pine','oakB']);
+/* the steps down to the Brine Tunnels, against the eastern cliffs */
+{const tg=group(SX+27.6,12);
+  for(const[x,z,k]of[[.2,-1.5,1.3],[1.1,-.9,1.25],[1.5,0,1.4],[1.1,1,1.25],[.2,1.5,1.3],[-.4,-1.45,.95],[-.4,1.45,.95]])stone(SX+27.6+x,.05,12+z,k,k*.48,k,'sea');
   part(tg,'box',0x9f9a90,-.7,.8,-.9,.45,1.6,.45);part(tg,'box',0x9f9a90,-.7,.8,.9,.45,1.6,.45);part(tg,'box',0x8f8b84,-.7,1.75,0,.6,.36,2.4);part(tg,'box',0xffc83d,-.98,1.75,0,.04,.18,.5);
-  part(tg,'box',0x05060a,.15,.03,0,1.3,.04,1.3);for(let i=0;i<3;i++)part(tg,'box',0x6d6a64,-.42+i*.28,.05-i*.015,0,.26,.04,1.15);
-  for(let x=27;x<=29;x++)for(let z=14;z<=16;z++)solid[z][SX+x]=true}
-for(const[x,z]of[[6,5],[9,4],[12,6],[21,4],[25,5],[27,8],[7,13],[23,11]])tree(SX+x,z);
-for(const[x,z,k]of[[11,23.2,1.1],[19,23.6,.8],[25,22.6,1.3],[8,22.8,.7]])stone(SX+x,-.05,z,k,k*.9,k,'sea');
-/* ---------- Saltmere's character: salt pans and a wind pump, a fisher's hut, nets, dunes, tide pools and the old pier's stumps ---------- */
+  part(tg,'box',0x05060a,.15,.03,0,1.3,.04,1.3);for(let i=0;i<3;i++)part(tg,'box',0x6d6a64,-.42+i*.28,.05-i*.015,0,.26,.04,1.15)}
+/* ---------- Saltmere Shore is models/saltmere.glb (installed by saltmereInstall); these are its solid tiles, x 0..33 by z 0..23 ---------- */
 const SALTW={};var NOGRASS=[];
-{const W_=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o)),wood=0x8a5a36,dwood=0x6b4430,lwood=0xb98a58;
-  const sol=(x0,x1,z0,z1)=>{for(let z=Math.floor(z0);z<=Math.floor(z1);z++)for(let x=Math.floor(x0);x<=Math.floor(x1);x++)if(solid[z])solid[z][SX+x]=true};
-  /* salt pans: shallow pools in timber frames, white crust drying at the edges, heaps of salt with rakes */
-  const brine=W_(0xbfe6ee,{roughness:.08,metalness:.15,emissive:0x2a5a6a,emissiveIntensity:.15}),crust=W_(0xffffff,{roughness:.95});
-  const pans=(x0,z0,nx,nz)=>{NOGRASS.push([SX+x0-1.05,SX+x0+(nx-1)*2.05+1.05,z0-.95,z0+(nz-1)*1.85+.95]);const g=group(SX+x0,z0);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const cx=i*2.05,cz=j*1.85;
-      for(const s of[-1,1]){part(g,'box',wood,cx+s*.92,.07,cz,.12,.14,1.72);part(g,'box',wood,cx,.07,cz+s*.82,1.96,.14,.12)}
-      const w=mesh(g,new T.PlaneGeometry(1.72,1.52),(i+j)%2?brine:W_(0xe8f4f6,{roughness:.5}),cx,.035,cz);w.rotation.x=-Math.PI/2;w.castShadow=false;
-      for(let k=0;k<7;k++){const c=mesh(g,G.ball,crust,cx+(Math.random()-.5)*1.4,.04,cz+(Math.random()-.5)*1.2);c.scale.set(.2+Math.random()*.3,.03,.15+Math.random()*.25)}}
-    return g};
-  pans(3.9,7.6,2,2);pans(19.4,12.9,2,2);
-  for(const[x,z,k]of[[8.6,7.4,1],[8.9,8.4,.8],[23.9,12.2,.9]]){const h=part(group(SX+x,z),'cone',0xfafafa,0,.3*k,0,.9*k,.62*k,.9*k);sol(x,x,z,z)}
-  {const r=group(SX+8.2,9.8);r.rotation.y=.6;part(r,'cyl',lwood,0,.06,0,.05,1.4,.05).rotation.z=Math.PI/2;part(r,'box',dwood,.66,.06,0,.06,.06,.4)}
-  {const wb=group(SX+24.4,14.2);wb.rotation.y=-.5;part(wb,'box',wood,0,.38,0,.7,.3,.5);part(wb,'box',0xffffff,0,.55,0,.6,.08,.42);part(wb,'cyl',0x3a3a40,.42,.18,0,.3,.06,.3).rotation.z=Math.PI/2;for(const s of[-1,1])part(wb,'box',dwood,-.6,.35,s*.18,.6,.05,.05);sol(24,24,14,14)}
-  /* the wind pump that fills the pans */
-  {const g=group(SX+9.6,6.6);for(const[x,z]of[[-.35,-.35],[.35,-.35],[-.35,.35],[.35,.35]]){const l=part(g,'box',dwood,x*.6,1.3,z*.6,.09,2.7,.09);l.rotation.set(z*.12,0,-x*.12)}
-    for(const y of[.6,1.4,2.1])part(g,'box',wood,0,y,0,.62-y*.08,.05,.62-y*.08);part(g,'box',wood,0,2.65,0,.4,.3,.4);part(g,'box',0xb8443a,0,2.86,0,.5,.12,.5);
-    const hub=new T.Group();hub.position.set(0,2.65,.28);g.add(hub);for(let k=0;k<6;k++){const b=new T.Group();b.rotation.z=k*Math.PI/3;hub.add(b);part(b,'box',lwood,0,.42,0,.06,.8,.03);part(b,'box',k%2?0xfff1d2:0xb8443a,.09,.5,0,.18,.56,.02)}
-    part(g,'box',dwood,0,2.65,-.35,.04,.3,.5);part(g,'cyl',0x4a4a52,.15,.55,.3,.08,1.1,.08);SALTW.hub=hub;sol(9,9,6,6)}
-  /* the fisher's hut on short stilts, with nets, pots and a lantern */
-  {const g=group(SX+22.2,21.5);for(const[x,z]of[[-1,-.6],[1,-.6],[-1,.6],[1,.6]])part(g,'cyl',dwood,x,.2,z,.14,.4,.14);
-    part(g,'box',dwood,0,.42,0,2.3,.08,1.5);for(let k=0;k<9;k++)part(g,'box',k%2?0xa8784a:0x9a6a40,-1.08+k*.27,1.02,.0,.26,1.1,1.36);
-    const roof=mesh(g,prism(2.6,.7,1.8),0x4a6a7a,0,1.58,0);for(let k=0;k<5;k++)part(g,'box',0x3a5a6a,0,1.64+k*.12,-.82+k*.16,2.62,.03,.06);
-    part(g,'box',0x5a3a22,-.45,.92,.69,.5,.9,.04);part(g,'ball',0xffc83d,-.28,.92,.73,.04,.04,.04);const w=mesh(g,G.box,W_(0xbfe0ee,{emissive:0x2a4a5a,emissiveIntensity:.3}),.5,1.1,.69);w.scale.set(.42,.34,.03);
-    part(g,'box',dwood,.5,1.1,.71,.48,.05,.04);part(g,'box',dwood,.5,1.1,.71,.05,.4,.04);for(let k=0;k<3;k++)part(g,'box',dwood,-.45,.12+k*.1,.9+k*.12,.6,.06,.16);
-    for(let k=0;k<4;k++){const n=part(g,'box',0x5a6a5a,1.17,1.05-k*.05,-.5+k*.32,.02,.7,.28);n.rotation.x=.08*k}for(let k=0;k<5;k++)part(g,'ball',[0xef5b4c,0xfff1d2,0xffc83d][k%3],1.2,.75,-.55+k*.27,.07,.07,.07);
-    for(let k=0;k<3;k++){const p=group(SX+23.8+(k%2)*.5,22.4+k*.35);part(p,'cyl',0x9a6a3a,0,.22,0,.5,.44,.5);for(let r=0;r<3;r++)part(p,'cyl',0x5a4a30,0,.08+r*.14,0,.52,.03,.52);part(p,'cyl',0x2a2a30,0,.45,0,.18,.02,.18)}
-    part(g,'cyl',0x2c3440,-1.2,1.5,.75,.04,.4,.04);const lm=mesh(g,G.box,W_(0xffd9a0,{emissive:0xb0641c,emissiveIntensity:.6}),-1.2,1.24,.75);lm.scale.set(.14,.2,.14);
-    sol(21,23,21,22);sol(23,24,22,23);NOGRASS.push([SX+20.9,SX+23.5,20.6,22.4])}
-  /* a drying rack hung with nets and fish */
-  {const g=group(SX+4.6,21.9);for(const x of[-1.1,1.1]){part(g,'cyl',dwood,x,.75,0,.08,1.5,.08)}part(g,'cyl',lwood,0,1.45,0,.05,2.4,.05).rotation.z=Math.PI/2;
-    const net=mesh(g,new T.PlaneGeometry(1.4,.9,6,4),W_(0x4a5a4a,{wireframe:true}),-.35,1.0,0);for(let k=0;k<4;k++){const f=group(SX+4.6+.45+k*.18,21.9);part(f,'ball',0xb8c8d0,0,1.15,0,.06,.24,.04);part(f,'cone',0xa0b0b8,0,.98,0,.08,.08,.03)}sol(3,5,21,21)}
-  /* the old pier: only stumps left in the water now */
-  for(let k=0;k<6;k++)for(const s of[-1,1]){const z=shore(SX+6.6)+.6+k*.9;if(k===2&&s>0)continue;const h=.5+((k*7+s*3)%5)*.12;part(group(SX+6.6+s*.6,z),'cyl',0x5a4a3a,0,h/2-.25,0,.18,h,.18)}
-  {const g=group(SX+6.6,shore(SX+6.6)+1.6);g.rotation.y=.3;part(g,'box',0x7a6040,0,.12,0,1.4,.06,.24).rotation.z=.15}
-  /* an upturned rowboat on the sand */
-  {const g=group(SX+27.6,21.6,.0);const inner=new T.Group();inner.rotation.z=Math.PI;inner.position.y=.44;g.add(inner);rowboatModel(inner);g.rotation.y=.4;sol(27,28,21,21)}
-  /* tide pools with starfish and anemones among the rocks */
-  for(const[x,z]of[[19.2,23.2],[9.4,23.4]]){NOGRASS.push([SX+x-.8,SX+x+.8,z-.8,z+.8]);const g=group(SX+x,z);const w=mesh(g,new T.CircleGeometry(.7,20),W_(0x5fc0d0,{roughness:.05,metalness:.2,transparent:true,opacity:.85}),0,.03,0);w.rotation.x=-Math.PI/2;
-    for(let k=0;k<7;k++){const a=k/7*Math.PI*2;stone(SX+x+Math.cos(a)*.85,.02,z+Math.sin(a)*.7,.4+k%3*.12,.25,.35,'sea')}
-    for(let k=0;k<2;k++){const sg=new T.Group();sg.position.set(-.2+k*.4,.06,.1-k*.2);sg.rotation.y=k;g.add(sg);for(let a=0;a<5;a++){const arm=part(sg,'box',k?0xff8a5a:0xffb03a,Math.sin(a*1.257)*.07,0,Math.cos(a*1.257)*.07,.05,.025,.15);arm.rotation.y=a*1.257}}
-    for(let k=0;k<3;k++)part(g,'ball',[0xff6a8a,0x9a5ad8,0xffd23d][k],.3-k*.2,.08,-.25+k*.15,.09,.12,.09)}
-  /* shells, driftwood and seaweed across the sand */
-  for(let i=0;i<26;i++){const x=1+Math.random()*28,z=shore(SX+x)-.4-Math.random()*4.2;if(Math.abs(x-12.2)<1.5)continue;const g=group(SX+x,z);g.rotation.y=Math.random()*6;
-    if(i%3===0){part(g,'cone',[0xfff1e0,0xffd0c0,0xf0c8a0][i%3],0,.05,0,.14,.1,.12).rotation.x=-1.2}
-    else if(i%3===1){const d=part(g,'cyl',0xb8a890,0,.06,0,.09,.9+Math.random(),.09);d.rotation.z=Math.PI/2;part(g,'cyl',0xa89880,.3,.08,.08,.05,.3,.05).rotation.z=.8}
-    else{for(let k=0;k<3;k++){const s=part(g,'box',0x3a6a3a,k*.08,.02,k*.06,.08,.02,.3);s.rotation.y=k*.6}}}
-  /* dune grass along the top of the beach, sea thrift and lavender in the meadow */
-  const dune=[],thrift=[];for(let i=0;i<70;i++){const x=.5+Math.random()*29,z=shore(SX+x)-4.6-Math.random()*2.4;if(z<19.6&&z>18.6)continue;if(Math.abs(x-12.2)<1)continue;for(let k=0;k<4;k++)dune.push([x+(Math.random()-.5)*.3,.25,z+(Math.random()-.5)*.3,.035,.5+Math.random()*.25,.035,(Math.random()-.5)*.5,0,(Math.random()-.5)*.5,k%2?0xd8c890:0xb8b070])}
-  for(let i=0;i<60;i++){const x=4+Math.random()*26,z=3+Math.random()*13;if(Math.abs(x-16.5)<1.4||NOGRASS.some(r=>SX+x>r[0]-.3&&SX+x<r[1]+.3&&z>r[2]-.3&&z<r[3]+.3))continue;const c=i%2?0xff86ad:0xa98aff;for(let k=0;k<5;k++)thrift.push([x+(Math.random()-.5)*.35,.12,z+(Math.random()-.5)*.35,.09,.09,.09,0,0,0,c])}
-  {const g=group(SX,0);many(g,G.box,dune);many(g,G.ball,thrift)}
+['.............##.....##.##.....###.',
+  '.......###..#.##.##.#######.......',
+  '....####.##############.####.###..',
+  '....################.##.####.###..',
+  '.......#....#.##....#######...#...',
+  '...............................#..',
+  '..........#....#.............###..',
+  '..........#....#.............###..',
+  '.............................#.#..',
+  '.....#.#.....................###..',
+  '###...#..#...................###..',
+  '###......#...................#.#..',
+  '###..##......................###..',
+  '#.......#.............##.....###..',
+  '#.......#..........###.......###..',
+  '...................#......#..###..',
+  '..........................#..###..',
+  '.............................###..',
+  '..............................##..',
+  '..................................',
+  '..................................',
+  '.....................###..........',
+  '.....................###..........',
+  '......................#...........']
+  .forEach((row,z)=>{for(let x=0;x<row.length;x++)if(row[x]==='#')solid[z][SX+x]=true});
+for(let x=SX+27;x<=SX+28;x++)for(let z=1;z<=3;z++)solid[z][x]=false; /* through the stone arch */
+for(let x=SX+27;x<=SX+29;x++)for(let z=11;z<=13;z++)solid[z][x]=true;
+NOGRASS.push([SX-14,SX+48,-14,30]);
+{const dwood=0x6b4430,lwood=0xb98a58,sol=(x0,x1,z0,z1)=>{for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)solid[z][SX+x]=true};
   /* a signpost at the edge of the beach */
   {const g=group(SX+5.2,18.1);part(g,'cyl',dwood,0,.75,0,.1,1.5,.1);const b=new T.Group();b.position.y=1.3;g.add(b);part(b,'box',lwood,.25,0,0,.95,.3,.06);part(b,'cone',lwood,.82,0,0,.3,.22,.06).rotation.z=-Math.PI/2;
     const lbl=canvasTex(256,80,(x,w,h)=>{x.fillStyle='#b98a58';x.fillRect(0,0,w,h);x.fillStyle='#3a2414';x.font='bold 40px Georgia,serif';x.textAlign='center';x.fillText('SALTMERE',w/2,54)});
@@ -786,14 +762,14 @@ for(const[x,z]of[[22,24],[23,24],[11,19],[12,19],[27,19]])solid[z][GX+x]=true;
   const run=(ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),n=Math.round(L/.9),ang=-Math.atan2(bz-az,bx-ax);
     for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;posts.push([x,.28,z,.16,.6,.16,0,gr(),0,0x8a5a33]);posts.push([x,.6,z,.2,.07,.2,0,0,0,0xb98552])
       if(i<n)for(const y of[.22,.44])rails.push([x+(bx-ax)/n/2,y,z+(bz-az)/n/2,L/n,.08,.07,0,ang,0,0xa8743f])}};
-  run(SX+3.4,2.4,SX+3.4,18.2);run(SX+3.4,20.8,SX+3.4,shore(SX+3.4)-1);run(SX+3.4,2.4,SX+22.6,2.4);run(SX+25.4,2.4,SX+29.4,2.4);
+  run(SX+3.4,2.4,SX+3.4,18.2);run(SX+3.4,20.8,SX+3.4,shore(SX+3.4)-1);
   run(OX+3.4,2.4,OX+29.6,2.4);run(OX+3.4,2.4,OX+3.4,26.6);run(OX+29.6,2.4,OX+29.6,26.6);run(OX+3.4,26.6,OX+15.2,26.6);run(OX+17.8,26.6,OX+29.6,26.6);
   many(scene,G.box,posts.concat(rails))}
 /* gateways over the only way up (and back down) */
 function gate(x,z){const g=group(x,z);for(const s of[-1.3,1.3]){part(g,'box',0x9f9a90,s,.15,0,.55,.3,.55);part(g,'cyl',0x7d5034,s,1.1,0,.3,1.9,.3);
     part(g,'box',0x2c3440,s*.78,1.55,0,.05,.2,.05);const l=mesh(g,G.box,glow,s*.78,1.35,0);l.scale.set(.18,.22,.18);part(g,'cone',0x2c3440,s*.78,1.52,0,.3,.13,.3)}
   part(g,'box',0x6b4430,0,2.05,0,3.2,.22,.3);part(g,'box',0x8a5a36,0,2.3,0,2.6,.16,.26);part(g,'box',0xfff0d0,0,1.82,0,.9,.28,.1);part(g,'cone',0xffc83d,0,2.55,0,.3,.36,.3);return g}
-gate(OX+16.5,26);gate(SX+3.3,19.5).rotation.y=Math.PI/2;gate(GX+17,26.9);gate(SX+24,1.2);
+gate(OX+16.5,26);gate(SX+3.3,19.5).rotation.y=Math.PI/2;gate(GX+17,26.9);
 
 /* sea rocks, headlands and a moored rowboat */
 for(const ex of[.6,48.4])for(let i=0;i<14;i++){const x=ex+(gr()-.5)*2.4,z=shore(ex)-1.6+i*.28+(gr()-.5),k=1.5-i*.06;stone(x,.08-i*.02,z,k,k*.9,k,'sea')}
@@ -1757,7 +1733,7 @@ function enemy(x,z,type){const g=group(x,z),big=type==='boss',body=new T.Group()
 
 
 enemy(OX+23,9,'crab');enemy(OX+6,6,'blob');
-enemy(SX+9,11,'crab');enemy(SX+12,17,'blob');enemy(SX+21,12,'crab');enemy(SX+24,19,'blob');enemy(SX+20,7,'blob');
+enemy(SX+11,12,'crab');enemy(SX+12,17,'blob');enemy(SX+21,11,'crab');enemy(SX+25,18,'blob');enemy(SX+20,7,'blob');
 
 const items=[];
 function drop(x,z,type){const g=group(x,z,.4);
@@ -2061,7 +2037,7 @@ $('go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioConte
 /* ---------- movement ---------- */
 const LOGX=OX+12.5;function onLog(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>13.9&&z<16.05&&x>LOGX-1.2&&x<LOGX+1.2}
 function onLogTop(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>12.75&&z<16.15&&Math.abs(x-LOGX)<.32}
-function blocked(x,z,r){if(S.inside)return insideBlocked(x,z,r);if(onLog(x,z)&&Math.abs(x-LOGX)>.24)return true;if(S.echo&&!S.dun){const e=echoCell(x,z,r);if(e!==null)return e}if(!S.room&&!S.dun){const f=floorBlk(x,z,r);if(f!==null)return f}if(S.room)return roomBlocked(x,z,r);if(S.dun)return dunBlocked(x,z,r);if(seaX(x)&&z+r>shore(x)-.12)return true;for(const[i,j]of[[r,r],[-r,r],[r,-r],[-r,-r]]){const tx=Math.round(x+i),tz=Math.round(z+j);if(!solid[tz]||solid[tz][tx]!==false)return true}return false}
+function blocked(x,z,r){if(S.inside)return insideBlocked(x,z,r);if(!S.room&&!S.dun&&!S.echo&&x>SX+11.8&&x<SX+13.2&&z>21&&z<28.2)return false;if(onLog(x,z)&&Math.abs(x-LOGX)>.24)return true;if(S.echo&&!S.dun){const e=echoCell(x,z,r);if(e!==null)return e}if(!S.room&&!S.dun){const f=floorBlk(x,z,r);if(f!==null)return f}if(S.room)return roomBlocked(x,z,r);if(S.dun)return dunBlocked(x,z,r);if(seaX(x)&&z+r>shore(x)-.12)return true;for(const[i,j]of[[r,r],[-r,r],[r,-r],[-r,-r]]){const tx=Math.round(x+i),tz=Math.round(z+j);if(!solid[tz]||solid[tz][tx]!==false)return true}return false}
 function slide(o,dx,dz,r){if(!blocked(o.x+dx,o.z,r))o.x+=dx;if(!blocked(o.x,o.z+dz,r))o.z+=dz}
 function hurt(from){if(S.inv>0)return;buzz(40);
   if(S.guard>.6){const gx=from.x-hero.position.x,gz=from.z-hero.position.z,gd=Math.hypot(gx,gz)||1;if((gx*Math.sin(S.face)+gz*Math.cos(S.face))/gd>(S.rim?-.3:.1)){S.inv=.35;sfx('clang',.8);spark(hero.position.x+gx/gd*.6,hero.position.z+gz/gd*.6,0xffe9a6);atk.shake=.1;for(let i=0;i<4;i++)slide(hero.position,-gx/gd*.12,-gz/gd*.12,.28);return}}
@@ -2077,7 +2053,7 @@ function hurt(from){if(S.inv>0)return;buzz(40);
 function areaName(t){const b=$('banner');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
 let travelling=false;
 function travel(dest){travelling=true;$('fade').style.opacity=1;beep(440,.35,'triangle',1.6);
-  setTimeout(()=>{const P_={woods:[OX+16.5,24.2,Math.PI,'Whisperwood'],north:[16.5,3.6,0,'Lantern Village'],shore:[SX+4.8,19.5,Math.PI/2,'Saltmere Shore'],east:[46.6,19.5,-Math.PI/2,'Lantern Village'],grey:[GX+17,25.6,Math.PI,'Greyhaven'],cinder:[QX+9.2,shore(QX+9.2)-3.2,Math.PI,'Cinderreach'],tide:[1509.2,shore(1509.2)-3.2,Math.PI,'Tidecrest'],scorch:[1973,14.8,-Math.PI/2,'The Lava Tunnel'],cinderW:[QX+4.2,10.5,Math.PI/2,'Cinderreach'],shoreBoat:[SX+12.2,shore(SX+12.2)-3.2,Math.PI,'Saltmere Shore'],shoreN:[SX+24,3.9,0,'Saltmere Shore']}[dest];
+  setTimeout(()=>{const P_={woods:[OX+16.5,24.2,Math.PI,'Whisperwood'],north:[16.5,3.6,0,'Lantern Village'],shore:[SX+4.8,19.5,Math.PI/2,'Saltmere Shore'],east:[46.6,19.5,-Math.PI/2,'Lantern Village'],grey:[GX+17,25.6,Math.PI,'Greyhaven'],cinder:[QX+9.2,shore(QX+9.2)-3.2,Math.PI,'Cinderreach'],tide:[1509.2,shore(1509.2)-3.2,Math.PI,'Tidecrest'],scorch:[1973,14.8,-Math.PI/2,'The Lava Tunnel'],cinderW:[QX+4.2,10.5,Math.PI/2,'Cinderreach'],shoreBoat:[SX+12.2,shore(SX+12.2)-3.2,Math.PI,'Saltmere Shore'],shoreN:[SX+27.8,4.8,0,'Saltmere Shore']}[dest];
     hero.position.set(P_[0],0,P_[1]);S.face=P_[2];atk.m=null;camAt.copy(hero.position);closeTalk();areaName(P_[3]);hud();
     if(dest==='woods'&&!S.fk1&&S.prologueDone&&!S.act2){S.fk1=true;flickerSay('Flicker [calm]: These woods feel old. The shard is somewhere north of here. I can hear it humming, like a song I almost remember.')}
     if(dest==='cinder'&&!S.fk5){S.fk5=true;setTimeout(()=>{if(S.playing&&!S.cut&&$('talk').hidden)say('Rhea [calm]: I’ll wait here on the beach. Emberfall lies east, past the lava. Mind your feet.','Flicker [shock]: It’s so hot! The ground is breathing, Pip.')},900)}
@@ -2160,7 +2136,7 @@ function frame(now){
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
   if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz>2.55&&Math.abs(lx)<.6)S.exitRoom=true}
   sea.uT.value=time;bushT.value=time;waterT.value+=dt*(RTX.on?RTX.water:1);boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
-  if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<.6&&Math.abs(hx-(SX+24))<1.6)travel('grey')}}
+  if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<2&&Math.abs(hx-(SX+27.8))<1.2)travel('grey')}}
   leaves.forEach((m,i)=>{m.visible=camAt.x>60&&camAt.x<150;if(!m.visible)return;const k=(time*.12+i*.137)%1;m.position.set(camAt.x+((i*7.31)%18)-9+Math.sin(time+i)*.6,4*(1-k),camAt.z+((i*3.77)%14)-8);m.rotation.set(time*2+i,time+i,time*1.5)});
   if(run){
     let x=stick.x+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0);
@@ -3611,18 +3587,18 @@ function doRoll(){if(!S.roll||!S.playing||S.cut||S.room||S.rollT>0||S.rollCool>0
 /* ---- overworld: mist-web and cracked wall at the shore ---- */
 const webG=group(SX+16.5,20.5);{for(let i=-3;i<=3;i++){const v=part(webG,'cyl',0x2a1a44,i*.95,.5,(i%2)*.15,.16,1.1,.16);v.rotation.z=(i%2?.3:-.3);part(webG,'ball',0x5a3a8a,i*.95,1.0,0,.4,.3,.4);part(webG,'ball',0xc9a0ff,i*.95+.1,.55,.1,.14,.14,.14)}
   part(webG,'box',0x2a1a44,0,.18,0,6.6,.3,.5)}
-webG.rotation.y=Math.PI/2;webG.scale.x=1.38;
-const wallG=group(SX+26.95,15);{const r=mesh(wallG,G.lo,0x8f8b84,0,.6,0);r.scale.set(1.1,1.2,1.5);r.material=r.material.clone();r.material.flatShading=true;for(const[y,z,rz]of[[.75,-.25,.5],[.5,.25,-.5],[.95,.05,.1]]){const c=part(wallG,'box',0x1c1a18,-.55,y,z,.04,.42,.05);c.rotation.x=rz}}
-S.webOn=true;S.wallOn=true;
+webG.visible=false;
+const wallG=group(SX+26.95,12);{const r=mesh(wallG,G.lo,0x8f8b84,0,.6,0);r.scale.set(1.1,1.2,1.5);r.material=r.material.clone();r.material.flatShading=true;for(const[y,z,rz]of[[.75,-.25,.5],[.5,.25,-.5],[.95,.05,.1]]){const c=part(wallG,'box',0x1c1a18,-.55,y,z,.04,.42,.05);c.rotation.x=rz}}
+S.webOn=false;S.wallOn=true;
 const mouthLight=group(23,23.9);
-function setWebCells(on){for(let z=16;z<=25;z++)for(const x of[SX+16,SX+17])if(land[z]&&land[z][x])solid[z][x]=on}function setWallCells(on){}
-setWebCells(true);setWallCells(true);
+function setWebCells(){}function setWallCells(on){}
+setWallCells(true);
 let bombs=[];
 function worldAct3(){if(!S.act3)return false;const hx=hero.position.x,hz=hero.position.z,near=(x,z,r)=>Math.hypot(hx-x,hz-z)<r;
-  if(S.slideOn&&hx>=SX-14&&hx<GX-14&&near(SX+24,3.6,2.4)){if(S.bombs<1){say('Fresh rocks block the old cliff road north. A bomb would shift them.');return true}placeBomb(true);return true}
+  if(S.slideOn&&hx>=SX-14&&hx<GX-14&&near(SX+27.8,4.4,2.4)){if(S.bombs<1){say('Fresh rocks block the old cliff road north. A bomb would shift them.');return true}placeBomb(true);return true}
   if(S.webOn&&hx>=SX-14&&Math.abs(hx-(SX+16.5))<2.6&&hz>15.5){if(!S.lantern){say('A curtain of black mist-web.');return true}
     S.webOn=false;setWebCells(false);sfx('hit',.6);for(let i=0;i<4;i++)burst(SX+16.5,16.5+i*2.3,0xff9a3d,12);tween(.8,k=>{webG.scale.y=Math.max(.001,1-k);webG.position.y=-.5*k}).then(()=>{webG.visible=false});banner('The web burns away');hud();return true}
-  if(!S.webOn&&S.wallOn&&hx>=SX-14&&near(SX+26.1,15,2.4)){if(S.bombs<1){say('A cracked boulder blocks the tunnel steps. Cold air breathes out around it. You would need a bomb.');return true}
+  if(!S.webOn&&S.wallOn&&hx>=SX-14&&near(SX+26.1,12,2.4)){if(S.bombs<1){say('A cracked boulder blocks the tunnel steps. Cold air breathes out around it. You would need a bomb.');return true}
     placeBomb(true);return true}
   return false}
 function bombTick(dt){for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.t-=dt;b.m.scale.setScalar((b.base||.28)*(1+Math.sin(b.t*30)*.1));if(b.m.userData.sp)b.m.userData.sp.scale.setScalar(.05+Math.random()*.06);if(b.t>0)continue;
@@ -3631,13 +3607,13 @@ function bombTick(dt){for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.t-=d
   for(const e of enemies){if(!e.dead&&Math.hypot(e.g.position.x-p.x,e.g.position.z-p.z)<2){e.hp-=2;e.hurt=.3}}
   volcArea(p.x,p.z,2,2,'bomb');
   if(S.dun===4)fortBomb(p);else if(S.dun===6)twBomb(p);else if(!S.dun)cinderBomb(p);
-  if(S.slideOn&&Math.hypot(p.x-(SX+24),p.z-2.6)<2.9){setSlide(false);S.dirty=true;burst(SX+24,1.8,0x8a8478,30);banner('The rockslide crumbles');hud();flickerSay('Flicker [smirk]: A road north! Tomas said refugees from Corrin built a town up there. Greyhaven.')}
-  if(S.wallOn&&Math.hypot(p.x-(SX+26.95),p.z-15)<2.6){S.wallOn=false;setWallCells(false);wallG.visible=false;burst(SX+26.95,15,0x8f8b84,30);banner('The boulder shatters');S.goalText='';hud()}}}
+  if(S.slideOn&&Math.hypot(p.x-(SX+27.8),p.z-3.4)<2.9){setSlide(false);S.dirty=true;burst(SX+27.8,2.6,0x8a8478,30);banner('The rockslide crumbles');hud();flickerSay('Flicker [smirk]: A road north! Tomas said refugees from Corrin built a town up there. Greyhaven.')}
+  if(S.wallOn&&Math.hypot(p.x-(SX+26.95),p.z-12)<2.6){S.wallOn=false;setWallCells(false);wallG.visible=false;burst(SX+26.95,12,0x8f8b84,30);banner('The boulder shatters');S.goalText='';hud()}}}
 /* ---------- the Brine Tunnels ---------- */
 async function enterCoral(){S.cut=true;fade(1);await wait(.5);
   S.dun=3;cor.visible=true;mood('coral');hero.position.set(CK+20,0,28.6);S.face=Math.PI;camAt.set(CK+20,0,26.5);lampLight.color.set(0xb9f0ff);lampLight.distance=14;playTheme(null);fade(0);banner('The Brine Tunnels');hud();await wait(.7);S.cut=false}
 async function exitCoral(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,15);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function openCells(cells){for(const[x,z]of cells)gk[z][x]='.'}
 function coralGoal(){return ori.st==='dead'?(S.fins?'Leave by the tunnel steps at the south end.':'Open the chest that rose from the shallows.'):ori.started?'Face a sail post and fire the Tide Hook to drop her sails, then strike while she is tangled.':!S.hook?(S.tideLow?'Cross the drained causeway and open the chest in the hook room.':'Find the tide lever in the west alcove.'):!S.bossKeyK?(S.eqA==='hook'||S.eqB==='hook'?'Face a ringed post across the chasm and use the Tide Hook, then open the far chest.':'Put the Tide Hook on a button (bag, top left), then use it on a ringed post to cross the chasm.'):'Open the boss door in the great hall.'}
 async function hookTo(p){S.cut=true;sfx('slash0',.7);const x0=hero.position.x,z0=hero.position.z,x1=CK+p.to[0],z1=p.to[1],len=Math.hypot(x1-x0,z1-z0);
@@ -3703,7 +3679,7 @@ async function oriDefeated(){const b=ori,v=b.v,p=v.g.position;b.st='dead';clearO
   S.pageT=true;hud();
   endAct('Act III complete','Oriel is gone, the Tide Shard is yours, and Tomas’s page says Elen chose the light. Mira is being held in the Hollow Hand Fortress on the north cliffs; the broken stair is the way. The Fortress is Act IV, still to come.','Continue',()=>{kFins.g.visible=true;S.goalText='';hud()})}
 async function oriExit(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,15);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function coralRespawn(){if(ori.st!=='off'&&ori.st!=='dead'){oriReset();hero.position.set(CK+17,0,12.5);ori.v.g.position.set(CK+17,.4,4.6)}else hero.position.set(CK+20,0,28.6)}
 function coralTick(dt,time){
   S.rollCool=Math.max(0,S.rollCool-dt);
@@ -4135,7 +4111,7 @@ function insideBlocked(x,z,r){const b=S.inside,lx=x-b.x0,lz=z-b.z0;if(lx<-b.hw+r
 function doorAct(){const hx=hero.position.x,hz=hero.position.z;
   if(S.act2&&Math.hypot(hx-21,hz-20)<1.2){enterCel();return true}
   if(S.prologueDone&&hx>100&&hx<150&&Math.hypot(hx-(OX+22.5),hz-3.9)<1.5){enterDun();return true}
-  if(S.act3&&!S.wallOn&&hx>=SX-14&&Math.hypot(hx-(SX+26.1),hz-15)<1.4){enterCoral();return true}
+  if(S.act3&&!S.wallOn&&hx>=SX-14&&Math.hypot(hx-(SX+26.1),hz-12)<1.4){enterCoral();return true}
   for(const b of INSIDE)if(Math.hypot(hx-b.door[0],hz-(b.door[1]+.6))<1.0){enterInside(b);return true}
   if(Math.hypot(hx-40.2,hz-17.6)<1.5){const st=vStage();say(...[null,['NOTICE: The festival is cancelled. Anyone who sees Hollow Hand soldiers, tell Garrick or Tomas.','NOTICE: Bring your Motes to Marn’s Store and Brannoc’s Smithy, now open on the market square.'],
     ['NOTICE: The Hollow Hand’s Captain Vorn is gone from Whisperwood. Well done, whoever you are.','NOTICE: Keep children away from the hatch behind Garrick’s house.'],
@@ -4194,13 +4170,13 @@ function ctxLabel(){if(!S.playing||S.cut||S.menu||D.choice||!$('talk').hidden||S
   for(const b of INSIDE)if(n(b.door[0],b.door[1]+.6,1.0))return 'Enter';
   if(S.act2&&n(21,20,1.2))return 'Enter';
   if(S.prologueDone&&hx>100&&hx<150&&n(OX+22.5,3.9,1.5))return 'Enter';
-  if(S.act3&&!S.wallOn&&hx>=SX-14&&n(SX+26.1,15,1.4))return 'Enter';
+  if(S.act3&&!S.wallOn&&hx>=SX-14&&n(SX+26.1,12,1.4))return 'Enter';
   if(S.act3&&S.webOn&&S.lantern&&hx>=SX-14&&Math.abs(hx-(SX+16.5))<2.6&&hz>15.5)return 'Burn';
-  if(S.act3&&!S.webOn&&S.wallOn&&S.bombs>0&&hx>=SX-14&&n(SX+26.1,15,2.4))return 'Bomb';
+  if(S.act3&&!S.webOn&&S.wallOn&&S.bombs>0&&hx>=SX-14&&n(SX+26.1,12,2.4))return 'Bomb';
   if(n(40.2,17.6,1.5))return 'Read';
   if(hx>100&&hx<150&&woodsLabel(hx,hz))return woodsLabel(hx,hz);
   {const gl=greyLabel(hx,hz)||cinderLabel(hx,hz)||tideLabel(hx,hz)||scorchLabel(hx,hz);if(gl)return gl}
-  if(S.act3&&S.slideOn&&S.bombs>0&&hx>=SX-14&&hx<GX-14&&n(SX+24,3.6,2.4))return 'Bomb';
+  if(S.act3&&S.slideOn&&S.bombs>0&&hx>=SX-14&&hx<GX-14&&n(SX+27.8,4.4,2.4))return 'Bomb';
   if(!chest.open&&n(chest.x,chest.z,1.6))return 'Open';
   const near=a=>a&&a.g.visible&&n(a.g.position.x,a.g.position.z,1.7);
   if((S.festNPCs||[]).some(f=>near(f.a))||VILLAGERS.some(v=>near(v.a))||(S.prologueDone&&n(npc.position.x,npc.position.z,1.7)))return 'Talk';
@@ -4425,7 +4401,7 @@ const MEM=[{id:'mem1',x:18.9,z:22.3,ghosts:gV,lines:['Twenty years ago. The Lant
   for(const s of[-1,1]){const e=new T.Mesh(G.dot,basic(0xff5a7a));e.scale.setScalar(.12);e.position.set(s*.16,1.05,.4);w.add(e)}w.visible=false;scene.add(w);ECHO.wisp=w;dressFoe({g:w},w,'wisp')}
 /* echo collision: old bridge and pier are solid ground there; Bram's planks are not there yet */
 function echoCell(x,z,r){const inside=(x0,x1,z0,z1)=>x-r>=x0&&x+r<=x1&&z-r>=z0&&z+r<=z1,touch=(x0,x1,z0,z1)=>x+r>x0&&x-r<x1&&z+r>z0&&z-r<z1;
-  if(inside(bx+.5,bx+2.5,12.6,16.8))return false;if(inside(SX+11.5,SX+13.5,21.5,29.2))return false;if(S.webOn&&inside(SX+15.4,SX+17.6,15.6,25.2))return false;
+  if(inside(bx+.5,bx+2.5,12.6,16.8))return false;if(inside(SX+11.5,SX+13.5,21.5,29.2))return false;
   if(S.treeDown&&touch(OX+11.6,OX+13.4,13.4,16.1))return true;return null}
 const canvasEl=renderer.domElement;
 function setEcho(on,from){S.echo=on;ECHO.from=from||ECHO.from;ECHO.t=ECHO.max;
@@ -4468,10 +4444,10 @@ Object.assign(CH,{Ilse:{skin:'#e8c09a',hair:'#3a4a5a',eye:'#3b4a5c',bg:'#2f4a5a'
   Rhea:{skin:'#d8a882',hair:'#2a3a4a',eye:'#3a5a6a',bg:'#2f5a6a',k:'girl',voice:500,bow:false,dress:'#2f6c88'},Osk:{skin:'#e8bd94',hair:'#d9b26a',eye:'#3a5a7a',bg:'#3a4a5a',k:'boy',voice:720}});
 /* the rockslide on the cliff road north of Saltmere Shore */
 const rockSlide=new T.Group();scene.add(rockSlide);
-for(const[x,z,k]of[[-1,1.6,1.1],[0,2.2,1.3],[1,1.5,1.0],[-.4,.6,.9],[.7,.7,1.0],[0,1.2,.8]]){const r=mesh(rockSlide,G.lo,0x8a8478,SX+24+x,k*.45,z);r.scale.set(k,k*.85,k)}
+for(const[x,z,k]of[[-1,1.6,1.1],[0,2.2,1.3],[1,1.5,1.0],[-.4,.6,.9],[.7,.7,1.0],[0,1.2,.8]]){const r=mesh(rockSlide,G.lo,0x8a8478,SX+27.8+x*.7,k*.45,z+1.6);r.scale.set(k,k*.85,k)}
 TERR.push({x0:GX+4.6,z0:3,x1:GX+33.4,z1:12.6,h:GHT,ez:x=>shelfEdge(x-GX)});
 STAIR.push({x0:GX+11,z0:11.4,x1:GX+12.8,z1:14.6,ax:'z',a0:14.6,a1:11.4,h0:0,h1:GHT},{x0:GX+26,z0:11.4,x1:GX+27.8,z1:14.6,ax:'z',a0:14.6,a1:11.4,h0:0,h1:GHT});
-function setSlide(on){S.slideOn=on;rockSlide.visible=on;for(let z=0;z<=2;z++)for(let x=SX+23;x<=SX+25;x++)if(solid[z])solid[z][x]=on}
+function setSlide(on){S.slideOn=on;rockSlide.visible=on;for(let z=0;z<=3;z++)for(let x=SX+27;x<=SX+28;x++)if(solid[z])solid[z][x]=on}
 if(S.slideOn===undefined)S.slideOn=true;setSlide(S.slideOn);
 /* the Anchor & Edge, Torv's shop */
 const anchor=mkInterior(3,{name:'The Anchor & Edge',door:[GX+9,19.25],floor:0x6a5a4a,wall:0x9a9ea3,trim:0x2f6c88,rug:0x2f6c88,
@@ -4921,7 +4897,7 @@ function rowboatModel(g){const L=2.1,B=.52,f=hullShape(L,B,.42,-.08,.55),paint={
 function boatTick(time){for(const b of BOATS){if(!b.g.visible&&!(b.g.parent&&b.g.parent.visible))continue;const w=Math.sin(time*1.7+b.ph);b.sail.scale.x=1+w*.12;b.jib.scale.x=1+Math.sin(time*1.9+b.ph+1)*.15;
   b.flag.rotation.y=Math.sin(time*3+b.ph)*.35;b.flag.children[0].rotation.y=Math.sin(time*6+b.ph)*.2}}
 
-const cBoat=boatModel(QX+9.6,shore(QX+9.6)+1.2,0),sBoat=boatModel(SX+12,shore(SX+12)+1.3,.1);
+const cBoat=boatModel(QX+9.6,shore(QX+9.6)+1.2,0),sBoat=boatModel(SX+12,shore(SX+12)+1.3,.1);sBoat.clear();
 {const g=group(QX+8,shore(QX+8)-.6,.12);for(let i=0;i<6;i++)part(g,'box',[0x8a5a36,0x7d5034][i%2],0,0,i*.42,1.2,.08,.38);for(const s of[-.6,.6])for(let i=0;i<3;i++)part(g,'cyl',0x5a3a22,s,-.3,i*1.0,.08,.8,.08)}
 /* the Echo shrine: five black stones and a cold blue flame */
 const cShrine=group(QX+6,6);{for(let i=0;i<5;i++){const a=i*1.256;part(cShrine,'box',0x2a2428,Math.sin(a)*1.6,.7,Math.cos(a)*1.6,.45,1.4+(i%2)*.4,.35).rotation.y=a}
@@ -6880,12 +6856,13 @@ const AGULLS=[];for(let i=0;i<6;i++){const g=new T.Group();scene.add(g);g.visibl
   g.traverse(m=>{m.castShadow=false});AGULLS.push({g,wings,o:i*1.9,r:5+i%3*2})}
 const coastal=()=>!S.dun&&!S.inside&&!S.room&&!S.echo&&(hero.position.x<GX-14||(hero.position.x>=TX-10&&hero.position.x<TX+90));
 /* the village model: static parts merged by material (few draw calls); the chest lid, hatch, bell and lighthouse stay live */
-function villageMerge(list){const P=[],N=[],U=[],I=[];let base=0;const v=new T.Vector3(),n=new T.Matrix3();
+function villageMerge(list){const P=[],N=[],U=[],I=[],C=[];let base=0;const v=new T.Vector3(),n=new T.Matrix3();
   for(const m of list){const g=m.geometry,p=g.attributes.position,nr=g.attributes.normal,uv=g.attributes.uv,sc=nr&&nr.normalized?1/127:1,flip=m.matrixWorld.determinant()<0;n.getNormalMatrix(m.matrixWorld);
     for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);P.push(v.x,v.y,v.z);
-      v.set(nr.getX(i)*sc,nr.getY(i)*sc,nr.getZ(i)*sc).applyMatrix3(n).normalize();N.push(v.x,v.y,v.z);U.push(uv?uv.getX(i):0,uv?uv.getY(i):0)}
+      const cl=g.attributes.color;if(cl)C.push(cl.getX(i),cl.getY(i),cl.getZ(i));v.set(nr.getX(i)*sc,nr.getY(i)*sc,nr.getZ(i)*sc).applyMatrix3(n).normalize();N.push(v.x,v.y,v.z);U.push(uv?uv.getX(i):0,uv?uv.getY(i):0)}
     const ix=g.index,c=ix?ix.count:p.count;for(let i=0;i<c;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,d=ix?ix.getX(i+2):i+2;I.push(base+a,base+(flip?d:b),base+(flip?b:d))}base+=p.count}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));
+  if(C.length)g.setAttribute('color',new T.Float32BufferAttribute(C,3));
   g.setIndex(new T.BufferAttribute(new Uint32Array(I),1));g.computeBoundingSphere();return g}
 /* split a merged block into map squares that share its vertices, so squares off screen are not drawn */
 function villageChunks(g,cell=18){const I=g.index.array,P=g.attributes.position;if(I.length<18000)return[g];const by=new Map();
@@ -6965,6 +6942,23 @@ function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.g
 {const note=document.createElement('div');note.style.cssText='position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;font:700 14px sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:10px';note.textContent='Loading Lantern Village…';document.body.appendChild(note);
   const fail=e=>{console.warn('models/village.glb not loaded:',e);note.textContent='The village model did not load. Check your connection and reload.'};
   if(T.GLTFLoader)loadGLB('models/village.glb',g=>{try{villageInstall(g);note.remove()}catch(e){fail(e)}},fail);else fail('no loader')}
+
+/* Saltmere Shore: the Blender model, placed at SX, static parts merged like the village */
+function saltmereInstall(gltf){const root=gltf.scene,done=new Set();
+  root.traverse(o=>{const m=o.material;if(!m)return;
+    const c=o.geometry.attributes.color;if(c&&!done.has(o.geometry)){done.add(o.geometry);const a=new Float32Array(c.count*3),t=new T.Color();
+      for(let i=0;i<c.count;i++){t.setRGB(c.getX(i),c.getY(i),c.getZ(i)).convertLinearToSRGB();a.set([t.r,t.g,t.b],i*3)}o.geometry.setAttribute('color',new T.BufferAttribute(a,3))}
+    if(done.has(m))return;done.add(m);
+    for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())}
+    m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);m.needsUpdate=true});
+  for(const o of[...root.children])if(/^BL_(Sign|Mark)|^(SEA_|BG_Sea)/.test(o.name))root.remove(o); /* the game has its own sea and signpost */
+  root.position.set(SX,0,0);root.updateMatrixWorld(true);
+  const hub=root.getObjectByName('HERO_Pump_Rotor');if(hub){scene.attach(hub);SALTW.hub=hub}
+  const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
+  for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);
+    mesh_.castShadow=!mt.transparent&&!/ground|^blade|^stone/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
+  window.__saltmere=true}
+if(T.GLTFLoader)loadGLB('models/saltmere.glb',g=>{try{saltmereInstall(g)}catch(e){console.warn('models/saltmere.glb failed:',e)}});
 
 function ambientTick(dt,time){if(BELL.g){BELL.g.rotation.z=Math.sin(time*.9)*.07;BELL.g.rotation.x=Math.sin(time*.63)*.03}if(BELL.vane)BELL.vane.rotation.y=Math.sin(time*.15)*1.2+time*.02;if(WELLX.bucket)WELLX.bucket.rotation.z=Math.sin(time*1.1)*.05;if(PIPHOME.chime)PIPHOME.chime.forEach((c,i)=>{c.rotation.z=Math.sin(time*2.3+i*1.3)*.25;c.rotation.x=Math.sin(time*1.7+i)*.15});if(S.room&&ROOMX.dust)ROOMX.dust.forEach(q=>{q.d.position.set(-.6+Math.sin(time*.3+q.o)*.6,.4+((time*.08+q.o*.13)%1)*2.2,-1.9+Math.cos(time*.25+q.o)*.8)});if(SALTW.hub)SALTW.hub.rotation.z-=dt*1.6;const on=coastal()&&!(S.act5done&&!S.act6done);AGULLS.forEach((q,i)=>{q.g.visible=on;if(!on){q.init=false;return}
     /* each gull flies its own slow path in world space; when it drifts far from the player it re-enters from the edge, so it never tracks the camera */
@@ -7289,7 +7283,7 @@ function restoreWorld(d){const w=d.world||{};
   if(S.celDoorK){gc[16][38]=gc[16][39]='.';doorK.position.y=-2.5}
   if(S.cellDone){ward.st='dead';ward.started=true;ward.v.g.visible=false}
   /* the shore and the Brine Tunnels */
-  if(S.webOn===false){setWebCells(false);webG.visible=false}
+  S.webOn=false;webG.visible=false; /* older saves still remember the web */
   if(S.wallOn===false){setWallCells(false);wallG.visible=false}
   if(S.tideLow){leverArm.rotation.z=-.8;openCells([[28,15],[29,15],[28,16],[29,16]]);tideWater.visible=false}
   if(w.kHook){kHook.open=true;kHook.lid.rotation.x=-1.9}
