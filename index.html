@@ -6986,9 +6986,59 @@ let stepT=0;function stepTick(dt){if(!S.moving||!S.playing||S.cut||hero.position
 const CRITTERS=[];
 function mkChicken(x,z){const g=group(x,z);part(g,'ball',0xfff8ee,0,.28,0,.34,.3,.42);part(g,'ball',0xfff8ee,0,.5,.15,.2,.22,.2);part(g,'cone',0xffb030,0,.5,.28,.06,.1,.06).rotation.x=Math.PI/2;part(g,'ball',0xef3b3b,0,.63,.15,.06,.08,.12);
   for(const s of[-1,1]){part(g,'ball',0x1a1a1a,s*.07,.54,.23,.03,.03,.03);part(g,'cyl',0xffb030,s*.07,.08,0,.03,.16,.03)}part(g,'cone',0xf2ece0,0,.36,-.22,.16,.2,.1).rotation.x=-.8;const c={g,kind:'hen',home:[x,z],t:0,dx:0,dz:0,hop:0};CRITTERS.push(c);if(MDL.on)henModel(c);return g}
+/* a feathered hen built over the model's skeleton, so its idle, walk, peck and flap still drive it */
+const HENS=[[0xa4531d,0xc97a31,0x83390f,0x2e1b12,0xe39b38],[0xeeeade,0xfffaf0,0xddd5c2,0xcfc6b2,0xf8efd6],[0x55545a,0xb9b8b6,0x3e3d44,0x1f1f26,0xd6d3ca],[0xd4903c,0xeab45c,0xb9742c,0x6e3f1c,0xf2c56a]];
+function henGeo(skel,v){const P=[],C=[],J=[],W=[],I=[],bone=re=>Math.max(0,skel.bones.findIndex(b=>re.test(b.name)));
+  const B={body:bone(/^body/i),head:bone(/^head/i),tail:bone(/^tail/i),wl:bone(/wing.?L/i),wr:bone(/wing.?R/i),ll:bone(/leg.?L/i),lr:bone(/leg.?R/i)};
+  let q=1009+v*131;const R=()=>(q=(q*48271)%2147483647)/2147483647,[body,light,wing,tail,hackle]=HENS[v%4].map(h=>new T.Color(h)),
+    red=new T.Color(0xd3261f),horn=new T.Color(0xe6a53a),leg=new T.Color(0xd9962e),claw=new T.Color(0x5a4326),V=(x,y,z)=>new T.Vector3(x,y,z);
+  /* one point: where, what colour, and how two bones share it */
+  const pt=(p,c,a,b,t,speck)=>{const k=1+(R()-.5)*(speck===undefined?.14:speck);P.push(p.x,p.y,p.z);C.push(Math.min(1,c.r*k),Math.min(1,c.g*k),Math.min(1,c.b*k));J.push(a,b===undefined?a:b,0,0);W.push(b===undefined?1:1-t,b===undefined?0:t,0,0);return P.length/3-1};
+  /* a closed skin through a row of rings */
+  const skin=rings=>{for(let i=0;i<rings.length-1;i++){const a=rings[i],b=rings[i+1],n=a.length;for(let j=0;j<n;j++){const k=(j+1)%n;I.push(a[j],a[k],b[j],a[k],b[k],b[j])}}};
+  const tube=(path,rad,col,a,b,t,n=6)=>{const rings=path.map((p,i)=>{const d=path[Math.min(i+1,path.length-1)].clone().sub(path[Math.max(i-1,0)]).normalize(),x=Math.abs(d.x)>.9?V(0,0,1):V(1,0,0),u=d.clone().cross(x).normalize(),w=u.clone().cross(d).normalize();
+      return Array.from({length:n},(_,j)=>{const g=j/n*6.2832;return pt(p.clone().addScaledVector(w,Math.cos(g)*rad[i]).addScaledVector(u,Math.sin(g)*rad[i]),col,a,b,t,.08)})});skin(rings)};
+  const ball=(c,rx,ry,rz,col,a,b,t)=>{const rings=[];for(let i=0;i<=6;i++){const f=i/6*3.1416;rings.push(Array.from({length:10},(_,j)=>{const g=j/10*6.2832;return pt(V(c.x+Math.sin(f)*Math.cos(g)*rx,c.y-Math.cos(f)*ry,c.z+Math.sin(f)*Math.sin(g)*rz),col,a,b,t,.05)}))}skin(rings)};
+  /* a pointed feather with a raised quill, seen from both sides */
+  const feather=(base,dir,side,len,wide,c0,c1,a,b,t)=>{const d=dir.clone().normalize(),sd=side.clone().addScaledVector(d,-side.dot(d)).normalize(),up=sd.clone().cross(d).normalize();if(up.dot(base.clone().sub(V(0,.33,0)))<0)up.negate();
+    const at=(f,s,l)=>base.clone().addScaledVector(d,len*f).addScaledVector(sd,wide*s).addScaledVector(up,l);
+    const q5=[[at(0,0,0),c0],[at(.55,-1,0),c0.clone().lerp(c1,.5)],[at(.5,0,wide*.22),c0.clone().lerp(c1,.3)],[at(.55,1,0),c0.clone().lerp(c1,.5)],[at(1,0,wide*.1),c1]];
+    for(const flip of[0,1]){const id=q5.map(([p,c])=>pt(p,c,a,b,t,.1));for(const[x,y,z]of[[0,1,2],[0,2,3],[1,4,2],[2,4,3]])flip?I.push(id[x],id[z],id[y]):I.push(id[x],id[y],id[z])}};
+  /* body, neck and head in one smooth skin: z, y, half width, half height, how much the head bone owns it */
+  const S=[[-.23,.37,.015,.015,0],[-.18,.345,.085,.085,0],[-.1,.31,.14,.13,0],[0,.29,.158,.148,0],[.08,.305,.14,.142,0],[.135,.35,.102,.112,.08],[.152,.41,.07,.076,.45],[.162,.47,.055,.058,.82],[.17,.52,.062,.064,1],[.2,.545,.058,.06,1],[.236,.538,.04,.04,1],[.254,.533,.012,.012,1]];
+  const ring=(i,g,grow=1)=>{const[z,y,rx,ry]=S[i],a=S[Math.max(i-1,0)],b=S[Math.min(i+1,S.length-1)];let tz=b[0]-a[0],ty=b[1]-a[1];const l=Math.hypot(tz,ty);tz/=l;ty/=l;
+    return{p:V(Math.cos(g)*rx*grow,y+Math.sin(g)*ry*tz*grow,z-Math.sin(g)*ry*ty*grow),fwd:V(0,ty,tz)}};
+  skin(S.map((st,i)=>Array.from({length:20},(_,j)=>{const g=j/20*6.2832,{p}=ring(i,g);let c=i<6?body.clone().lerp(light,Math.max(0,-Math.sin(g))*.7):i<8?hackle.clone():body.clone().lerp(hackle,.7);
+      if(i>=8&&p.z>.185&&p.y>.51&&p.y<.578&&Math.abs(p.x)>.022)c=red;return pt(p,c,B.body,B.head,st[4],.1)})));
+  /* contour feathers lying back along the body, hackles down the neck */
+  for(let i=1;i<=7;i++)for(const half of[0,.5]){const neck=i>=5,n=neck?13:15;for(let j=0;j<n;j++){const g=(j+half+i*.31)/n*6.2832;if(Math.sin(g)<-.75)continue;
+      const a=ring(i,g,1.015),b=ring(i-1,g,1.015);const p=a.p.clone().lerp(b.p,half),dir=b.p.clone().sub(a.p).normalize().add(V(a.p.x,0,0).multiplyScalar(1.1)).add(V(0,neck?-.35:-.12,0));
+      const c=neck?hackle:body.clone().lerp(light,Math.max(0,-Math.sin(g))*.6+R()*.25);
+      feather(p,dir,V(-Math.sin(g),Math.cos(g),0),(neck?.075:.07)+R()*.02,neck?.017:.024,c.clone().multiplyScalar(.82),c.clone().lerp(light,.45),B.body,B.head,S[i][4])}}
+  /* folded wings: small coverts over longer flight feathers */
+  for(const s of[-1,1]){const w=s>0?B.wl:B.wr;
+    for(let row=0;row<3;row++)for(let i=0;i<5;i++){const base=V(s*(.158+(2-row)*.006-i*.008),.385-row*.038-i*.006,.07-i*.038-row*.012),c=row===2?tail.clone().lerp(wing,.55):wing.clone().lerp(body,(2-row)*.35);
+      feather(base,V(-s*.04,-.2,-1),V(0,1,0),.085+row*.022+i*.014,.028-row*.003,c.clone().multiplyScalar(.85),c.clone().lerp(light,.4-row*.12),w)}}
+  /* the tail: long dark sickles standing up in a fan, softer ones at their foot */
+  for(let i=-4;i<=4;i++){const f=i/4;feather(V(f*.045,.35,-.17),V(f*.32,.95-Math.abs(f)*.3,-.72),V(1,0,-f*.3),.22-Math.abs(f)*.05,.036,tail.clone().lerp(wing,.35),tail,B.tail);
+    feather(V(f*.07,.34,-.165),V(f*.4,.42,-.9),V(1,0,0),.13,.036,wing,body,B.tail)}
+  /* comb, wattles, beak, eyes */
+  for(const x of[-.007,.007]){const top=[[.15,.572],[.152,.612],[.168,.596],[.178,.638],[.19,.604],[.208,.632],[.214,.598],[.234,.608],[.23,.566]];
+    const mid=pt(V(x*1.6,.572,.195),red,B.head),ids=top.map(([z,y])=>pt(V(x*.4,y,z),red,B.head,undefined,0,.08));
+    for(let i=0;i<ids.length-1;i++)x>0?I.push(mid,ids[i],ids[i+1]):I.push(mid,ids[i+1],ids[i])}
+  for(const x of[-.017,.017])ball(V(x,.482,.228),.015,.033,.017,red,B.head);
+  tube([V(0,.546,.238),V(0,.544,.275),V(0,.53,.3),V(0,.513,.31)],[.026,.017,.009,.001],horn,B.head,undefined,0,8);
+  tube([V(0,.522,.235),V(0,.517,.268),V(0,.512,.29)],[.017,.01,.002],horn.clone().multiplyScalar(.82),B.head,undefined,0,8);
+  for(const x of[-1,1]){ball(V(x*.053,.55,.21),.012,.015,.015,new T.Color(0xf0a01c),B.head);ball(V(x*.063,.55,.212),.005,.0085,.0085,new T.Color(0x140c08),B.head);ball(V(x*.068,.555,.216),.0022,.0028,.0028,new T.Color(0xffffff),B.head)}
+  /* legs: feathered thighs, scaly shanks, three toes forward and one back */
+  for(const s of[-1,1]){const l=s>0?B.ll:B.lr,x=s*.07;ball(V(s*.078,.205,-.005),.05,.072,.058,body,l,B.body,.45);
+    tube([V(x,.19,-.005),V(x,.1,-.012),V(x,.024,.004)],[.02,.012,.012],leg,l);
+    for(const[dx,dz]of[[-.036,.062],[0,.08],[.036,.062],[0,-.045]])tube([V(x,.022,.004),V(x+dx*.6,.012,.004+dz*.6),V(x+dx,.008,.004+dz),V(x+dx*1.2,.002,.004+dz*1.2)],[.01,.0085,.0065,.001],dz<0||Math.abs(dx)>=0?leg:claw,l,undefined,0,5)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(J,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(W,4));
+  g.setIndex(I);g.computeVertexNormals();return g}
 /* a hen with its own skeleton and its four clips */
 function henModel(c){mdlParse('chicken_animated').then(res=>{const root=res.scene,parts=[];root.traverse(o=>{if(o.isSkinnedMesh)parts.push(o)});
-    const first=parts[0],mesh=new T.SkinnedMesh(mdlJoin(parts.map(o=>mdlColoured(o,'lit'))),mdlLit(true));first.parent.add(mesh);mesh.position.copy(first.position);mesh.quaternion.copy(first.quaternion);mesh.scale.copy(first.scale);
+    const first=parts[0],mesh=new T.SkinnedMesh(henGeo(first.skeleton,CRITTERS.filter(o=>o.kind==='hen').indexOf(c)),mdlLit(true));first.parent.add(mesh);mesh.position.copy(first.position);mesh.quaternion.copy(first.quaternion);mesh.scale.copy(first.scale);
     mesh.bind(first.skeleton,first.bindMatrix);mesh.castShadow=true;mesh.frustumCulled=false;mesh.userData.keep=1;for(const o of parts)o.parent.remove(o);
     const mixer=new T.AnimationMixer(root),act={};for(const a of res.animations){act[a.name]=mixer.clipAction(a);act[a.name].play();act[a.name].setEffectiveWeight(a.name==='idle'?1:0)}
     for(const o of c.g.children)o.visible=false;c.g.add(root);c.m={mixer,act,w:{idle:1,walk:0,peck:0,flap:0}};mixer.update(Math.random()*4)}).catch(e=>console.warn('models/chicken_animated.glb not used:',e))}
