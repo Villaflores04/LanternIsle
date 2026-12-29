@@ -595,11 +595,13 @@ const lampLight=new T.PointLight(0xffd65a,0,18);lampLight.position.set(LH.x,6.4,
 
 /* forest, rocks, borders */
 /* ---------- boundary forests ---------- */
+/* the ground covered by the Whisperwood model */
+const WW=[99.5,133.5,-1.5,65.5],inWW=(x,z)=>x>WW[0]&&x<WW[1]&&z>WW[2]&&z<WW[3];
 function forest(x0,x1,z0,z1,skip,types){
   for(let z=z0;z<z1;z+=1.35)for(let x=x0;x<x1;x+=1.35){const px=x+(gr()-.5)*.8,pz=z+(gr()-.5)*.8;if(skip(px,pz))continue;
     const ty=types[Math.floor(gr()*types.length)],kk=1.05+gr()*.4;if(!(MOBILE&&(forestN++%3===1)))plant(px,pz,ty,kk*(MOBILE?1.12:1),false)}}
 let forestN=0;
-forest(OX-12,OX+46,-12,76,(x,z)=>(x>OX+3.2&&x<OX+29.8&&z>2.2&&z<62.8)||(Math.abs(x-OX-16.5)<1.9&&z>56),MOBILE?['pine','pine2','oakB']:['pine','pine2','oakA','oakB','pine']);
+forest(OX-12,OX+46,-12,76,(x,z)=>(x>OX+3.2&&x<OX+29.8&&z>2.2&&z<62.8)||(Math.abs(x-OX-16.5)<1.9&&z>56)||inWW(x,z),MOBILE?['pine','pine2','oakB']:['pine','pine2','oakA','oakB','pine']);
 
 /* ---------- Saltmere Shore: the beach east of the village, a rock ridge, the mist-web gap and the cave cliff ---------- */
 for(const[x0,x1,z0,z1]of[[SX-14,SX-4.5,-6,30],[SX+38.5,SX+48,-6,30],[SX-14,SX+48,-14,-6],[SX-4.5,SX+38.5,25,30]])terrain(x0,x1,z0,z1,(c,x,z)=>{const lx=x-SX;c.copy(P.g1).lerp(P.g2,smooth(x,z));
@@ -766,13 +768,12 @@ for(const[x,z]of[[22,24],[23,24],[11,19],[12,19],[27,19]])solid[z][GX+x]=true;
     for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;posts.push([x,.28,z,.16,.6,.16,0,gr(),0,0x8a5a33]);posts.push([x,.6,z,.2,.07,.2,0,0,0,0xb98552])
       if(i<n)for(const y of[.22,.44])rails.push([x+(bx-ax)/n/2,y,z+(bz-az)/n/2,L/n,.08,.07,0,ang,0,0xa8743f])}};
   run(SX+3.4,2.4,SX+3.4,18.2);run(SX+3.4,20.8,SX+3.4,shore(SX+3.4)-1);
-  run(OX+3.4,2.4,OX+29.6,2.4);run(OX+3.4,2.4,OX+3.4,62.6);run(OX+29.6,2.4,OX+29.6,62.6);run(OX+3.4,62.6,OX+15.2,62.6);run(OX+17.8,62.6,OX+29.6,62.6);
   many(scene,G.box,posts.concat(rails))}
 /* gateways over the only way up (and back down) */
 function gate(x,z){const g=group(x,z);for(const s of[-1.3,1.3]){part(g,'box',0x9f9a90,s,.15,0,.55,.3,.55);part(g,'cyl',0x7d5034,s,1.1,0,.3,1.9,.3);
     part(g,'box',0x2c3440,s*.78,1.55,0,.05,.2,.05);const l=mesh(g,G.box,glow,s*.78,1.35,0);l.scale.set(.18,.22,.18);part(g,'cone',0x2c3440,s*.78,1.52,0,.3,.13,.3)}
   part(g,'box',0x6b4430,0,2.05,0,3.2,.22,.3);part(g,'box',0x8a5a36,0,2.3,0,2.6,.16,.26);part(g,'box',0xfff0d0,0,1.82,0,.9,.28,.1);part(g,'cone',0xffc83d,0,2.55,0,.3,.36,.3);return g}
-gate(OX+16.5,62);gate(SX+3.3,19.5).rotation.y=Math.PI/2;gate(GX+17,26.9);
+gate(SX+3.3,19.5).rotation.y=Math.PI/2;gate(GX+17,26.9);
 
 /* sea rocks, headlands and a moored rowboat */
 for(const ex of[.6,48.4])for(let i=0;i<14;i++){const x=ex+(gr()-.5)*2.4,z=shore(ex)-1.6+i*.28+(gr()-.5),k=1.5-i*.06;stone(x,.08-i*.02,z,k,k*.9,k,'sea')}
@@ -783,33 +784,10 @@ rowboatModel(boat);boat.rotation.y=.35;
 
 /* ---------- Whisperwood v2 layout: a river across the woods, the hamlet of Fernhollow, the Hand's camp ---------- */
 for(let x=OX+4;x<=OX+29;x++)for(const z of[50,51])solid[z][x]=true;
-/* log cabins: Fernhollow's own building kit (logs, moss roofs, stone chimneys), nothing like Lantern Village's cottages */
-function cabin(cx,cz,roof,flip){for(let i=-1;i<=1;i++)for(let j=0;j<=1;j++)solid[cz+j][cx+i]=true;const g=group(cx,cz+.5);if(flip)g.rotation.y=Math.PI;
-  const W2=2.6,D=1.6,logs=[];
-  for(let r=0;r<6;r++){const y=.14+r*.21,c=r%2?0x8a5a36:0x9a6a40;for(const sz of[-1,1])logs.push([0,y,sz*D/2,W2+.3,.22,.22,0,0,Math.PI/2,c]);for(const sx of[-1,1])logs.push([sx*W2/2,y+.1,0,.22,.22,D+.3,Math.PI/2,0,0,c])}
-  many(g,G.cyl,logs);
-  part(g,'box',0x6b4a30,0,.65,0,W2-.1,1.2,D-.1);
-  for(const s of[-1,1]){const p=part(g,'box',roof,0,1.62,s*.5,W2+.5,.14,1.25);p.rotation.x=s*.62;for(let k=0;k<4;k++)part(g,'ball',0x4f8a3a,-1+k*.66,1.75,s*.42,.3,.12,.24)}
-  part(g,'box',0x5a3a22,0,2.0,0,W2+.55,.12,.16);
-  part(g,'box',0x5a3a22,0,.5,D/2+.06,.62,1.0,.08);part(g,'ball',0xffc83d,.2,.5,D/2+.12,.07,.07,.07);
-  const w=mesh(g,G.box,glow,.9,.8,D/2+.07);w.scale.set(.34,.3,.04);part(g,'box',0x5a3a22,.9,.8,D/2+.09,.4,.04,.03);
-  for(let k=0;k<5;k++)part(g,'box',[0x9f9a90,0x87857f,0xb3afa8][k%3],-W2/2-.05,.3+k*.42,-.2,.42,.4,.42);
-  for(let i=0;i<4;i++){const p=new T.Mesh(G.ball,puffMat.clone());scene.add(p);smoke.push({p,x:cx+(flip?W2/2+.05:-W2/2-.05),y:2.6,z:cz+.5+(flip?.2:-.2),o:i/4})}
-  return g}
-cabin(OX+22,54,0x7a6a3a);cabin(OX+21,58,0x6a7a3a);cabin(OX+11,55,0x7a5a3a);
-/* woodpile, sawhorse, herb planters, a campfire with log seats, a washing line */
-{const g=group(OX+11,58.6);for(let r=0;r<3;r++)for(let k=0;k<4-r;k++){const l=part(g,'cyl',k%2?0x9a6a40:0x8a5a36,-.5+k*.34+r*.17,.16+r*.3,0,.3,1.2,.3);l.rotation.x=Math.PI/2}solid[59][OX+11]=true;
-  const h=group(OX+13.6,57.4);part(h,'box',0x7d5034,0,.45,0,1.2,.1,.18);for(const s of[-1,1])for(const t of[-1,1]){const lg=part(h,'box',0x6b4430,s*.45,.22,t*.12,.08,.5,.08);lg.rotation.x=t*.25}
-  const f=group(OX+13.2,60.4);for(let i=0;i<7;i++){const a=i*.9;part(f,'box',0x9f9a90,Math.cos(a)*.42,.06,Math.sin(a)*.42,.18,.12,.18)}for(const a of[.4,2.1,3.8]){const l=part(f,'cyl',0x5a3a22,Math.cos(a)*.12,.12,Math.sin(a)*.12,.08,.5,.08);l.rotation.z=1.2;l.rotation.y=a}
-  for(const[x,z,r]of[[-1.2,0,0],[1.2,0,0],[0,1.2,Math.PI/2]]){const l=part(f,'cyl',0x8a5a36,x,.18,z,.36,1.0,.36);l.rotation.z=Math.PI/2;l.rotation.y=r}solid[60][OX+13]=true;
-  for(const[x,z]of[[23.5,60.9],[26.5,60.9]]){const p=group(OX+x,z);part(p,'box',0x7d5034,0,.15,0,1.3,.3,.6);for(let k=0;k<5;k++)part(p,'ball',[0x5fb04a,0x8ad06a,0xd9a3ff,0x5fb04a,0xffd23d][k],-.5+k*.25,.38,0,.2,.22,.2);solid[61]&&(solid[61][OX+Math.round(x)]=true)}
-  const wl=group(OX+18.4,60.6);for(const s of[-1,1])part(wl,'cyl',0x6b4430,s*1.1,.8,0,.08,1.6,.08);part(wl,'box',0xddd6c4,0,1.5,0,2.2,.02,.02);for(const[x,c]of[[-.6,0xef5b4c],[0,0x2fa7b8],[.55,0xfff1d2]])part(wl,'box',c,x,1.25,0,.38,.48,.03);
-  /* the Hand's camp in the old standing stones: two tents, a dead fire, crates, a torn banner */
-  const c=group(OX+16,10.5);for(const[x,z,r]of[[-1.6,-1.2,.3],[1.7,-1.0,-.4]]){const t=mesh(c,new T.ConeGeometry(.9,1.3,4),0x3a2f55,x,.65,z);t.rotation.y=r+.785;part(c,'box',0x14101c,x,.3,z+.62,.4,.55,.04)}
-  for(const[x,z]of[[-2.4,1.0],[2.2,1.3],[2.5,.6]])part(c,'box',0x7d5034,x,.25,z,.5,.5,.5);
-  for(let i=0;i<6;i++){const a=i*1.05;part(c,'box',0x6d6a64,Math.cos(a)*.35,.05,.8+Math.sin(a)*.35,.14,.1,.14)}part(c,'ball',0x2a2420,0,.06,.8,.4,.08,.4);
-  part(c,'cyl',0x5a3a22,-.3,.9,2.2,.07,1.8,.07);const ban=part(c,'box',0x5b2a86,.05,1.45,2.2,.7,.6,.03);ban.rotation.z=.12;part(c,'ball',0xc9a0ff,.05,1.5,2.24,.2,.2,.03);
-  /* boot prints of the Hand, from the river crossing to the ruins */
+/* Whisperwood's scenery is models/whisperwood.glb (installed by woodsInstall); the cabins' chimneys still smoke */
+NOGRASS.push(WW);
+for(const[cx,cz]of[[110.1,56],[120.1,59],[123.4,55]])for(let i=0;i<4;i++){const p=new T.Mesh(G.ball,puffMat.clone());scene.add(p);smoke.push({p,x:cx,y:2.9,z:cz,o:i/4})}
+{  /* boot prints of the Hand, from the river crossing to the ruins */
   for(let i=0;i<22;i++){const k=i/21,x=OX+16+(i%2?.15:-.15),z=14.5-9.7*k;const fp=part(scene,'ball',0x2e2416,x,.012,z,.12,.01,.2);fp.rotation.y=-.9;fp.castShadow=false}}
 
 /* ---------- Whisperwood ---------- */
@@ -817,58 +795,17 @@ cabin(OX+22,54,0x7a6a3a);cabin(OX+21,58,0x6a7a3a);cabin(OX+11,55,0x7a5a3a);
 const LOGAT=[[113,40],[110,29],[117,16]];
 const inPuzzle=(x,z,m)=>LOGAT.some(([a,b])=>x>=a-m&&x<a+7+m&&z>=b-m&&z<b+8+m);
 for(const[px,pz]of LOGAT)for(let z=pz-1;z<=pz+8;z++)for(let x=OX+4;x<=OX+29;x++){const edge=z<pz||z>pz+7;
-  if(edge?x===px+3:x>=px&&x<px+7)continue;solid[z][x]=true;plant(x,z,['pine','pine2','oakA','oakB'][(x*3+z)%4],.9+gr()*.2,true)}
-for(let i=0;i<110;i++){const x=OX+5+Math.floor(gr()*24),z=4+Math.floor(gr()*57);
-  if(inPuzzle(x,z,1)||isPath(x,z)||isPath(x+1,z)||isPath(x-1,z)||(z>47&&z<54)||z>53||Math.hypot(x-116,z-10.5)<5.5||Math.hypot(x-111,z-26)<3.6||Math.hypot(x-119,z-5)<2.2||!free(x,z))continue;
-  if(i%4===0){rock(x,z);continue}
-  solid[z][x]=true;plant(x,z,['pine','oakA','pine2','oakB'][i%4],.95+gr()*.15,true)}
-for(let i=0;i<8;i++){const a=i*Math.PI/4+Math.PI/8,x=Math.round(OX+16+Math.cos(a)*4.9),z=Math.round(10.5+Math.sin(a)*4.9),h=i%3?1.7:.9;
-  if(!land[z][x])continue;solid[z][x]=true;const g=group(x,z);part(g,'box',0x8f8b84,0,.1,0,.8,.2,.8);part(g,'cyl',0xc9c3b5,0,h/2+.2,0,.46,h,.46);part(g,'box',0xaaa497,0,h+.25,0,.66,.14,.66);
-  if(h>1){const o=mesh(g,G.ball,new T.MeshStandardMaterial({color:0x9ff4ff,emissive:0x2fa9c9}),0,h+.5,0);o.scale.setScalar(.28)}}
+  if(edge?x===px+3:x>=px&&x<px+7)continue;solid[z][x]=true}
+/* trunks, cabins, tents, stones and camp props of the model */
+for(const t of'110,26 110,55 110,56 110,57 110,58 111,56 111,57 112,9 112,12 112,28 112,37 112,56 112,57 113,55 113,56 113,57 114,6 114,8 114,10 114,13 114,55 114,59 115,11 115,13 117,10 117,27 117,39 117,48 117,60 118,6 118,8 118,10 118,13 119,15 120,9 120,12 120,55 120,59 120,60 121,24 121,55 121,56 121,59 121,60 122,55 122,56 122,59 122,60 123,55 123,56 123,59 124,53'.split(' ')){const[x,z]=t.split(',').map(Number);solid[z][x]=true}
 for(let z=24;z<=28;z++)for(let x=OX+9;x<=OX+13;x++)if(Math.hypot(x-OX-11,z-26)<2.1)solid[z][x]=true;
 const PX=OX+11,PZ=26,pondR=a=>1.95+Math.sin(a*3+1)*.17+Math.sin(a*5)*.1;
-const pondMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT},
-  vertexShader:'varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:`uniform float uT;varying vec2 p;
-  float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-  float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  float web(vec2 q){q+=vec2(n(q+uT*.2),n(q+5.0-uT*.17))*1.2;return pow(1.0-abs(n(q*1.4+uT*.1)*2.0-1.0),8.0);}
-  float ring(vec2 c,float off){float k=fract(uT*.28+off),d=length(p-c);return (1.0-smoothstep(.0,.05,abs(d-k*.9)))*(1.0-k);}
-  void main(){
-    float a=atan(p.y,p.x),R=2.48+sin(a*3.0+1.0)*.17+sin(a*5.0)*.1,d=R-length(p);
-    if(d<0.0)discard;
-    vec3 bed=mix(vec3(.62,.56,.34),vec3(.42,.46,.28),n(p*5.0));
-    bed+=smoothstep(.68,.8,n(p*9.0))*.16;
-    vec3 c=mix(bed,vec3(.20,.72,.66),smoothstep(.05,.55,d));
-    c=mix(c,vec3(.05,.45,.56),smoothstep(.45,1.25,d+(n(p*1.6)-.5)*.35));
-    c=mix(c,vec3(.02,.22,.38),smoothstep(1.2,2.3,d+(n(p*1.1)-.5)*.5));
-    c+=web(p*1.7)*mix(.36,.07,smoothstep(.15,1.3,d))*vec3(.8,1.0,.9);
-    float sky=n(vec2(p.x*1.2+p.y*.5+uT*.12,p.y*3.5-uT*.08));
-    c=mix(c,vec3(.66,.88,1.0),smoothstep(.62,.9,sky)*.34*smoothstep(.2,.9,d));
-    float rr=ring(vec2(.7,.4),0.0)+ring(vec2(-.9,-.6),.45)+ring(vec2(-.2,1.1),.72);c+=rr*.38;
-    float lip=1.0-smoothstep(.03,.11+n(p*8.0+uT*.5)*.07,d);c=mix(c,vec3(.93,1.0,.97),lip*.8);
-    float sp=smoothstep(.8,.95,n(p*6.0+vec2(uT*.6,-uT*.4)))*smoothstep(.72,.95,n(p*11.0-uT*.8));c+=sp*.8;
-    gl_FragColor=vec4(c,smoothstep(0.0,.06,d));}`});
-{const pond=new T.Mesh(new T.PlaneGeometry(6,6),pondMat);pond.rotation.x=-Math.PI/2;pond.position.set(PX,.028,PZ);scene.add(pond)}
-/* stony rim */
-for(let i=0;i<30;i++){const a=i/30*6.283+gr()*.08,R=pondR(a)+.07,k=.34+gr()*.34;
-  if(i===7||i===8)continue;stone(PX+Math.cos(a)*R,.05+k*.1,PZ-Math.sin(a)*R,k*1.15,k*.8,k,'wood');
-  if(i%3===0)stone(PX+Math.cos(a+.1)*(R+.34),.04,PZ-Math.sin(a+.1)*(R+.34),.24,.16,.22,'wood')}
 /* lily pads and lotus flowers */
 const floaters=[],padGeo=new T.CircleGeometry(.5,28,.3,Math.PI*2-.6);padGeo.rotateX(-Math.PI/2);
 const petalGeo=(()=>{const g=new T.SphereGeometry(.5,12,8);g.scale(.42,.14,1);g.translate(0,0,.5);return g})();
-for(const[dx,dz,k,flower]of[[-1.1,.7,.78,1],[-1.55,.05,.52,0],[-.55,1.25,.46,0],[1.15,-.75,.7,1],[1.5,-.15,.42,0],[.55,-1.4,.56,0],[1.0,1.15,.62,1],[-.7,-1.2,.4,0]]){
-  const g=group(PX+dx,PZ+dz,.05);g.rotation.y=dx*3+dz;
-  mesh(g,padGeo,0x2f7d3c,0,0,0).scale.setScalar(k*1.08);mesh(g,padGeo,0x55ad4a,0,.008,0).scale.setScalar(k*.94);
-  for(let i=0;i<7;i++){const a=.6+i*.8,v=part(g,'box',0x86cf62,Math.cos(a)*k*.19,.017,-Math.sin(a)*k*.19,k*.36,.004,.012);v.rotation.y=a}
-  if(flower){for(let ring=0;ring<3;ring++){const n=9-ring*2,col=[0xf46aa0,0xff93bd,0xffd0e2][ring];
-      for(let i=0;i<n;i++){const o=new T.Group();o.position.y=.04+ring*.02;o.rotation.y=i/n*6.283+ring*.4;g.add(o);
-        const pt=mesh(o,petalGeo,col,0,0,0);pt.scale.setScalar((.3-ring*.065)*k*1.25);pt.rotation.x=-.28-ring*.42}}
-    part(g,'ball',0xffd23d,0,.13,0,.12*k,.1*k,.12*k)}
-  floaters.push(g)}
 /* koi */
 const koi=[];for(const[col,spot,R,sp,off]of[[0xff7a1f,0xfff4e0,1.15,.45,0],[0xfff4e0,0xe8432c,.75,-.6,2],[0xffb21e,0xfff4e0,1.6,.33,4],[0xe8432c,0x24202a,.5,.7,1]]){
-  const g=group(PX,PZ,.04),tail=new T.Group();
+  const g=group(PX,PZ,-.09),tail=new T.Group();
   const flat=(p,c,x,y,z,sx,sz)=>{const m=part(p,'ball',c,x,y,z,sx,.025,sz);m.castShadow=false;return m};
   flat(g,col,0,0,0,.17,.46);flat(g,spot,.02,.008,.09,.11,.13);flat(g,spot,-.02,.008,-.09,.09,.12);
   for(const s of[-1,1]){flat(g,col,s*.11,-.002,.07,.13,.07).rotation.y=s*.6;flat(g,0x1a1420,s*.045,.016,.17,.028,.028)}
@@ -889,13 +826,13 @@ const fireMat=new T.MeshBasicMaterial({color:0xfff6a0,transparent:true,opacity:.
 const fireflies=Array.from({length:18},(_,i)=>{const m=new T.Mesh(G.dot,fireMat);m.scale.setScalar(.06);scene.add(m);return{m,a:i*2.4,r:1.2+(i*.37)%2.4}});
 function animatePond(t){
   koi.forEach(k=>{const a=t*k.sp+k.off,r=k.R+Math.sin(t*.7+k.off)*.18,x=Math.cos(a)*r,z=Math.sin(a)*r;
-    k.g.position.set(PX+x,.042,PZ+z);k.g.rotation.y=Math.atan2(-Math.sin(a)*k.sp,Math.cos(a)*k.sp);k.tail.rotation.y=Math.sin(t*8+k.off)*.45});
+    k.g.position.set(PX+x,-.085,PZ+z);k.g.rotation.y=Math.atan2(-Math.sin(a)*k.sp,Math.cos(a)*k.sp);k.tail.rotation.y=Math.sin(t*8+k.off)*.45});
   floaters.forEach((f,i)=>{f.position.y=.052+Math.sin(t*1.3+i)*.008;f.rotation.y+=Math.sin(t*.5+i)*.0008});
   reeds.forEach((r,i)=>r.rotation.z=Math.sin(t*1.4+i*2)*.05);
   flies.forEach((f,i)=>{const a=t*(.6+i*.25)+i*3;f.g.position.set(PX+Math.cos(a)*1.8+Math.sin(t*2.3+i)*.3,.65+Math.sin(t*3+i)*.15,PZ+Math.sin(a*1.4)*1.5);
     f.g.rotation.y=Math.atan2(-Math.sin(a)*1.8,Math.cos(a*1.4)*2.1);f.wings.forEach(w=>w.w.rotation.z=w.s*Math.sin(t*45)*.5)});
   fireflies.forEach((f,i)=>{const a=f.a+t*.15*(i%2?1:-1);f.m.position.set(PX+Math.cos(a)*f.r*1.4,.45+Math.sin(t*1.7+i)*.28,PZ+Math.sin(a)*f.r*1.2);f.m.scale.setScalar(.035+Math.max(0,Math.sin(t*3+i*1.9))*.05)})}
-for(let i=0;i<30;i++){const c=kinds2[Math.floor(gr()*kinds2.length)];if(solid[c[1]][c[0]])continue;const x=c[0]+gr()*.5-.25,z=c[1]+gr()*.5-.25,k=.7+gr()*.7;
+for(let i=0;i<30;i++){const c=kinds2[Math.floor(gr()*kinds2.length)];if(solid[c[1]][c[0]]||inWW(c[0],c[1]))continue;const x=c[0]+gr()*.5-.25,z=c[1]+gr()*.5-.25,k=.7+gr()*.7;
   part(scene,'cyl',0xfff0d0,x,.1*k,z,.09*k,.2*k,.09*k);part(scene,'ball',0xe4473c,x,.22*k,z,.3*k,.18*k,.3*k);part(scene,'ball',0xffffff,x+.05,.3*k,z+.04,.07,.04,.07)}
 const leaves=[];for(let i=0;i<50;i++){const m=part(scene,'box',[0xe8a02f,0xd9772b,0xf0bc3a][i%3],0,0,0,.13,.015,.09);m.castShadow=false;m.userData.dyn=1;leaves.push(m)}
 const wind={uT:{value:0},uHero:{value:new T.Vector3()}};
@@ -935,11 +872,11 @@ function scatterC(geo,list){const im=new T.InstancedMesh(geo,new T.MeshStandardM
   list.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.scale.set(p[3],p[4],p[5]);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,c.set(p[6]))});
   im.receiveShadow=true;im.frustumCulled=false;scene.add(im)}
 const bits1=[],stems=[],FL=[0xffffff,0xff86ad,0xb99cff,0xff9a4d];
-for(let i=0;i<230;i++){const c=kinds.grass[Math.floor(gr()*kinds.grass.length)];if(solid[c[1]][c[0]])continue;
+for(let i=0;i<230;i++){const c=kinds.grass[Math.floor(gr()*kinds.grass.length)];if(solid[c[1]][c[0]]||inWW(c[0],c[1]))continue;
   const x=c[0]+gr()*.7-.35,z=c[1]+gr()*.7-.35,col=Math.floor(gr()*4);
   stems.push([x,.12,z,.03,.24,.03,0x4f9a38]);bits1.push([x,.27,z,.08,.07,.08,0xffd23d]);
   for(let k=0;k<5;k++){const a=k*1.2566;bits1.push([x+Math.cos(a)*.07,.25,z+Math.sin(a)*.07,.1,.045,.1,FL[col]])}}
-for(const[x,z]of kinds.path.concat(kinds.sand))for(let i=0;i<2;i++){const k=.05+gr()*.1;{const px=x+gr()-.5,pz=z+gr()-.5;bits1.push([px,groundY(px,pz),pz,k*1.3,k*.6,k,0xcbb894])}}
+for(const[x,z]of kinds.path.concat(kinds.sand))for(let i=0;i<2&&!inWW(x,z);i++){const k=.05+gr()*.1;{const px=x+gr()-.5,pz=z+gr()-.5;bits1.push([px,groundY(px,pz),pz,k*1.3,k*.6,k,0xcbb894])}}
 scatterC(G.lo,bits1);scatterC(G.stem,stems);
 
 /* ---------- trees: a few detailed models, instanced everywhere ---------- */
@@ -3176,11 +3113,7 @@ async function openShieldChest(){S.shield=true;S.eqB='shield';S.grdL=null;S.dirt
   say('You found a wooden shield! Hold Guard (L, or the Guard button) to raise it. Face an attacker and it will turn the blow.')}
 
 /* ---------- the ruins' gate in Whisperwood ---------- */
-const ruinGate=group(OX+16,2.95);
-part(ruinGate,'box',0x6d7266,-1.3,1.5,0,.8,3,1.0);part(ruinGate,'box',0x6d7266,1.3,1.5,0,.8,3,1.0);part(ruinGate,'box',0x7d8276,0,3.2,0,3.6,.7,1.0);part(ruinGate,'box',0x8a8f82,0,3.7,0,1.2,.5,.9);
-part(ruinGate,'box',0x0b0b12,0,1.2,-.2,1.8,2.5,.3);for(const s of[-1,1])for(let i=0;i<5;i++)part(ruinGate,'ball',0x4e7a3c,s*(1.3+(i%2)*.1),.4+i*.6,.55,.3,.35,.15);
-const sealM=new T.MeshBasicMaterial({color:0x7a3fc0,transparent:true,opacity:.7,side:T.DoubleSide}),seal=mesh(ruinGate,new T.PlaneGeometry(1.8,2.5),sealM,0,1.25,.4);seal.castShadow=false;seal.userData.keep=1;
-if(globalBake)globalBake(ruinGate);
+const seal=new T.Group();scene.add(seal); /* holds the model's RuinSeal */
 
 /* ---------- Captain Vorn ---------- */
 const boss={v:null,hp:14,max:14,st:'off',t:0,inv:0,p2:false,started:false,ph:0,n:0,adds:[]},orbs=[];
@@ -4309,29 +4242,13 @@ CH.Bram={skin:'#e0a882',hair:'#7a4a2a',eye:'#3a4a2a',bg:'#3a4a2a',k:'man',voice:
 CH.Hazel={skin:'#f0caa8',hair:'#c9c4b8',eye:'#4a7a4a',bg:'#3a5a3a',k:'girl',voice:520,bow:false,dress:'#5a7a4a'};
 CH.Soldier={skin:'#9d93b3',hair:'#1b1530',eye:'#c7ff4a',bg:'#241c38',k:'hood',voice:150};
 /* the river: flowing water, foam at the banks, stones along the edge */
-const riverMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT},
-  vertexShader:'varying vec2 p;void main(){vec4 w=modelMatrix*vec4(position,1.0);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
-  fragmentShader:`uniform float uT;varying vec2 p;
-  float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-  float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){float e=abs(p.y-50.75);vec3 c=mix(vec3(.10,.45,.58),vec3(.18,.62,.70),smoothstep(1.0,.2,e));
-    float flow=n(vec2(p.x*1.2-uT*1.6,p.y*3.0));c+=smoothstep(.62,.9,flow)*.22;
-    float streak=smoothstep(.8,1.0,n(vec2(p.x*.7-uT*2.2,p.y*7.0)));c+=streak*.18;
-    float foam=smoothstep(.78,1.02,e+n(vec2(p.x*3.0-uT,p.y*5.0))*.12);c=mix(c,vec3(.92,1.0,1.0),foam*.8);
-    gl_FragColor=vec4(c,.86);}`});
-{const g=new T.PlaneGeometry(26.2,2.2,1,1);g.rotateX(-Math.PI/2);const m=new T.Mesh(g,riverMat);m.position.set(OX+16.6,.05,50.75);scene.add(m);
-  const rocks=new T.Group();scene.add(rocks);for(let i=0;i<26;i++){const x=OX+4+i+(i*7%3)*.2;for(const z of[49.55,51.95])if((i+(z>50?1:0))%3){const r=part(rocks,'lo',[0x8b877c,0xbab3a0,0x7c8a2c][i%3],x,.08,z+(i%2?.06:-.06),.42,.22,.34);r.rotation.y=i}}if(globalBake)globalBake(rocks)}
 /* Bram's dead pine, leaning over the south bank, and the mist tendrils wrapped round its roots */
 const pine={g:new T.Group(),down:false,hits:0,shake:0,tend:[]};
 pine.g.position.set(OX+12.5,0,52.25);scene.add(pine.g);
-{const trunk=new T.Group();trunk.rotation.x=-.18;pine.g.add(trunk);pine.trunk=trunk;
-  part(trunk,'cyl',0x6b5a48,0,1.8,0,.5,3.6,.5);part(trunk,'cyl',0x5a4a3a,0,.2,0,.8,.4,.8);
-  for(const[y,a,l]of[[2.6,.6,.9],[2.9,-2.4,.8],[3.3,1.9,.7],[2.2,-1.0,.8]]){const b=part(trunk,'cyl',0x5a4a3a,Math.cos(a)*l*.45,y,Math.sin(a)*l*.45,.08,l,.08);b.rotation.z=Math.cos(a)*1.0;b.rotation.x=-Math.sin(a)*1.0}
-  part(trunk,'cone',0x4a5a3a,0,3.75,0,.35,.4,.35);if(globalBake)globalBake(trunk)}
+{const trunk=new T.Group();trunk.rotation.x=-.18;pine.g.add(trunk);pine.trunk=trunk;}
 solid[52][OX+12]=solid[52][OX+13]=true;
 for(const[dx,dz]of[[-.9,.45],[.95,.4],[.05,1.05]]){const g=new T.Group();g.position.set(OX+12.5+dx,0,52.25+dz);scene.add(g);
-  for(let i=0;i<4;i++){const v=part(g,'cyl',0x2a1a44,(i-1.5)*.16,.35,(i%2)*.1,.1,.8,.1);v.rotation.z=(i%2?.4:-.4);part(g,'ball',0x5a3a8a,(i-1.5)*.16,.72,0,.18,.16,.18)}
-  part(g,'ball',0xc9a0ff,0,.5,.1,.12,.12,.12);if(globalBake)globalBake(g);pine.tend.push({g,alive:true})}
+  pine.tend.push({g,alive:true})}
 const planks=new T.Group();planks.position.set(OX+12.5,0,50.45);planks.visible=false;scene.add(planks);
 {for(let i=0;i<14;i++)part(planks,'box',i%2?0xb98a58:0xa97a4c,0,.16,-2.05+i*.315,1.6,.07,.29);for(const s of[-1,1]){part(planks,'box',0x7d5034,s*.72,.08,0,.14,.14,4.3);for(const z of[-2.05,0,2.05])part(planks,'cyl',0x6b4430,s*.78,.4,z,.1,.8,.1);part(planks,'box',0x9a6236,s*.78,.74,0,.05,.05,4.2)}
   for(const z of[-2.1,2.1])part(planks,'box',0x7d5034,0,.04,z,1.9,.16,.3)}
@@ -4384,21 +4301,17 @@ function woodsStrike(hit){logStrike();
       if(GRUNTS.every(q=>q.dead))flickerSay('Flicker [calm]: Look at the ground. Fresh boot prints, all heading north into the ruins. They’re ahead of us, Pip.')}}}
 function woodsTick(dt,time){if(S.shield)WCHEST.lid.rotation.x=-1.9;logTick(dt);gruntTick(dt,time);
   if(pine.shake>0){pine.shake=Math.max(0,pine.shake-dt);pine.trunk.rotation.z=Math.sin(time*50)*.05*pine.shake/.3}
-  pine.tend.forEach((t,i)=>{if(t.alive)t.g.rotation.y=Math.sin(time*1.3+i*2)*.15})}
+  wwT.value=time;
+  pine.tend.forEach((t,i)=>{if(t.alive)t.g.scale.x=t.g.scale.z=1+Math.sin(time*1.6+i*2)*.02})}
 function woodsGoal(){return!S.metBram?'Whisperwood: find the woodcutters of Fernhollow, south of the river.':!pine.down?(pine.tend.some(t=>t.alive)?'Cut the black mist vines round the dead pine’s roots by the river.':'Strike the dead pine’s trunk to fell it across the river.'):!S.shield?'Cross the fallen pine, roll the logs to get through, and open the chest by the ruins at the far north.':'Enter the ruins at the far north.'}
 function woodsLabel(hx,hz){if(fernTalkNear())return 'Talk';return null}
 
 /* ---------- the log puzzles in the world (placeholder shapes; the logic is the pure block above) ---------- */
 const LOGW=LOG_LAYOUTS.map((rows,i)=>{const p=logParse(rows),[px,pz]=LOGAT[i],Q={p,s:p.state,px,pz,logs:{},water:[],roll:null};
   const at=c=>[px+c%p.w,pz+Math.floor(c/p.w)];Q.at=at;
-  const wm=new T.MeshStandardMaterial({color:0x2a93a6,roughness:.25,transparent:true,opacity:.9});
-  for(let c=0;c<p.w*p.h;c++){const[x,z]=at(c);
-    if(p.water[c]){const m=mesh(scene,new T.PlaneGeometry(1,1),wm,x,.05,z);m.rotation.x=-Math.PI/2;m.castShadow=false}
-    if(p.rock[c]){const g=group(x,z);part(g,'lo',0x8b877c,0,.35,0,.9,.8,.85);part(g,'lo',0x6f8f3a,.05,.68,0,.55,.2,.5)}}
   for(const l of p.state.logs){const g=new T.Group(),n=l.cells.length,[x,z]=at(l.cells[0]);scene.add(g);
     g.position.set(x+(l.across?(n-1)/2:0),0,z+(l.across?0:(n-1)/2));const spin=new T.Group();spin.position.y=.38;g.add(spin);
-    for(const[w,len,col]of[[.76,n-.12,0x8a5a36],[.5,n-.08,0xd9a86a]]){const c=part(spin,'cyl',col,0,0,0,w,len,w);c.rotation[l.across?'z':'x']=Math.PI/2}
-    part(spin,'box',0x6b4430,0,.39,0,.16,.06,.16);Q.logs[l.id]={g,spin,across:l.across}}
+    Q.logs[l.id]={g,spin,across:l.across}}
   return Q});
 /* solid[][] is what blocked() reads, so Pip can neither walk nor jump through */
 function logSolid(Q,extra){for(let c=0;c<Q.p.w*Q.p.h;c++){const[x,z]=Q.at(c);solid[z][x]=!logFloor(Q.p,Q.s,c)||!!(extra&&extra.has(c))}}
@@ -7026,6 +6939,55 @@ function saltmereInstall(gltf){const root=gltf.scene,done=new Set();
     mesh_.castShadow=!mt.transparent&&!/ground|^blade|^stone/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
   window.__saltmere=true}
 if(T.GLTFLoader)loadGLB('models/saltmere.glb',g=>{try{saltmereInstall(g)}catch(e){console.warn('models/saltmere.glb failed:',e)}});
+
+/* Whisperwood: the Blender model. Its logs, water, dead pine, vines and seal are handed to the game's own logic */
+const wwT={value:0};
+function woodsInstall(gltf){const root=gltf.scene,done=new Set();
+  root.traverse(o=>{const m=o.material;if(!m)return;
+    const c=o.geometry.attributes.color;if(c&&!done.has(o.geometry)){done.add(o.geometry);const a=new Float32Array(c.count*3),t=new T.Color(),
+        u=!c.normalized?1:(c.isInterleavedBufferAttribute?c.data.array:c.array) instanceof Uint16Array?1/65535:1/255;
+      for(let i=0;i<c.count;i++){t.setRGB(c.getX(i)*u,c.getY(i)*u,c.getZ(i)*u).convertLinearToSRGB();a.set([t.r,t.g,t.b],i*3)}o.geometry.setAttribute('color',new T.BufferAttribute(a,3))}
+    if(done.has(m))return;done.add(m);
+    for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())}
+    if(m.map&&/^ww_ground/.test(m.name))meadow(m);
+    if(m.map&&/^ww_water/.test(m.name)){m.onBeforeCompile=sh=>{sh.uniforms.uWW=wwT;sh.fragmentShader='uniform float uWW;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+        'vec2 ww=vUv+vec2(sin(uWW*1.3+vUv.y*23.0)*.006,sin(uWW*1.7+vUv.x*41.0)*.012);diffuseColor*=texture2D(map,clamp(ww,0.0,1.0));')};m.customProgramCacheKey=()=>'wwwater'}
+    m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);
+    if(/^g_(root|mid|tip|sun)/.test(m.name))m.name='blade_'+m.name;m.needsUpdate=true});
+  for(const o of[...root.children])if(/^ResetStone/.test(o.name))root.remove(o);
+  root.position.set(104,0,62);root.updateMatrixWorld(true);
+  const all=re=>root.children.filter(o=>re.test(o.name)),v=new T.Vector3(),
+    shade=o=>{o.traverse(c=>{if(c.isMesh)c.castShadow=c.receiveShadow=true});return o};
+  /* logs: each game log takes the model log standing on its spot */
+  LOGW.forEach((Q,n)=>{const models=all(new RegExp('^Log_P'+(n+1)+'_'));
+    for(const id in Q.logs){const l=Q.logs[id],o=models.find(m=>Math.hypot(104+m.position.x-l.g.position.x,62+m.position.z-l.g.position.z)<.3);
+      if(!o){console.warn('whisperwood: no model log for',n+1,id);continue}
+      root.remove(o);o.position.set(0,o.position.y-l.spin.position.y,0);l.spin.add(shade(o))}});
+  const seal_=root.getObjectByName('RuinSeal');if(seal_){seal_.position.add(root.position);root.remove(seal_);seal.add(seal_)}
+  /* the dead pine tips over from its base */
+  const dp=root.getObjectByName('DeadPine');if(dp){root.remove(dp);dp.position.set(0,0,0);pine.trunk.add(shade(dp))}
+  /* its vines: cut into three, one share for each clump Pip has to hack through */
+  const vines=root.getObjectByName('PineVines');if(vines){root.remove(vines);vines.position.copy(pine.g.position);vines.updateMatrixWorld(true);
+    const list=[];vines.traverse(o=>{if(o.isMesh)list.push(o)});
+    const dirs=pine.tend.map(t=>Math.atan2(t.g.position.z-pine.g.position.z,t.g.position.x-pine.g.position.x));
+    for(const o of list){const G0=villageMerge([o]),P=G0.attributes.position,I=G0.index.array,part3=dirs.map(()=>[]);
+      for(let i=0;i<I.length;i+=3){let x=0,z=0;for(let k=0;k<3;k++){x+=P.getX(I[i+k])/3;z+=P.getZ(I[i+k])/3}
+        const a=Math.atan2(z-pine.g.position.z,x-pine.g.position.x),d=dirs.map(q=>Math.abs(Math.atan2(Math.sin(a-q),Math.cos(a-q))));part3[d.indexOf(Math.min(...d))].push(I[i],I[i+1],I[i+2])}
+      part3.forEach((idx,k)=>{if(!idx.length)return;const g=new T.BufferGeometry();for(const a in G0.attributes)g.setAttribute(a,G0.attributes[a]);g.setIndex(new T.BufferAttribute(new Uint32Array(idx),1));
+        const t=pine.tend[k],m=new T.Mesh(g,o.material);g.translate(0,0,0);m.position.copy(t.g.position).negate();t.g.add(m)})}}
+  /* the game's flat ground gives way to the model's (which has the river bed and pond dug into it) */
+  for(const m of scene.children){if(!m.isMesh||!m.material||m.material.map!==speck||!m.geometry.index)continue;
+    const P=m.geometry.attributes.position,I=m.geometry.index.array,keep=[];
+    for(let i=0;i<I.length;i+=3){const x=(P.getX(I[i])+P.getX(I[i+1])+P.getX(I[i+2]))/3+m.position.x,z=(P.getZ(I[i])+P.getZ(I[i+1])+P.getZ(I[i+2]))/3+m.position.z;
+      if(!(x>99.5&&x<133.5&&z>-1.5&&z<65.5))keep.push(I[i],I[i+1],I[i+2])}
+    if(keep.length<I.length)m.geometry.setIndex(keep)}
+  root.updateMatrixWorld(true);
+  villageTufts(root); /* the same living grass as Lantern Village */
+  const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
+  for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);
+    mesh_.castShadow=!mt.transparent&&!/ground|water|^blade|^g_/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
+  window.__woods=true}
+if(T.GLTFLoader)loadGLB('models/whisperwood.glb',g=>{try{woodsInstall(g)}catch(e){console.warn('models/whisperwood.glb failed:',e)}});
 
 function ambientTick(dt,time){if(BELL.g){BELL.g.rotation.z=Math.sin(time*.9)*.07;BELL.g.rotation.x=Math.sin(time*.63)*.03}if(BELL.vane)BELL.vane.rotation.y=Math.sin(time*.15)*1.2+time*.02;if(WELLX.bucket)WELLX.bucket.rotation.z=Math.sin(time*1.1)*.05;if(PIPHOME.chime)PIPHOME.chime.forEach((c,i)=>{c.rotation.z=Math.sin(time*2.3+i*1.3)*.25;c.rotation.x=Math.sin(time*1.7+i)*.15});if(S.room&&ROOMX.dust)ROOMX.dust.forEach(q=>{q.d.position.set(-.6+Math.sin(time*.3+q.o)*.6,.4+((time*.08+q.o*.13)%1)*2.2,-1.9+Math.cos(time*.25+q.o)*.8)});if(SALTW.hub)SALTW.hub.rotation.z-=dt*1.6;const on=coastal()&&!(S.act5done&&!S.act6done);AGULLS.forEach((q,i)=>{q.g.visible=on;if(!on){q.init=false;return}
     /* each gull flies its own slow path in world space; when it drifts far from the player it re-enters from the edge, so it never tracks the camera */
