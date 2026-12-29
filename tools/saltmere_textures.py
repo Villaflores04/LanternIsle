@@ -12,7 +12,9 @@ def load(p):
     d=open(p,'rb').read();n=struct.unpack('<I',d[12:16])[0];return json.loads(d[20:20+n]),d[28+n:]
 CT={5126:'<f4',5123:'<u2',5125:'<u4',5121:'u1'};NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
 def acc(j,b,i):
-    a=j['accessors'][i];v=j['bufferViews'][a['bufferView']];t=np.dtype(CT[a['componentType']]);k=NC[a['type']]
+    a=j['accessors'][i];v=j['bufferViews'][a['bufferView']]
+    if '_new' in v: b=v['_new']
+    t=np.dtype(CT[a['componentType']]);k=NC[a['type']]
     st=v.get('byteStride') or t.itemsize*k;o=v.get('byteOffset',0)+a.get('byteOffset',0)
     raw=np.frombuffer(b,np.uint8,(a['count']-1)*st+t.itemsize*k,o)
     rows=np.stack([raw[q*st:q*st+t.itemsize*k] for q in range(a['count'])])
@@ -64,6 +66,23 @@ def quilt(src,H,W,cell):
 # ---------- Saltmere ground shape ----------
 ground=[(n,M) for n,M in walk(J) if 'mesh' in n and 'Ground' in n['name']]
 pts=np.vstack([acc(J,B,J['meshes'][n['mesh']]['primitives'][0]['attributes']['POSITION'])@M[:3,:3].T+M[:3,3] for n,M in ground])
+# the game walks on flat ground: flatten the hills, keep the beach slope, and lower whatever stood on them
+H0=lambda x,z:float(max(0,np.nan_to_num(griddata(pts[:,[0,2]],pts[:,1],[(x,z)],method='linear'))[0]))
+top=list(J['scenes'][J.get('scene',0)]['nodes'])
+for i in top:
+    node=J['nodes'][i];nm=node.get('name','')
+    if 'Ground' in nm or nm.startswith(('SEA_','BG_Sea','HERO_Pump_Rotor')): continue
+    t=list(node.get('translation',[0,0,0]));t[1]-=H0(t[0],t[2])+(.3 if nm=='HERO_Pier' else 0);node['translation']=[float(v) for v in t]
+for n,M in ground:
+    pr=J['meshes'][n['mesh']]['primitives'][0];L=acc(J,B,pr['attributes']['POSITION']).astype(float)
+    P=L@M[:3,:3].T+M[:3,3];P[:,1]=np.where((P[:,2]>21.8)&(P[:,1]<0),P[:,1],0)
+    L=(P-M[:3,3])@np.linalg.inv(M[:3,:3]).T
+    pr['attributes']['POSITION']=add_acc(L,'VEC3',5126,True)
+    nl=np.tile([0.,1.,0.],(len(L),1))@M[:3,:3];nl/=np.linalg.norm(nl,axis=1,keepdims=True)
+    pr['attributes']['NORMAL']=add_acc(nl,'VEC3',5126)
+_old=pts
+pts=_old.copy();pts[:,1]=np.where((pts[:,2]>21.8)&(pts[:,1]<0),pts[:,1],0)
+
 # routes (x, z) with half width: pier, wind pump, west exit, shrine road, Greyhaven arch, hut
 PATHS=[(.62,[(12.5,22.6),(12.6,20),(13.5,17),(15.4,14),(16.1,11.6),(16,9.7)]),
        (.52,[(16,9.7),(13.6,9.8),(11.3,9),(9.9,7.6)]),
