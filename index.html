@@ -456,7 +456,7 @@ const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{u
   void main(){
     float d=w.y-(24.8+sin(w.x*.35)*.7+sin(w.x*.13+2.0)*.9);
     float wob=(n(w*1.7+uT*.35)-.5)*.35;
-    float sw=sin(uT*.95+n(vec2(w.x*.11,3.0))*5.0),edge=-.22-.3*sw+wob*.45;
+    float sw=sin(uT*.95+n(vec2(w.x*.11,3.0))*5.0),edge=-.22-.3*sw+wob*.45+(n(w*3.3+uT*.15)-.5)*.16;
     float k=d-edge;
     if(k<0.0){ /* sand the last wave has just left: darker, with a faint sheen */
       float wet=smoothstep(-.78,-.5,d+wob*.3);if(wet<=0.0)discard;
@@ -487,8 +487,13 @@ const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{u
       vec4 rc=texture2D(uRefl,clamp(ru,.002,.998));float amt=rc.a*.45*smoothstep(0.0,.5,k);
       c=mix(c,rc.rgb/max(rc.a,.001)*1.08,amt);alpha=max(alpha,amt);}
     /* foam: the shoreline rim, lace, rolling break lines, and whitecaps out at sea */
-    float rim=1.0-smoothstep(.04,.14+n(w*5.0+uT*.3)*.2,k);
-    float lace=web(w*1.8+vec2(0.0,uT*.2))*(1.0-smoothstep(.15,1.3,k))*.85;
+    /* shore foam: a bright scalloped lip, then lace with holes in it that thins out to sea, and the line the last wave left */
+    vec2 fq=w+bend*.5+(vec2(n(w*3.1),n(w*3.1+5.0))-.5)*.34;
+    float lacy=max(texture2D(uNet,fq/2.3+uT*vec2(.02,.014)).r,texture2D(uNet,fq/1.3+.5-uT*vec2(.017,.021)).r*.85);
+    float rim=1.0-smoothstep(.06,.13+n(w*4.5+uT*.3)*.2,k);
+    float lace=smoothstep(.1,.6,lacy)*(1.0-smoothstep(.2,1.35,k))*(.65+.35*n(w*1.7-uT*.4))
+      +(1.0-smoothstep(0.0,.5,k))*.3*n(w*7.0+uT*.5)
+      +(1.0-smoothstep(.0,.11,abs(k-.72-(n(w*2.2+uT*.2)-.5)*.5)))*.55*smoothstep(.3,.6,n(w*3.1-uT*.3));
     /* breakers rolling in: a sharp white front with froth trailing out to sea */
     float ph=fract(d*.36+uT*.17+n(vec2(w.x*.16,uT*.06))*.55),band=smoothstep(.0,.4,d)*(1.0-smoothstep(2.6,5.0,d));
     float line=smoothstep(.0,.04,ph)*(1.0-smoothstep(.06,.42,ph))*(.35+.65*smoothstep(.25,.75,n(w*vec2(2.6,5.0)+uT*.45)))*band*.55;
