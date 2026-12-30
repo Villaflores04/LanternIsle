@@ -4335,6 +4335,8 @@ function logStrike(){if(S.echo||S.inside||S.room||LOGW.some(Q=>Q.roll))return;
 function logTick(dt){for(const Q of LOGW){const a=Q.roll;if(!a)continue;a.t+=dt;const k=Math.min(1,a.t/a.dur),n=a.r.path.length,d=n*k*k*(3-2*k),g=a.v.g;
   g.position.x=a.x+a.dx*d;g.position.z=a.z+a.dz*d;a.v.spin.rotation[a.ax]=a.a0+a.turn*d;
   g.position.y=k<1?Math.abs(Math.sin(d*Math.PI*2))*.025:0;
+  /* the ground the log has left opens straight away, so Pip can follow right behind it */
+  const gone=Math.floor(d-.2);if(k<1&&gone>0&&gone!==a.gone){a.gone=gone;logSolid(Q,new Set(a.r.path.slice(gone).flat()))}
   if(k<1){if(d>a.step+.5){a.step++;sfx('rustle',.25);burst(g.position.x-a.dx*.35,g.position.z-a.dz*.35,0xb9a184,4)}continue}
   const u=a.t-a.dur;
   if(!a.r.sunk){const w=Math.min(1,u/.35);a.v.spin.rotation[a.ax]+=a.turn*.07*Math.sin(w*Math.PI*3)*(1-w);if(!a.land){a.land=true;sfx('hit',.35)}
