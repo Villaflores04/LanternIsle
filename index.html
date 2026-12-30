@@ -77,7 +77,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 #menu .mr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:16px;font-weight:700}#menu .mr.col{flex-direction:column;align-items:stretch}
 #menu button{font-size:15px;padding:8px 14px;min-height:44px;box-shadow:0 3px 0 var(--ink);background:#2f8fbf}
 #menu .seg{display:flex;gap:6px}#menu .seg button{flex:1;padding:8px 4px;background:#8d9aa7}#menu .seg button.on{background:var(--coral)}#mclose{background:var(--coral)!important}
-#fade{position:absolute;inset:0;background:#0d1f2d;opacity:0;pointer-events:none;transition:opacity .4s;z-index:4}
+#fade{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffc83d;font:700 24px Fredoka,system-ui,sans-serif;background:#0d1f2d;opacity:0;pointer-events:none;transition:opacity .4s;z-index:4}
 #banner{position:absolute;left:0;right:0;top:22%;text-align:center;font-weight:700;font-size:clamp(30px,7vw,52px);color:#fff8e6;text-shadow:0 4px 0 #17324a,0 0 18px #0008;opacity:0;pointer-events:none;z-index:4}
 #banner.high{top:66%;font-size:clamp(24px,5vw,36px)} /* item names sit under Pip so they never cover the treasure */
 #banner.show{animation:ban 2.6s ease forwards}
@@ -863,8 +863,8 @@ for(let i=0;i<30;i++){const c=kinds2[Math.floor(gr()*kinds2.length)];if(solid[c[
 const leaves=[];for(let i=0;i<50;i++){const m=part(scene,'box',[0xe8a02f,0xd9772b,0xf0bc3a][i%3],0,0,0,.13,.015,.09);m.castShadow=false;m.userData.dyn=1;leaves.push(m)}
 const wind={uT:{value:0},uHero:{value:new T.Vector3()}};
 /* a clump of curved blades: each bends outward as it rises, dark at the root and sunlit at the tip */
-function tuftGeo(){const pos=[],col=[],nor=[],root=new T.Color(0x3f842c),body=new T.Color(0x66ac3a),tip=new T.Color(0xc2ea6c);
-  const blades=MOBILE?6:8;
+function tuftGeo(count){const pos=[],col=[],nor=[],root=new T.Color(0x3f842c),body=new T.Color(0x66ac3a),tip=new T.Color(0xc2ea6c);
+  const blades=count||(MOBILE?6:8);
   for(let i=0;i<blades;i++){const a=i*2.4,r=i?.035+(i%3)*.035:0,bx=Math.cos(a)*r,bz=Math.sin(a)*r,h=.19+((i*5)%7)*.026,w=.024+(i%3)*.004,
       d=a+Math.sin(i*3.1)*.6,lean=.05+(i%4)*.026,ox=Math.cos(d),oz=Math.sin(d),sx=-oz*w,sz=ox*w;
     const at=(t,side)=>[bx+ox*lean*t*t+sx*side,h*(t*1.18-t*t*.18),bz+oz*lean*t*t+sz*side];
@@ -1502,7 +1502,7 @@ let entered=false,onEnter=null;
   let calm=0,seen=-1,since=performance.now(),stalled=false;
   const canFs=()=>{const r=fsDoc.documentElement;return!!(r.requestFullscreen||r.webkitRequestFullscreen)};
   const enter=()=>{entered=true;removeEventListener('keydown',keys,true);el.remove();if(onEnter)onEnter()};
-  const ready=()=>{clearInterval(iv);try{renderer.compile(scene,cam)}catch(_){} /* build the shaders now, not mid-play */
+  const ready=()=>{clearInterval(iv);try{warmUp()}catch(_){} /* build the shaders now, not mid-play */
     ASSET.open=false;if(fsDoc.fullscreenElement){enter();return} /* a reload inside full screen goes straight to the menu */
     removeEventListener('keydown',keys,true);q('.bar2').hidden=true;q('small').hidden=true;text.textContent='Ready';
     btn.textContent=canFs()?'Enter full screen':'Play';btn.hidden=false;btn.onclick=()=>{
@@ -2032,14 +2032,14 @@ function hurt(from){if(S.inv>0)return;buzz(40);
 
 function areaName(t){const b=$('banner');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
 let travelling=false;
-function travel(dest){travelling=true;$('fade').style.opacity=1;beep(440,.35,'triangle',1.6);
+function travel(dest){travelling=true;fade(1);beep(440,.35,'triangle',1.6);
   setTimeout(()=>{const P_={woods:[OX+16.5,60.2,Math.PI,'Whisperwood'],north:[16.5,3.6,0,'Lantern Village'],shore:[SX+4.8,19.5,Math.PI/2,'Saltmere Shore'],east:[46.6,19.5,-Math.PI/2,'Lantern Village'],grey:[GX+17,25.6,Math.PI,'Greyhaven'],cinder:[QX+9.2,shore(QX+9.2)-3.2,Math.PI,'Cinderreach'],tide:[1509.2,shore(1509.2)-3.2,Math.PI,'Tidecrest'],scorch:[1973,14.8,-Math.PI/2,'The Lava Tunnel'],cinderW:[QX+4.2,10.5,Math.PI/2,'Cinderreach'],shoreBoat:[SX+12.2,shore(SX+12.2)-3.2,Math.PI,'Saltmere Shore'],shoreN:[SX+27.8,4.8,0,'Saltmere Shore']}[dest];
     hero.position.set(P_[0],0,P_[1]);S.face=P_[2];atk.m=null;camAt.copy(hero.position);closeTalk();areaName(P_[3]);hud();
     if(dest==='woods'&&!S.fk1&&S.prologueDone&&!S.act2){S.fk1=true;flickerSay('Flicker [calm]: These woods feel old. The shard is somewhere north of here. I can hear it humming, like a song I almost remember.')}
     if(dest==='cinder'&&!S.fk5){S.fk5=true;setTimeout(()=>{if(S.playing&&!S.cut&&$('talk').hidden)say('Rhea [calm]: I’ll wait here on the beach. Emberfall lies east, past the lava. Mind your feet.','Flicker [shock]: It’s so hot! The ground is breathing, Pip.')},900)}
     if(dest==='grey'&&!S.ilse)setTimeout(()=>{if(S.playing&&!S.cut&&$('talk').hidden)say('A woman in a watch captain\u2019s coat steps out from the gate and blocks your way.','Flicker [calm]: Better talk to her, Pip.')},800);
     if(dest==='shore'&&!S.fk3){S.fk3=true;flickerSay('Flicker [calm]: Salt air! But look how the mist sits on the water out here. Something is wrong with this beach.')}
-    $('fade').style.opacity=0;travelling=false},450)}
+    reveal(()=>travelling=false)},450)}
 const camV=new T.Vector3(),camW=new T.Vector3(),camAt=hero.position.clone(),lhLook=new T.Vector3(LH.x,1.5,LH.z+1);let last=performance.now(),time=0,frameAcc=0,frameN=0,tuneWait=-2,frameNo=0;
 /* Auto: average three seconds of frames. Two slow readings in a row (under 55 fps) lower the resolution a step; shadows go only once
    it is at its lowest. It stays down until the game is reopened or the Quality setting is changed, so the picture never flickers between levels */
@@ -2437,7 +2437,26 @@ const turn=(a,dx,dz)=>{a.g.rotation.y=Math.atan2(dx,dz)};
 const look=(a,x,z)=>{a.g.rotation.y=Math.atan2(x-a.g.position.x,z-a.g.position.z);if(a===HP)S.face=a.g.rotation.y};
 function moveTo(a,x,z,sp=2.4){if(S.skip){a.g.position.x=x;a.g.position.z=z;return Promise.resolve()}return new Promise(r=>movers.push({a,x,z,sp,r}))}
 const fadeEl=$('fade');
-function fade(o,col='#0d1f2d'){fadeEl.style.background=col;fadeEl.style.opacity=o}
+function fade(o,col='#0d1f2d'){fadeEl.style.background=col;if(!o&&+fadeEl.style.opacity===1){reveal();return}revealN++;fadeEl.textContent='';fadeEl.style.opacity=o}
+/* arriving somewhere new: while the screen is still covered, hand the graphics chip everything nearby (shaders, textures, shapes),
+   so it isn't loaded in little hitches as Pip first walks or the camera first turns */
+let revealN=0;
+function reveal(done){const n=++revealN,t0=performance.now();fadeEl.textContent='Loading…';
+  const go=()=>{if(n!==revealN)return;
+    if(ASSET.parsing&&performance.now()-t0<6000){setTimeout(go,100);return}
+    try{warmUp()}catch(e){console.warn('warm-up skipped:',e)}
+    fadeEl.textContent='';fadeEl.style.opacity=0;if(done)done()};
+  requestAnimationFrame(()=>requestAnimationFrame(go))}
+function warmUp(){const shown=[],culled=[],seen=new Set(),p=new T.Vector3(),at=hero.position;scene.updateMatrixWorld(true);
+  const hasLight=o=>{let l=false;o.traverse(c=>{if(c.isLight)l=true});return l};
+  /* hidden things close by (a boss waiting to appear, say) are shown for this one covered picture */
+  scene.traverse(o=>{if(o.visible||o.isLight||hasLight(o))return;o.getWorldPosition(p);if(Math.hypot(p.x-at.x,p.z-at.z)<40){o.visible=true;shown.push(o)}});
+  scene.traverseVisible(o=>{if(!(o.isMesh||o.isPoints||o.isSprite))return;const g=o.geometry;
+    if(o.frustumCulled&&g){if(!g.boundingSphere)g.computeBoundingSphere();p.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
+      if(Math.hypot(p.x-at.x,p.z-at.z)-g.boundingSphere.radius>40)return;o.frustumCulled=false;culled.push(o)}
+    for(const m of[].concat(o.material))for(const k of['map','emissiveMap']){const t=m&&m[k];if(t&&t.image&&!seen.has(t)){seen.add(t);renderer.initTexture(t)}}});
+  try{renderer.compile(scene,cam);renderer.setRenderTarget(null);renderer.render(scene,cam)}
+  finally{for(const o of culled)o.frustumCulled=true;for(const o of shown)o.visible=false}}
 function uiCut(on){$('game').classList.toggle('cut',on);$('skip').hidden=!on;$('skip').textContent='Skip scene ▸▸'}
 function camTo(x,z,slow){S.camF=x===null?null:new T.Vector3(x,0,z+(S.cut?1.1:0));S.camS=slow?.06:.002}
 const THEMES={night:{bpm:46,type:'sine',vol:.05,dur:2.4,seq:[[45,57],0,[52],0,[48,60],0,[52],0]},
@@ -7116,6 +7135,11 @@ function villageMerge(list){const P=[],N=[],U=[],I=[],C=[];let base=0;const v=ne
   if(C.length)g.setAttribute('color',new T.Float32BufferAttribute(C,3));
   g.setIndex(new T.BufferAttribute(new Uint32Array(I),1));g.computeBoundingSphere();return g}
 /* split a merged block into map squares that share its vertices, so squares off screen are not drawn */
+/* fewer triangles for rounded, over-detailed shapes: corners falling in the same small box become one, and flattened triangles go */
+function coarser(g,size){const P=g.attributes.position,I=g.index?g.index.array:null,n=I?I.length:P.count,seen=new Map(),to=new Array(P.count),keep=[];
+  for(let i=0;i<P.count;i++){const k=Math.round(P.getX(i)/size)+','+Math.round(P.getY(i)/size)+','+Math.round(P.getZ(i)/size);if(!seen.has(k))seen.set(k,i);to[i]=seen.get(k)}
+  for(let i=0;i<n;i+=3){const a=to[I?I[i]:i],b=to[I?I[i+1]:i+1],c=to[I?I[i+2]:i+2];if(a!==b&&b!==c&&a!==c)keep.push(a,b,c)}
+  const out=new T.BufferGeometry();for(const a in g.attributes)out.setAttribute(a,g.attributes[a]);out.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));return out}
 function villageChunks(g,cell=18){const I=g.index.array,P=g.attributes.position;if(I.length<18000)return[g];const by=new Map();
   for(let i=0;i<I.length;i+=3){const a=I[i],b=I[i+1],c=I[i+2],k=Math.floor((P.getX(a)+P.getX(b)+P.getX(c))/3/cell)+','+Math.floor((P.getZ(a)+P.getZ(b)+P.getZ(c))/3/cell);
     let l=by.get(k);if(!l)by.set(k,l=[]);l.push(a,b,c)}
@@ -7152,19 +7176,19 @@ function meadow(m){m.userData.grain=1;m.onBeforeCompile=sh=>{GRAIN.on(sh);sh.uni
     {float gk=clamp((diffuseColor.g-diffuseColor.r)*7.0,0.0,1.0);diffuseColor.rgb*=mix(vec3(1.0),texture2D(uMeadow,vWP.xz/2.6).rgb*1.99,gk*.55);}`)};
   m.customProgramCacheKey=()=>'meadow'}
 /* the village model's flat spikes of grass are swapped for the curved tufts, one per clump, culled in blocks */
-function villageTufts(root){const cells=new Map(),old=[],v=new T.Vector3();
+function villageTufts(root,gap=.34,block=8,grow=1,blades=0){const cells=new Map(),old=[],v=new T.Vector3();
   root.traverse(o=>{if(o.isMesh&&/^blade_/.test(o.material.name))old.push(o)});
   for(const o of old){const p=o.geometry.attributes.position,a=p.isInterleavedBufferAttribute?p.data.array:p.array,
       unit=!p.normalized?1:a instanceof Int16Array?1/32767:a instanceof Uint16Array?1/65535:a instanceof Int8Array?1/127:1/255;
     for(let i=0;i<p.count;i++){v.set(p.getX(i),p.getY(i),p.getZ(i)).multiplyScalar(unit).applyMatrix4(o.matrixWorld);
-      const key=Math.floor(v.x/.34)+','+Math.floor(v.z/.34);let c=cells.get(key);if(!c)cells.set(key,c={x:0,z:0,n:0,lo:v.y,hi:v.y});c.x+=v.x;c.z+=v.z;c.n++;c.lo=Math.min(c.lo,v.y);c.hi=Math.max(c.hi,v.y)}
+      const key=Math.floor(v.x/gap)+','+Math.floor(v.z/gap);let c=cells.get(key);if(!c)cells.set(key,c={x:0,z:0,n:0,lo:v.y,hi:v.y});c.x+=v.x;c.z+=v.z;c.n++;c.lo=Math.min(c.lo,v.y);c.hi=Math.max(c.hi,v.y)}
     o.parent.remove(o)}
-  const blocks=new Map();for(const c of cells.values()){c.x/=c.n;c.z/=c.n;const key=Math.floor(c.x/8)+','+Math.floor(c.z/8);if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(c)}
-  const geo=tuftGeo(),col=new T.Color(),d=new T.Object3D(),hash=(a,b)=>{const h=Math.sin(a*12.9898+b*78.233)*43758.5453;return h-Math.floor(h)};
+  const blocks=new Map();for(const c of cells.values()){c.x/=c.n;c.z/=c.n;const key=Math.floor(c.x/block)+','+Math.floor(c.z/block);if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(c)}
+  const geo=tuftGeo(blades),col=new T.Color(),d=new T.Object3D(),hash=(a,b)=>{const h=Math.sin(a*12.9898+b*78.233)*43758.5453;return h-Math.floor(h)};
   for(const list of blocks.values()){const g=geo.clone(),box=new T.Box3();for(const c of list)box.expandByPoint(v.set(c.x,c.lo,c.z));
     g.boundingSphere=box.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=.8;
     const im=new T.InstancedMesh(g,grassMat,list.length);
-    list.forEach((c,i)=>{const r=hash(c.x,c.z),k=Math.min(1.45,Math.max(.75,(c.hi-c.lo)/.27))*(.9+r*.25);d.position.set(c.x,c.lo,c.z);d.rotation.set(0,r*6.28,0);d.scale.setScalar(k);d.updateMatrix();im.setMatrixAt(i,d.matrix);
+    list.forEach((c,i)=>{const r=hash(c.x,c.z),k=Math.min(1.45,Math.max(.75,(c.hi-c.lo)/.27))*(.9+r*.25)*grow;d.position.set(c.x,c.lo,c.z);d.rotation.set(0,r*6.28,0);d.scale.setScalar(k);d.updateMatrix();im.setMatrixAt(i,d.matrix);
       im.setColorAt(i,col.setRGB(.9+hash(c.z,c.x)*.25,.92+r*.14,.85))});
     im.receiveShadow=true;scene.add(im)}
   window.__tufts=(window.__tufts||0)+cells.size}
@@ -7284,10 +7308,12 @@ function woodsInstall(gltf){const root=gltf.scene,done=new Set();
       if(!(x>99.5&&x<133.5&&z>-1.5&&z<78))keep.push(I[i],I[i+1],I[i+2])}
     if(keep.length<I.length)m.geometry.setIndex(keep)}
   root.updateMatrixWorld(true);
-  villageTufts(root); /* the same living grass as Lantern Village */
+  /* the woods are far bigger than the village, so their grass stands a little wider apart (each clump a touch larger) in bigger blocks */
+  villageTufts(root,.43,11,1.2,MOBILE?4:5);
+  root.traverse(o=>{if(o.isMesh&&o.material.name==='rock_real')o.geometry=coarser(o.geometry,.11/(o.getWorldScale(v).x||1))});
   const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
   for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);
-    mesh_.castShadow=!mt.transparent&&!/ground|water|^blade|^g_/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
+    mesh_.castShadow=!mt.transparent&&!/ground|water|^blade|^g_|^rock_real/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
   window.__woods=true}
 if(T.GLTFLoader)loadGLB('models/whisperwood.glb',g=>{try{woodsInstall(g)}catch(e){console.warn('models/whisperwood.glb failed:',e)}});
 
