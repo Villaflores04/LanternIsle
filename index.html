@@ -2844,6 +2844,9 @@ function zap(a,b,col=0xd58bff,w=.13){const g=new T.Group();scene.add(g);const pt
 function makePortal(x,z){const g=new T.Group();g.position.set(x,1.25,z);scene.add(g);
   const ring=new T.Mesh(new T.TorusGeometry(1.1,.1,10,40),basic(0xc58bff)),disc=new T.Mesh(new T.CircleGeometry(1.05,32),new T.MeshBasicMaterial({color:0x240845,transparent:true,opacity:.94,side:T.DoubleSide})),ring2=new T.Mesh(new T.TorusGeometry(.65,.06,8,5),basic(0xff8be0)),orbs=new T.Group();
   disc.position.z=-.01;g.add(ring,disc,ring2,orbs);for(let i=0;i<8;i++){const o=new T.Mesh(G.ball,basic(i%2?0xffffff:0xd58bff));o.position.set(Math.cos(i*.785)*1.1,Math.sin(i*.785)*1.1,.02);o.scale.setScalar(.14);orbs.add(o)}
+  /* the same runes turn inside the gate itself */
+  if(!runeCircle.tex)runeCircle.tex=[runeTex(true),runeTex(false)];
+  {const m=new T.Mesh(new T.PlaneGeometry(2.05,2.05),new T.MeshBasicMaterial({map:runeCircle.tex[0],color:0xe0b8ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false}));m.position.z=.015;ring2.add(m)}
   g.userData={ring2,orbs};g.rotation.x=-.62;g.scale.setScalar(.01);return g}
 const dummies=[];
 /* the ring's own manikins are the dummies; only build stand-ins if the village model failed to load */
@@ -3046,7 +3049,7 @@ async function prologue(){
     await training(c);
   }catch(e){console.error('prologue',e);skipProlog()}
 }
-function skipProlog(){if(typeof filmEnd==='function'&&S.cine3d)filmEnd(true);
+function skipProlog(){if(typeof RUNES!=='undefined')for(const r of RUNES.splice(0))r.drop();if(typeof filmEnd==='function'&&S.cine3d)filmEnd(true);
   S.skip=false;S.room=false;room.visible=false;S.lie=null;S.cut=false;uiCut(false);fade(0);playTheme(null);mood('grey');camTo(null);
   lampLight.intensity=0;lampLight.position.copy(lampHome);lampLight.color.set(lampCol);hero.position.set(16.5,0,21.5);camAt.copy(hero.position);
   rig.hat.visible=true;eyesShut(false);armed=true;S.sword=true;S.flicker=true;swordTier('steel');S.enemiesOn=true;S.prologueDone=true;S.train=false;S.noTravel=false;closeTalk();hud()}
@@ -4027,11 +4030,32 @@ async function festGames(F){const G_=F.garrick;S.cut=true;uiCut(true);look(G_,he
   moodTo('gold',7);
   await say('Garrick [smirk]: Not bad, errand boy. Not bad at all. The boat ride is yours.','Garrick [calm]: Keep the sword till the night is done. You look like you were born holding it.','Mira [smirk]: PIP! The sun is going down. Come watch me light the lantern!')}
 
+/* summoning circles: two rings of runes turning against each other, and a column of light */
+const RUNES=[];
+function runeTex(outer){return canvasTex(512,512,(x,w)=>{const c=w/2,ring=(r,l)=>{x.lineWidth=l;x.beginPath();x.arc(c,c,r,0,7);x.stroke()};x.strokeStyle='#fff';x.lineCap='round';x.shadowColor='#fff';x.shadowBlur=14;
+  if(outer){ring(244,7);ring(226,3);ring(178,5);for(let i=0;i<16;i++){x.save();x.translate(c,c);x.rotate(i/16*Math.PI*2);x.translate(0,-202);x.lineWidth=5;x.beginPath();
+      x.moveTo(0,-15);x.lineTo(0,15);x.moveTo(0,-15+(i%3)*8);x.lineTo(i%2?11:-11,-4+(i%5)*3);if(i%4<2){x.moveTo(-9,9);x.lineTo(9,i%2?1:15)}x.stroke();x.restore()}}
+  else{ring(166,4);ring(78,4);for(const o of[0,Math.PI/3]){x.lineWidth=5;x.beginPath();for(let i=0;i<=3;i++){const a=o+i/3*Math.PI*2;x[i?'lineTo':'moveTo'](c+Math.cos(a)*166,c+Math.sin(a)*166)}x.stroke()}
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2+.5;x.beginPath();x.arc(c+Math.cos(a)*122,c+Math.sin(a)*122,11,0,7);x.stroke()}ring(26,6)}})}
+function runeCircle(x,z,r=1.25,col=0xb968ff){const g=new T.Group();g.position.set(x,.07,z);scene.add(g);
+  const C=runeCircle.tex||(runeCircle.tex=[runeTex(true),runeTex(false)]),add={transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,fog:false,color:col};
+  const discs=C.map((map,i)=>{const m=new T.Mesh(new T.PlaneGeometry(r*2,r*2),new T.MeshBasicMaterial(Object.assign({map},add)));m.rotation.x=-Math.PI/2;m.position.y=i*.015;g.add(m);return m});
+  const beam=new T.Mesh(new T.CylinderGeometry(r*.72,r*.8,3.4,28,1,true),new T.ShaderMaterial({uniforms:{c:{value:new T.Color(col)},a:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'uniform vec3 c;uniform float a;varying vec2 u;void main(){float f=pow(1.0-u.y,2.0)*(.65+.35*sin(u.x*75.0));gl_FragColor=vec4(c*f*a,1.0);}'}));beam.position.y=1.7;g.add(beam);
+  let age=0,shut=-1;const b={t:999,m:g,step(b,dt){age+=dt;const o=Math.min(1,age/.45),q=shut<0?0:Math.min(1,(age-shut)/.5),k=ease(o)*(1-q);
+      g.scale.set(.15+.85*ease(o),1,.15+.85*ease(o));discs[0].rotation.z+=dt*.9;discs[1].rotation.z-=dt*1.5;for(const d of discs)d.material.opacity=k;
+      beam.material.uniforms.a.value=k*(.5+.5*Math.max(0,1-(age-.45)*1.2));if(q>=1)b.t=0},free(){const i=RUNES.indexOf(R);if(i>=0)RUNES.splice(i,1)}};
+  bits.push(b);const R={close(){if(shut<0)shut=age},drop(){scene.remove(g);const i=bits.indexOf(b);if(i>=0)bits.splice(i,1)}};RUNES.push(R);return R}
+/* an actor rises out of a circle of his own */
+async function summon(a,x,z,delay){await wait(delay);const R=runeCircle(x,z,1.2);a.g.position.set(x,-1.9,z);a.g.visible=true;sfx('portal',.45,0,1.3);await wait(.45);
+  await tween(.7,k=>{a.g.position.y=-1.9*(1-ease(k))});sfx('boom',.35,0,1.5);puff(x,.2,z,1,0xd9b8ff);R.close()}
+
 async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   S.cut=true;uiCut(true);S.festNPCs=null;S.goalText='';hud();fade(1);await wait(.6);
   mood('gold');playTheme('night');
-  mira.g.position.set(16.5,0,21.0);jug.g.position.set(18.6,0,21.6);marn.g.position.set(14.6,0,22.9);dov.g.position.set(15.6,0,23.5);pell.g.position.set(17.4,0,23.4);
-  G_.g.position.set(19.8,0,22.9);npc.position.set(13.8,0,22.2);hero.position.set(16.2,0,22.7);S.face=Math.PI;
+  mira.g.position.set(16.5,0,21.0);jug.g.position.set(18.9,0,21.4);marn.g.position.set(10.2,0,23.1);dov.g.position.set(12.4,0,23.5);pell.g.position.set(21.4,0,23.3);
+  G_.g.position.set(23.4,0,22.7);npc.position.set(13.4,0,21.6);hero.position.set(15.4,0,23.0);S.face=Math.PI;
   for(const a of[marn,dov,pell,G_])look(a,16.5,21);npc.rotation.y=Math.atan2(16.5-13.8,21-22.2);look(mira,16.5,25);look(HP,16.5,21);look(jug,16.5,21.5);
   const pole=new T.Group();pole.position.set(0,-.45,.12);mira.rig.arms[1].add(pole);part(pole,'cyl',0x6b4430,0,0,0,.05,.7,.05);const lan=mesh(pole,G.ball,basic(0xffd98a),0,-.42,0);lan.scale.set(.2,.24,.2);
   camAt.set(15.8,0,22.2);camTo(15.8,22.2);fade(0);banner('Dusk: the Lantern Ceremony');moodTo('dusk',5);await wait(.8);
@@ -4049,15 +4073,18 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   await shatterLens();await wait(.8);filmEnd();moodTo('night',3);playTheme('dread');
   await say('The lens bursts apart. Four shards streak across the sky: green over the north woods, blue out to sea, white toward the mountains, red toward the smoking hills.','Black mist begins to roll in from the water.');
   camTo(17,22,true);flash('#c9a0ff');sfx('portal',.6);jug.g.visible=false;
-  const vey=mkVeyra(18.6,21.6);look(vey,16.5,21);vey.rig.arms[1].rotation.x=-1.6;
+  const vey=mkVeyra(18.9,21.4);look(vey,16.5,21);vey.rig.arms[1].rotation.x=-1.6;
   await say('Veyra [smirk]: Forgive the show, Lantern Isle. The lock is broken. Now I only need the key.','Mira [shock]: The juggler... you’re the witch from the old stories!','Veyra [calm]: Veyra. And you, dear, are the key.');
-  const bs=[[15.2,20.4],[18.0,20.0],[20.6,21.4],[14.4,21.4]].map(([x,z])=>{flash('#c9a0ff');const b=mkBandit(x,z);look(b,16.5,21);return b});sfx('boom',.6);atk.shake=.25;
-  for(const[x,z]of[[9.4,22.3],[25.6,21.9],[14.2,19.1],[19.0,19.1]])fireAt(x,z);sfx('boom',.5);
+  await shot([[17,9,28, 17,1,20],[17,13.5,32, 16.8,.5,19.8]],1.4);
+  const spots=[[13.6,18.8],[20.4,18.6],[21,22.3],[12.9,22.3]],bs=spots.map(([x,z])=>{const b=mkBandit(x,z);b.g.visible=false;look(b,16.5,21);return b});
+  await Promise.all(bs.map((b,i)=>summon(b,spots[i][0],spots[i][1],i*.28)));atk.shake=.25;
+  for(const[x,z]of[[8.2,22.4],[26.4,22.2],[11.8,17.2],[22.2,17.2]])fireAt(x,z);sfx('boom',.5);
   await say('The bandits\u2019 staves spit fire. Market stalls and festival strings go up in flames.','Veyra [calm]: Hollow Hand. Take her.','Garrick [angry]: MIRA!');
   await Promise.all([moveTo(bs[0],16.0,20.8,2.6),moveTo(bs[1],17.1,20.6,2.6)]);mira.rig.arms[1].rotation.x=0;
-  const gr=cast(16.6,22.0,{model:'grell',coat:0x3a2f55,hair:0x1b1530,hat:0x1b1530,boot:0x120e1c,scarf:0xef5b4c},1.15);part(gr.rig.head,'ball',0xb8b0c8,0,-.14,.28,.5,.3,.22);
+  filmEnd();
+  const gr=cast(17.9,21.9,{model:'grell',coat:0x3a2f55,hair:0x1b1530,hat:0x1b1530,boot:0x120e1c,scarf:0xef5b4c},1.15);part(gr.rig.head,'ball',0xb8b0c8,0,-.14,.28,.5,.3,.22);
   for(const s of[-1,1]){const e=mesh(gr.rig.head,G.ball,basic(0xffb21e),s*.13,0,.375);e.scale.set(.12,.07,.03)}
-  const club=part(gr.rig.arms[1],'cyl',0x5a3a22,0,-.42,.16,.13,.6,.13);club.rotation.x=-.5;if(globalBake)globalBake(gr.g);flash('#c9a0ff');look(gr,hero.position.x,hero.position.z);
+  const club=part(gr.rig.arms[1],'cyl',0x5a3a22,0,-.42,.16,.13,.6,.13);club.rotation.x=-.5;if(globalBake)globalBake(gr.g);look(gr,hero.position.x,hero.position.z);await summon(gr,17.9,21.9,0);
   playTheme(null);await say('Grell [smirk]: Oi, festival boy! Want the girl back? Get through Grell first!','Pip [angry]: Then move!');
   uiCut(false);S.cut=false;camTo(null);S.hp=S.maxhp;hud();
   const g={a:gr,hp:6,max:6,st:'idle',t:1.4,inv:0};S.grell=g;bossShow('Grell of the Hollow Hand');$('bossfill').style.width='100%';banner('Grell of the Hollow Hand');playTheme('train');
@@ -4076,14 +4103,15 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   {const x0=hero.position.x,z0=hero.position.z;await tween(.5,k=>{hero.position.x=x0-1.6*ease(k);hero.position.z=z0+.4*ease(k);hero.position.y=Math.sin(k*Math.PI)*.7;S.lieX=-1.45*k*k})}
   hero.position.y=.14;sfx('ugh',.6,0,1.3);
   await say('Veyra [sad]: Stay down. Both of you. I take no pleasure in this.','Veyra [calm]: The shards will try to find their way home. Do not let them, boy. Leave them to the Hand.');
-  const portal=makePortal(17.4,19.4);S.portal=portal;look(vey,17.4,19.4);sfx('portal',.8);playTheme('sorrow');
+  const ring=runeCircle(16.8,18.2,2.3);await wait(.5);
+  const portal=makePortal(16.8,18.2);S.portal=portal;look(vey,16.8,18.2);sfx('portal',.8);playTheme('sorrow');
   await tween(1.2,k=>portal.scale.setScalar(Math.max(.01,ease(k))));
-  await moveTo(mira,17.2,20.2,1.8);look(mira,hero.position.x,hero.position.z);
+  await moveTo(mira,16.8,19.4,1.8);look(mira,hero.position.x,hero.position.z);
   await say('Mira [cry]: Pip! The shards! Find the shards, and find me!');
-  const enter=async(a,delay)=>{await wait(delay);await moveTo(a,17.4,19.7,2.2);await tween(.35,k=>a.g.scale.setScalar((a.sc||1)*(1-k)*(1-k)+.001));a.g.visible=false};
+  const enter=async(a,delay)=>{await wait(delay);await moveTo(a,16.8,18.6,2.8);await tween(.35,k=>a.g.scale.setScalar((a.sc||1)*(1-k)*(1-k)+.001));a.g.visible=false};
   await Promise.all([enter(bs[2],0),enter(bs[3],.3),enter(bs[0],.6),enter(mira,.9),enter(bs[1],1.2),enter(gr,1.5),enter(vey,2.1)]);
   await wait(.4);sfx('boom',.7);flash('#c9a0ff');atk.shake=.3;
-  await tween(.6,k=>portal.scale.setScalar(Math.max(.01,1-ease(k))));scene.remove(portal);S.portal=null;
+  await tween(.6,k=>portal.scale.setScalar(Math.max(.01,1-ease(k))));scene.remove(portal);S.portal=null;ring.close();
   for(const q of[mira,vey,gr,...bs])scene.remove(q.g);
   /* aftermath: the dropped festival lantern, and Flicker */
   moodTo('grey',3);
