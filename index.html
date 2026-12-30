@@ -7034,7 +7034,7 @@ let stepT=0;function stepTick(dt){if(!S.moving||!S.playing||S.cut||hero.position
 
 /* ---------- life: people look at Pip and breathe, chickens and crabs wander, Pip pants when hurt ---------- */
 const CRITTERS=[];
-function mkChicken(x,z){const g=group(x,z);part(g,'ball',0xfff8ee,0,.28,0,.34,.3,.42);part(g,'ball',0xfff8ee,0,.5,.15,.2,.22,.2);part(g,'cone',0xffb030,0,.5,.28,.06,.1,.06).rotation.x=Math.PI/2;part(g,'ball',0xef3b3b,0,.63,.15,.06,.08,.12);
+function mkChicken(x,z){const g=group(x,z);g.scale.setScalar(1.7);part(g,'ball',0xfff8ee,0,.28,0,.34,.3,.42);part(g,'ball',0xfff8ee,0,.5,.15,.2,.22,.2);part(g,'cone',0xffb030,0,.5,.28,.06,.1,.06).rotation.x=Math.PI/2;part(g,'ball',0xef3b3b,0,.63,.15,.06,.08,.12);
   for(const s of[-1,1]){part(g,'ball',0x1a1a1a,s*.07,.54,.23,.03,.03,.03);part(g,'cyl',0xffb030,s*.07,.08,0,.03,.16,.03)}part(g,'cone',0xf2ece0,0,.36,-.22,.16,.2,.1).rotation.x=-.8;const c={g,kind:'hen',home:[x,z],t:0,dx:0,dz:0,hop:0};CRITTERS.push(c);if(MDL.on)henModel(c);return g}
 /* a feathered hen built over the model's skeleton, so its idle, walk, peck and flap still drive it */
 const HENS=[[0xa4531d,0xc97a31,0x83390f,0x2e1b12,0xe39b38],[0xeeeade,0xfffaf0,0xddd5c2,0xcfc6b2,0xf8efd6],[0x55545a,0xb9b8b6,0x3e3d44,0x1f1f26,0xd6d3ca],[0xd4903c,0xeab45c,0xb9742c,0x6e3f1c,0xf2c56a]];
@@ -7110,7 +7110,7 @@ function lifeTick(dt,time){const h=hero.position,cut=S.cut;charTick(dt);
   for(const c of CRITTERS){const p=c.g.position;if(Math.abs(p.x-camAt.x)>16){continue}c.t-=dt;const dx=p.x-h.x,dz=p.z-h.z,dd=Math.hypot(dx,dz);
     if(dd<1.8&&!S.dun){c.dx=dx/dd;c.dz=dz/dd;c.t=.6;c.run=true}
     else if(c.t<=0){c.run=false;c.t=1+Math.random()*2.5;const a=Math.random()*6.28,far=Math.hypot(p.x-c.home[0],p.z-c.home[1])>2.5;c.dx=far?Math.sign(c.home[0]-p.x)*.7:(Math.random()<.4?0:Math.sin(a));c.dz=far?Math.sign(c.home[1]-p.z)*.7:(Math.random()<.4?0:Math.cos(a))}
-    const sp=(c.run?3.2:.8)*(c.kind==='crab'?1.2:1),mv=Math.abs(c.dx)+Math.abs(c.dz)>.05;if(mv){const nx=p.x+c.dx*sp*dt,nz=p.z+c.dz*sp*dt;if(!blocked(nx,nz,.2)){p.x=nx;p.z=nz}
+    const sp=(c.run?3.2:.8)*(c.kind==='crab'?1.2:1),mv=Math.abs(c.dx)+Math.abs(c.dz)>.05;if(mv){const nx=p.x+c.dx*sp*dt,nz=p.z+c.dz*sp*dt;if(!blocked(nx,nz,c.kind==='hen'?.28:.2)){p.x=nx;p.z=nz}
       if(c.kind==='hen'){c.g.rotation.y=Math.atan2(c.dx,c.dz);p.y=Math.abs(Math.sin(time*(c.run?18:10)))*.06}else c.g.rotation.y=Math.atan2(c.dz,-c.dx)}
     else{p.y=0;if(c.kind==='hen')c.g.children[1].position.y=.5+Math.max(0,Math.sin(time*5+c.home[0]))*-.12}
     if(c.m){p.y=0;henTick(c,dt,time,mv)}}
