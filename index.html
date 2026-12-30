@@ -7797,11 +7797,30 @@ function pipPoint(b,child,dir){const to=dir.clone().applyQuaternion(pipParentQ(b
 function pipSplitHat(skins){for(const o of skins.slice()){const n=o.material.name;if(/^(v2_(red|cream|feather|featherrib)|hat_thread_)/.test(n))o.userData.hat=1;
   else if(n==='v2_gold'&&o.geometry.index){const g=o.geometry,p=g.attributes.position,ix=g.index,hi=[],lo=[];for(let i=0;i<ix.count;i+=3){const t=[ix.getX(i),ix.getX(i+1),ix.getX(i+2)];(p.getY(t[0])>1.14?hi:lo).push(...t)}
     if(hi.length&&lo.length){const h=o.clone(),part=list=>{const c=g.clone();c.setIndex(list);return c};h.geometry=part(hi);o.geometry=part(lo);h.userData={hat:1};h.bind(o.skeleton,o.bindMatrix);o.parent.add(h);skins.push(h)}}}}
+/* The model's scalp is a smooth dome with locks only round its rim (the cap used to cover it). These swirl out from a whorl at the back of
+   the crown to meet that rim; they ride on the head bone and show only when the hat is off. Sizes are in the model's own space. */
+function pipCrownHair(){const C=new T.Vector3(0,1.14,-.043),R=new T.Vector3(.373,.33,.31),V=[],I=[],N=9;
+  const dir=(pol,az)=>new T.Vector3(Math.sin(pol)*Math.sin(az),Math.cos(pol),Math.sin(pol)*Math.cos(az)), /* az 0 = face */
+    on=(d,lift)=>d.clone().multiply(R).multiplyScalar(lift).add(C),whorl=dir(.36,Math.PI);
+  /* one lock: from near the whorl to (pol, az), bending a little sideways, widest early and ending in a point */
+  const lock=(pol,az,wide,rise,bend,from=0)=>{const end=dir(pol,az),base=V.length/3,at=t=>{const d=whorl.clone().lerp(end,t).normalize(),
+      side=new T.Vector3().crossVectors(end.clone().sub(whorl),d).normalize();return d.addScaledVector(side,Math.sin(t*Math.PI)*bend).normalize()};
+    for(let i=0;i<=N;i++){const k=i/N,t=from+(1-from)*k,d=at(t),side=new T.Vector3().crossVectors(at(Math.min(1,t+.04)).sub(at(Math.max(0,t-.04))),d).normalize(),
+        w=wide*Math.pow(Math.sin(Math.PI*(.1+.9*k)),.75),lift=1.012+rise*Math.sin(Math.PI*(.12+.76*k))+(k>.8?(k-.8)*.12:0);
+      for(const[s,h]of[[-1,1.004],[-.45,lift],[0,lift+rise*.45],[.45,lift],[1,1.004]]){const v=on(d.clone().addScaledVector(side,s*w).normalize(),h);V.push(v.x,v.y,v.z)}}
+    for(let i=0;i<N;i++)for(let j=0;j<4;j++){const a=base+i*5+j,b=a+5;I.push(a,a+1,b,a+1,b+1,b)}};
+  /* [how far down, which way round]: longer over the back and sides, shorter toward the fringe */
+  for(let n=0;n<13;n++){const az=n/13*Math.PI*2+.1,front=Math.max(0,Math.cos(az));lock(1.3-.38*front,az,.25,.045+(n%3)*.012,.13)}
+  for(let n=0;n<9;n++){const az=n/9*Math.PI*2+.36;lock(.72+.12*(n%2),az,.2,.085+(n%2)*.02,.2)}
+  const g=new T.BufferGeometry(),col=new T.Color(.0103,.0423,.0685).convertLinearToSRGB().multiplyScalar(1.08),cols=[];for(let i=0;i<V.length/3;i++)cols.push(col.r,col.g,col.b);
+  g.setAttribute('position',new T.Float32BufferAttribute(V,3));g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.setIndex(I);g.computeVertexNormals();
+  const m=new T.Mesh(g,pipLit(new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.02,side:T.DoubleSide})));m.castShadow=m.receiveShadow=false;return m}
 function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByName('mixamorig'+n);if(!b)throw new Error('missing bone '+n);return b};
   const arms=['Right','Left'].map(s=>({up:B(s+'Arm'),fore:B(s+'ForeArm'),hand:B(s+'Hand')})),legs=[B('RightUpLeg'),B('LeftUpLeg')],head=B('Head');
   const skins=[];root.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});pipSplitHat(skins);const isHat=o=>{if(o.userData.hat)return true;for(;o;o=o.parent)if(/^PipHat/.test(o.name))return true;return false};
   const look=pipLit(new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.02,skinning:true,morphTargets:true,side:skins.some(o=>o.material.side===T.DoubleSide)?T.DoubleSide:T.FrontSide})); /* one material: all of Pip draws in one or two goes */
   root.updateMatrixWorld(true);
+  const crown=pipCrownHair();root.add(crown);root.updateMatrixWorld(true);head.attach(crown);crown.visible=false;
   const meshes=[skins.filter(o=>!isHat(o)),skins.filter(isHat)].map(list=>{if(!list.length)return null;const m=pipMerge(list,look);list[0].parent.parent.add(m);return m});
   skins.forEach(o=>o.parent.remove(o));
   const bones=skins[0].skeleton.bones,rest=bones.map(b=>[b.position.clone(),b.quaternion.clone(),b.scale.clone()]);
@@ -7820,7 +7839,7 @@ function pipInstall(gltf){const root=gltf.scene,B=n=>{const b=root.getObjectByNa
   /* the lift arms take the model's colours: bare upper arm, brown shoulder piece and bracer, dark glove */
   for(const A of UPARMS.arms)for(const[g,col]of[[A.up,0xffd2a8],[A.fore,0x6e3d2c],[A.sho,0x6e3d2c],[A.el,0xffd2a8],[A.hand,0x3f2a20]])g.children.forEach(c=>c.material=mat(col));
   for(const p of[rig.body,armR.hand,armL.hand])for(const c of p.children)if(c.isMesh&&c!==nock)c.layers.set(31);
-  Object.assign(PIPM,{ready:true,root,mixer,act,bones,rest,arms,legs,shins:[B('RightLeg'),B('LeftLeg')],head,body:meshes[0],hat:meshes[1]})}
+  Object.assign(PIPM,{ready:true,root,mixer,act,bones,rest,arms,legs,shins:[B('RightLeg'),B('LeftLeg')],head,body:meshes[0],hat:meshes[1],crown})}
 /* called every frame, after the puppet has been posed */
 function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
   pipFill.value=Math.min(1,hemi.intensity/.66);
@@ -7854,7 +7873,7 @@ function pipSkin(dt){if(!PIPM.ready)return;const P=PIPM,A=P.act,w=P.w;
     if(!lift)a.hand.position.copy(pipBodyPos(n.hand)).addScaledVector(d2.normalize(),.07)}); /* sword, shield and tools ride in the model's hands (not during the lift, or the shield would go up too) */
   const blink=lids[0].visible?1:0,smile=(S.lift&&UPARMS.grin.visible)||S.cheer>0?1:0;
   for(const m of[P.body,P.hat])if(m){m.morphTargetInfluences[0]=blink;m.morphTargetInfluences[1]=smile}
-  if(P.hat)P.hat.visible=rig.hat.visible}
+  if(P.hat)P.hat.visible=rig.hat.visible;P.crown.visible=!rig.hat.visible}
 if(T.GLTFLoader&&!/[?&]oldpip\b/.test(location.search))loadGLB('models/pip.glb',g=>{try{pipInstall(g)}catch(e){console.warn('models/pip.glb not used:',e)}},()=>{});
 
 /* ---------- Captain Vorn's 3D model (models/vorn.glb) ----------
