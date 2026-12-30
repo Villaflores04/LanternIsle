@@ -805,7 +805,7 @@ const inPuzzle=(x,z,m)=>LOGAT.some(([a,b])=>x>=a-m&&x<a+7+m&&z>=b-m&&z<b+8+m);
 for(const[px,pz]of LOGAT)for(let z=pz-1;z<=pz+8;z++)for(let x=OX+4;x<=OX+29;x++){const edge=z<pz||z>pz+7;
   if(edge?x===px+3:x>=px&&x<px+7)continue;solid[z][x]=true}
 /* trunks, cabins, tents, stones and camp props of the model */
-for(const t of'110,26 110,55 110,56 110,57 110,58 111,56 111,57 112,9 112,12 112,28 112,37 112,56 112,57 113,55 113,56 113,57 114,6 114,8 114,10 114,13 114,55 114,59 115,11 115,13 117,10 117,27 117,39 117,48 119,60 118,6 118,8 118,10 118,13 119,15 120,9 120,12 120,55 120,59 120,60 121,24 121,55 121,56 121,59 121,60 122,55 122,56 122,59 122,60 123,55 123,56 123,59 124,53'.split(' ')){const[x,z]=t.split(',').map(Number);solid[z][x]=true}
+for(const t of'110,26 110,55 110,56 110,57 110,58 111,56 111,57 112,9 112,12 112,28 112,37 112,56 112,57 113,55 113,56 113,57 114,6 114,8 114,10 114,13 114,55 114,59 115,11 115,13 117,10 117,27 117,39 117,48 119,60 118,6 118,8 118,10 118,13 119,15 120,9 120,12 120,55 120,59 120,60 121,24 121,55 121,56 121,59 121,60 122,55 122,56 122,59 122,60 123,55 123,56 123,59 124,53 118,4 119,4 120,4 121,4'.split(' ')){const[x,z]=t.split(',').map(Number);solid[z][x]=true}
 for(let z=24;z<=28;z++)for(let x=OX+9;x<=OX+13;x++)if(Math.hypot(x-OX-11,z-26)<2.1)solid[z][x]=true;
 const PX=OX+11,PZ=26,pondR=a=>1.95+Math.sin(a*3+1)*.17+Math.sin(a*5)*.1;
 /* lily pads and lotus flowers */
@@ -1990,7 +1990,7 @@ $('go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioConte
 /* ---------- movement ---------- */
 const LOGX=OX+12.5;function onLog(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>49.9&&z<52.05&&x>LOGX-1.2&&x<LOGX+1.2}
 function onLogTop(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>48.75&&z<52.15&&Math.abs(x-LOGX)<.32}
-function blocked(x,z,r){if(S.inside)return insideBlocked(x,z,r);if(!S.room&&!S.dun&&!S.echo&&x>SX+11.8&&x<SX+13.2&&z>21&&z<28.2)return false;if(onLog(x,z)&&Math.abs(x-LOGX)>.24)return true;if(S.echo&&!S.dun){const e=echoCell(x,z,r);if(e!==null)return e}if(!S.room&&!S.dun){const f=floorBlk(x,z,r);if(f!==null)return f}if(S.room)return roomBlocked(x,z,r);if(S.dun)return dunBlocked(x,z,r);if(seaX(x)&&z+r>shore(x)-.12)return true;for(const[i,j]of[[r,r],[-r,r],[r,-r],[-r,-r]]){const tx=Math.round(x+i),tz=Math.round(z+j);if(!solid[tz]||solid[tz][tx]!==false)return true}return false}
+function blocked(x,z,r){if(S.inside)return insideBlocked(x,z,r);if(!S.room&&!S.dun&&!S.echo&&x>SX+11.8&&x<SX+13.2&&z>21&&z<28.2)return false;if(onLog(x,z)&&Math.abs(x-LOGX)>.24)return true;if(!S.echo&&!S.dun&&!S.room&&S.treeDown&&z>49.3&&z<51.7&&x>111.4&&x<113.6&&Math.abs(x-112.5)>.45)return true;if(S.echo&&!S.dun){const e=echoCell(x,z,r);if(e!==null)return e}if(!S.room&&!S.dun){const f=floorBlk(x,z,r);if(f!==null)return f}if(S.room)return roomBlocked(x,z,r);if(S.dun)return dunBlocked(x,z,r);if(seaX(x)&&z+r>shore(x)-.12)return true;for(const[i,j]of[[r,r],[-r,r],[r,-r],[-r,-r]]){const tx=Math.round(x+i),tz=Math.round(z+j);if(!solid[tz]||solid[tz][tx]!==false)return true}return false}
 function slide(o,dx,dz,r){if(!blocked(o.x+dx,o.z,r))o.x+=dx;if(!blocked(o.x,o.z+dz,r))o.z+=dz}
 function hurt(from){if(S.inv>0)return;buzz(40);
   if(S.guard>.6){const gx=from.x-hero.position.x,gz=from.z-hero.position.z,gd=Math.hypot(gx,gz)||1;if((gx*Math.sin(S.face)+gz*Math.cos(S.face))/gd>(S.rim?-.3:.1)){S.inv=.35;sfx('clang',.8);spark(hero.position.x+gx/gd*.6,hero.position.z+gz/gd*.6,0xffe9a6);atk.shake=.1;for(let i=0;i<4;i++)slide(hero.position,-gx/gd*.12,-gz/gd*.12,.28);return}}
@@ -3116,8 +3116,8 @@ const aliveIn=(x0,x1,z0,z1)=>dunEn.some(e=>!e.dead&&e.home[0]-DX>=x0&&e.home[0]-
 const openDoor=(d,cells)=>{cells.forEach(([x,z])=>gm[z][x]='.');tween(.9,k=>{d.position.y=-2.5*ease(k)});sfx('door',.8)};
 
 /* ---------- Garrick's old shield, in a chest at the top of Whisperwood ---------- */
-const WCHEST=(()=>{const x=OX+19,z=5,g=group(x,z);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);part(g,'box',0x6b3f2a,0,.05,0,.86,.1,.66);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lid);solid[z][x]=true;return{g,lid,x,z}})();
-async function openShieldChest(){S.shield=true;S.eqB='shield';S.grdL=null;S.dirty=true;shieldG.visible=true;$('grd').hidden=false;S.cut=true;sfx('door',.6);
+const WCHEST=(()=>{const x=OX+19,z=6,g=group(x,z);g.scale.setScalar(1.25);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);part(g,'box',0x6b3f2a,0,.05,0,.86,.1,.66);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lid);solid[z][x]=true;return{g,lid,x,z}})();
+async function openShieldChest(){S.shield=true;S.wch=true;S.eqB='shield';S.grdL=null;S.dirty=true;shieldG.visible=true;$('grd').hidden=false;S.cut=true;sfx('door',.6);
   await tween(.5,k=>{WCHEST.lid.rotation.x=-1.9*k});S.cut=false;itemGet('shield','Garrick’s Shield');hud();
   say('You found a wooden shield! Hold Guard (L, or the Guard button) to raise it. Face an attacker and it will turn the blow.')}
 
@@ -4258,13 +4258,10 @@ pine.g.position.set(OX+12.5,0,52.25);scene.add(pine.g);
 solid[52][OX+12]=solid[52][OX+13]=true;
 for(const[dx,dz]of[[-.9,.45],[.95,.4],[.05,1.05]]){const g=new T.Group();g.position.set(OX+12.5+dx,0,52.25+dz);scene.add(g);
   pine.tend.push({g,alive:true})}
-const planks=new T.Group();planks.position.set(OX+12.5,0,50.45);planks.visible=false;scene.add(planks);
-{for(let i=0;i<14;i++)part(planks,'box',i%2?0xb98a58:0xa97a4c,0,.16,-2.05+i*.315,1.6,.07,.29);for(const s of[-1,1]){part(planks,'box',0x7d5034,s*.72,.08,0,.14,.14,4.3);for(const z of[-2.05,0,2.05])part(planks,'cyl',0x6b4430,s*.78,.4,z,.1,.8,.1);part(planks,'box',0x9a6236,s*.78,.74,0,.05,.05,4.2)}
-  for(const z of[-2.1,2.1])part(planks,'box',0x7d5034,0,.04,z,1.9,.16,.3)}
 function fellPine(instant){pine.down=true;S.treeDown=true;S.dirty=true;
-  const done=()=>{pine.trunk.visible=true;pine.trunk.rotation.x=-Math.PI/2;pine.trunk.position.y=.25;planks.visible=true;for(let z=48;z<=52;z++)for(const x of[OX+12,OX+13]){if(z>=50&&z<=51)solid[z][x]=false}solid[52][OX+12]=solid[52][OX+13]=false;pine.tend.forEach(t=>{t.alive=false;t.g.visible=false})};
+  const done=()=>{pine.trunk.visible=true;pine.trunk.rotation.x=-Math.PI/2;pine.trunk.position.y=-.08;for(let z=48;z<=52;z++)for(const x of[OX+12,OX+13]){if(z>=50&&z<=51)solid[z][x]=false}solid[52][OX+12]=solid[52][OX+13]=false;pine.tend.forEach(t=>{t.alive=false;t.g.visible=false})};
   if(instant){done();return Promise.resolve()}
-  sfx('rustle',.7);return tween(1.1,k=>{pine.trunk.rotation.x=-.18-(Math.PI/2-.18)*k*k;pine.trunk.position.y=.25*k}).then(()=>{done();sfx('boom',.8);atk.shake=.35;burst(OX+12.5,49.2,0x8a6a4a,24);burst(OX+12.5,50.8,0x9fe6ff,18)})}
+  sfx('rustle',.7);return tween(1.1,k=>{pine.trunk.rotation.x=-.18-(Math.PI/2-.18)*k*k;pine.trunk.position.y=-.08*k}).then(()=>{done();sfx('boom',.8);atk.shake=.35;burst(OX+12.5,49.2,0x8a6a4a,24);burst(OX+12.5,50.8,0x9fe6ff,18)})}
 /* Fernhollow's people */
 const FERN=[];
 {const add=(x,z,o,face,talk)=>{const a=cast(x,z,Object.assign({nohat:true},o));if(globalBake)globalBake(a.g);a.g.rotation.y=face;FERN.push({a,talk});return a};
@@ -4302,7 +4299,7 @@ function woodsStrike(hit){logStrike();
     tween(.4,k=>{t.g.scale.y=Math.max(.001,1-k)}).then(()=>{t.g.visible=false});if(!pine.tend.some(q=>q.alive))flickerSay('Flicker [smirk]: Vines gone! Now hit the trunk.')}
   if(!pine.down&&hit(pine.g.position.x,pine.g.position.z,.4)){
     if(pine.tend.some(t=>t.alive)){sfx('clang',.5);spark(pine.g.position.x,pine.g.position.z+.4,0xc9a0ff);if(!S.vineMsg){S.vineMsg=true;say('The black vines hold the trunk fast. Cut them first.')}}
-    else{pine.hits++;pine.shake=.3;sfx('hit',.6);burst(pine.g.position.x,pine.g.position.z+.4,0x8a6a4a,8);if(pine.hits>=3)fellPine().then(()=>{banner('A bridge across the river');S.goalText='';hud();say('The dead pine crashes down across the river. Bram runs over with an armful of planks and nails a walkway along it. A proper bridge!','Flicker [smirk]: Timber! ...I’ve always wanted to say that. Have I? I don’t remember.')})}}
+    else{pine.hits++;pine.shake=.3;sfx('hit',.6);burst(pine.g.position.x,pine.g.position.z+.4,0x8a6a4a,8);if(pine.hits>=3)fellPine().then(()=>{banner('A log across the river');S.goalText='';hud();say('The dead pine crashes down across the river. One great log, bank to bank. Walk along it!','Flicker [smirk]: Timber! ...I’ve always wanted to say that. Have I? I don’t remember.')})}}
   for(const g of GRUNTS){if(g.dead||g.inv>0||!g.a.g.visible)continue;const p=g.a.g.position;if(!hit(p.x,p.z,.45))continue;
     g.hp-=atk.m.dmg*S.dmgMul;g.inv=.4;sfx('hit',.6);spark(p.x,p.z,0xffffff);burst(p.x,p.z,0xffffff,5);atk.stop=.05;atk.shake=.12;
     const dx=p.x-hero.position.x,dz=p.z-hero.position.z,d=Math.hypot(dx,dz)||1;for(let i=0;i<4;i++)slide(p,dx/d*.18,dz/d*.18,.3);if(g.st==='wind'){g.st='recover';g.t=.6;g.a.rig.arms[1].rotation.x=0}
@@ -4338,6 +4335,8 @@ function logStrike(){if(S.echo||S.inside||S.room||LOGW.some(Q=>Q.roll))return;
 function logTick(dt){for(const Q of LOGW){const a=Q.roll;if(!a)continue;a.t+=dt;const k=Math.min(1,a.t/a.dur),n=a.r.path.length,d=n*k*k*(3-2*k),g=a.v.g;
   g.position.x=a.x+a.dx*d;g.position.z=a.z+a.dz*d;a.v.spin.rotation[a.ax]=a.a0+a.turn*d;
   g.position.y=k<1?Math.abs(Math.sin(d*Math.PI*2))*.025:0;
+  /* the ground the log has left opens straight away, so Pip can follow right behind it */
+  const gone=Math.floor(d-.2);if(k<1&&gone>0&&gone!==a.gone){a.gone=gone;logSolid(Q,new Set(a.r.path.slice(gone).flat()))}
   if(k<1){if(d>a.step+.5){a.step++;sfx('rustle',.25);burst(g.position.x-a.dx*.35,g.position.z-a.dz*.35,0xb9a184,4)}continue}
   const u=a.t-a.dur;
   if(!a.r.sunk){const w=Math.min(1,u/.35);a.v.spin.rotation[a.ax]+=a.turn*.07*Math.sin(w*Math.PI*3)*(1-w);if(!a.land){a.land=true;sfx('hit',.35)}
@@ -4399,7 +4398,7 @@ function setEcho(on,from){S.echo=on;ECHO.from=from||ECHO.from;ECHO.t=ECHO.max;
   canvasEl.style.filter=on?'sepia(.55) saturate(.75) brightness(1.06) contrast(.95)':'';$('echoV').hidden=!on;$('echobar').hidden=!on;
   echoOnly.forEach(g=>g.visible=on);SHRINES.forEach(s=>s.f.material.color.setHex(on?0xffd27a:0x8fd8ff));
   VILLAGERS.forEach(v=>v.a.g.visible=!on);FERN.forEach(f=>f.a.g.visible=!on);npc.visible=!on;
-  if(typeof planks!=='undefined')planks.visible=!on&&pine.down;webG.visible=!on&&S.webOn;ECHEST.forEach(c=>{if(c.open||S[c.id])c.lid.rotation.x=-1.9});
+  webG.visible=!on&&S.webOn;ECHEST.forEach(c=>{if(c.open||S[c.id])c.lid.rotation.x=-1.9});
   ECHO.wisp.visible=false;S.atkL=null;hud()}
 async function echoShift(on,s){S.cut=true;flash(on?'#fff3c4':'#c9e9ff');sfx('portal',.6,0,on?1.4:.8);await wait(.25);
   if(!on&&ECHO.from&&blocked(hero.position.x,hero.position.z,.28)===true){const f=ECHO.from;hero.position.set(f.x,0,f.z+1.1);camAt.copy(hero.position)}
@@ -6996,6 +6995,7 @@ function woodsInstall(gltf){const root=gltf.scene,done=new Set();
         const g2=g.clone();g2.setIndex(new T.BufferAttribute(new Uint32Array(way),1));for(const dz of[8,14.3,20.6]){const w=new T.Mesh(g2,c.material);c.matrixWorld.decompose(w.position,w.quaternion,w.scale);w.position.z+=dz;w.position.y+=.006;root.userData.way=(root.userData.way||[]).concat(w)}});
       else if(/^(Bush|Fern|Flower|Shroom|Pebble)/.test(o.name)&&o.position.z>-9)south.add(o.clone())}
     root.add(south);for(const w of root.userData.way||[])root.add(w)}
+  for(const o of[...root.children])if(/^(Pine0\.?094|Oak0\.?072|Oak0\.?073)$/.test(o.name))root.remove(o); /* they hid the shield chest */
   root.position.set(104,0,62);root.updateMatrixWorld(true);
   const all=re=>root.children.filter(o=>re.test(o.name)),v=new T.Vector3(),
     shade=o=>{o.traverse(c=>{if(c.isMesh)c.castShadow=c.receiveShadow=true});return o};
@@ -7353,7 +7353,7 @@ function trainBall(){const g=new T.Group();const m1=new T.MeshStandardMaterial({
 function excl(a){const t=canvasTex(64,96,(x,w,h)=>{x.fillStyle='#ffd23d';x.strokeStyle='#17324a';x.lineWidth=8;x.font='bold 84px Georgia';x.textAlign='center';x.strokeText('!',32,78);x.fillText('!',32,78)});
   const m=new T.Mesh(new T.PlaneGeometry(.35,.52),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));const p=a.g.position;m.position.set(p.x,2.55,p.z);m.quaternion.copy(cam.quaternion);scene.add(m);return m}
 
-const FLAGS=['ww2','duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
+const FLAGS=['wch','ww2','duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
   'key1','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
 let SAVE_DATA=null;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===SAVE_VER&&d.S&&d.S.prologueDone)SAVE_DATA=d}}catch(_){SAVE_DATA=null}
 let savedFade=0;
@@ -7418,6 +7418,8 @@ function continueGame(){let d;try{d=JSON.parse(localStorage.getItem(SAVE_KEY))}c
   if(!d.S.ww2&&d.pos&&d.pos[0]>100&&d.pos[0]<150){if(d.pos[1]>13.9)d.pos[1]+=36;else{d.pos[0]=116;d.pos[1]=13}}
   Object.assign(S,d.S);S.ww2=true;S.dirty=false;spawnVillagers();setSlide(S.slideOn!==false);
   if(S.treeDown||S.act2||(d.pos&&d.pos[0]>100&&d.pos[0]<150&&d.pos[1]<50.5))fellPine(true);else pine.tend.slice(0,S.tendrilsCut||0).forEach(t=>{t.alive=false;t.g.visible=false});
+  /* saves from before the chest: the shield is taken back until Pip finds it by the ruins */
+  if(!S.wch&&!S.lit&&!S.act2&&!d.dun)S.shield=false;
   shieldG.visible=!!S.shield;$('grd').hidden=!S.shield;
   restoreWorld(d);
   if(S.lit)mood(S.act3?'day':'dawn');
@@ -7437,9 +7439,9 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeIt
     cont.hidden=true;begin()}}
 
 /* chapters: start any act from a clean, consistent state (the current save is backed up first) */
-{const QX_=QX,base={prologueDone:true,said:true,sword:true,shield:true,flicker:true,eqA:'sword',eqB:'shield',motes:40,hp:5,maxhp:5,pieces:0};
+{const QX_=QX,base={prologueDone:true,said:true,sword:true,flicker:true,eqA:'sword',eqB:'shield',motes:40,hp:5,maxhp:5,pieces:0};
   const a1=Object.assign({},base);
-  const a2=Object.assign({},a1,{lit:true,act2:true,key1:true,doorD:true,braz:3,bossKey:true,doorB:true,dmgMul:2,shards:1,hp:6,maxhp:6,treeDown:true,tendrilsCut:6,metBram:true,fk1:true,motes:80});
+  const a2=Object.assign({},a1,{shield:true,wch:true,lit:true,act2:true,key1:true,doorD:true,braz:3,bossKey:true,doorB:true,dmgMul:2,shards:1,hp:6,maxhp:6,treeDown:true,tendrilsCut:6,metBram:true,fk1:true,motes:80});
   const a3=Object.assign({},a2,{cellDone:true,lantern:true,celDoorN:true,bossKeyC:true,celDoorK:true,pendant:true,hp:7,maxhp:7,motes:120});
   const a4=Object.assign({},a3,{act3:true,bombs:10,roll:true,thrust:true,coralDone:true,fins:true,hook:true,tideLow:true,bossKeyK:true,corDoorB:true,webOn:false,wallOn:false,pageT:true,shards:2,hp:8,maxhp:8,slideOn:false,ilse:true,maela1:true,eqB:'hook',motes:160});
   const a5=Object.assign({},a4,{act4:true,bow:true,gateUp:true,wallF:true,armory:true,eyeL:true,eyeR:true,fortDone:true,fk4:true,shards:3,hp:9,maxhp:9,eqB:'bow',motes:200});
@@ -7640,7 +7642,7 @@ hud();S.dirty=false;requestAnimationFrame(frame);
     for(let i=0;i<im.count;i++){im.getMatrixAt(i,mx);box.expandByPoint(v.setFromMatrixPosition(mx));r=Math.max(r,r0*mx.getMaxScaleOnAxis())}
     const g=new T.BufferGeometry();g.index=src.index;for(const n in src.attributes)g.setAttribute(n,src.attributes[n]);g.boundingSphere=box.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=r+2;
     im.geometry=g;im.frustumCulled=true;CULLED.push([im,im.instanceMatrix.version])}}
-window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,planks,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
+window.__lantern={cam,camTo,atk,hero,festGames,festCast,ROOMX,hud,IG_RAYS,itemGet,SX,GX,onLog,LOGX,fellPine,areaTheme,mT:()=>[areaT,S.cut,S.playing,BOSSM,!!th,thArea],thName:()=>thName,bossShow,bossHide,kaitoDuel,kd,KITE,questAct,W6,pipFace,PF,VILLAGERS,spawnVillagers,scorchWater:(x,z)=>scorchWater(x,z),shM,SHL,HPC,CAT,openJournal,closeJournal,sideAct,INSIDE,exitInside,enterDun,enterCel,enterCoral,enterFort,enterMine,travel,sailScene,fireArrow,SH,SHP,QX,VOLC,solid,land,vy,vyDamage,vyArrow,VGEMS,LRX,LRZ,enterLamp,vyGiant,TW,TWX,enterTower,twStairs,twArrow,twBomb,twWater,twPush,twAct,twHook:()=>0,blocked,useSlot,enemies,enterInside,shellI:()=>shell,mood,person,FACES,rowboat:boat,BOATS,rollWrap,pipAnim,doRoll,pipIdle,ROLL_D,cam,renderer,scene,rig,bombsL:()=>bombs,aimRelease,AIMD,bowM,armL,krArrowCheck,krEyePos,KHOME,jetTick,heldGun,SHL,crGate,enterCrater,scorchWater,waterHit,sprayWater,inScorch,kr,W6,shell,sailScene,tourney,krArrow,STANDERS,oru,rheaT,VOLC,exitMine,T,mq,MB,LIFT,mg,mgSlump:(m)=>mgSlump(m),enterMine,mineRestore,tavi,gauntUse,homeScene,cinderTalk,EMB,cBoulder,cHeart,forge,kettle,rheaS,miraV:()=>miraV,arrows,fortLabel,fNear,useSlot,fCheckRooms,grlStun,blocked,FX,fq,FGR,grl,fBowC,EYES,enterFort,exitFort,fortRestore,FPOSTS,fEn,GX,GREY,anchor,setSlide,rockSlide,SHRINES,ECHO,setEcho,echoShift,ECHEST,MEM,pine,GRUNTS,FERN,fellPine,INSIDE,VILLAGERS,enterInside,exitInside,spawnVillagers,ask,store,smithy,tavern,writeSave,continueGame,snapshot,eraseSave,enterCoral,act3Start,ori,gk,POSTS,kHook,kBoss,kFins,webG,wallG,korEn,coralAct,worldAct3,hookTo,FADE,TERR,STAIR,heartP,hud,cel,gc,ward,enterCel,wardIntro,celEn,sconces,k1,k2,act2Start,dun,gm,boss,enterDun,bossIntro,dunEn,braz,c1,c2,prologue,skipProlog,say,advance,D,drawFace,mood,room,dummies,RX,RZ,MOBILE,pix:()=>pixelNow,WAVES,SR,buffers,armR,sword,arm:()=>{armed=true},shore,LH,act,atk,startSwing,cam,camAt,renderer,scene,S,hero,solid,enemies,items,bushes};
 })();
 </script>
 </body></html>
