@@ -2810,7 +2810,7 @@ function tickPro(dt,time){
   for(let i=tweens.length-1;i>=0;i--){const q=tweens[i];q.t+=d;const k=S.skip?1:Math.min(1,q.t/q.d);q.fn(k);if(k>=1){tweens.splice(i,1);q.r()}}
   for(let i=movers.length-1;i>=0;i--){const m=movers[i],p=m.a.g.position,dx=m.x-p.x,dz=m.z-p.z,dd=Math.hypot(dx,dz);
     if(S.skip||dd<.06){p.x=m.x;p.z=m.z;m.a.rig.legs.forEach(l=>l.rotation.x=0);movers.splice(i,1);m.r();continue}
-    const st=Math.min(dd,m.sp*d);p.x+=dx/dd*st;p.z+=dz/dd*st;const fa=Math.atan2(dx,dz);m.a.g.rotation.y=fa;if(m.a.isH)S.face=fa;
+    const st=Math.min(dd,m.sp*d);p.x+=dx/dd*st;p.z+=dz/dd*st;const fa=Math.atan2(dx,dz),ry=m.a.g.rotation.y;m.a.g.rotation.y=ry+Math.atan2(Math.sin(fa-ry),Math.cos(fa-ry))*Math.min(1,d*14);if(m.a.isH)S.face=fa;
     const sw=Math.sin(time*13*(m.sp>3?1.4:1));m.a.rig.legs.forEach((l,j)=>l.rotation.x=(j?-sw:sw)*.8);m.a.rig.body.position.y=Math.abs(sw)*.05}
   weepers.forEach((v,i)=>{v.rig.body.position.y=Math.sin(time*8+i*2)*.012});
   if(S.portal){const p=S.portal;p.userData.orbs.rotation.z+=dt*2.4;p.userData.ring2.rotation.z-=dt*3}
@@ -4074,6 +4074,20 @@ async function veyraRises(jug,balls,vey){const x=jug.g.position.x,z=jug.g.positi
     await tween(.9,k=>{vey.g.position.y=y*(1-ease(k));vey.rig.arms[0].rotation.z=-1.1*(1-k);shade.material.opacity=.4*(1-k);balls.forEach(b=>b.scale.setScalar(Math.max(.001,.16*(1-k))))});
     scene.remove(shade);balls.forEach(b=>scene.remove(b));puff(x,.2,z,1,0xd9b8ff)}}
 
+/* acting: turning on the spot, a wind-up before a big move, a crowd that cheers or flinches, and slow camera push-ins */
+function turnTo(a,x,z,sec=.35){const y=a.g.rotation.y,w=Math.atan2(x-a.g.position.x,z-a.g.position.z),d=Math.atan2(Math.sin(w-y),Math.cos(w-y));
+  return tween(sec,k=>{a.g.rotation.y=y+d*ease(k);if(a===HP)S.face=a.g.rotation.y})}
+async function windUp(a,sec=.45){const arm=a.rig.arms[1],x=arm.rotation.x,b=a.rig.body;
+  await tween(sec,k=>{const e=ease(k);arm.rotation.x=x+(.9-x)*e;b.rotation.x=-.16*e});
+  await tween(.12,k=>{arm.rotation.x=.9-2.7*k;b.rotation.x=-.16+.34*k});tween(.4,k=>{b.rotation.x=.18*(1-k)})}
+const applaud=list=>list.forEach((a,i)=>wait(i*.13).then(()=>{const y=a.g.position.y;return tween(1.3,k=>{a.g.position.y=y+Math.abs(Math.sin(k*Math.PI*3))*.28*(1-k*.5);
+  const up=Math.min(1,Math.sin(k*Math.PI)*2.5);a.rig.arms.forEach((m,j)=>m.rotation.x=-2.6*up+(j?.18:-.18)*Math.sin(k*30)*up)})}));
+/* startled: a hop back from (x,z) with both arms thrown up */
+const startle=(list,x,z,back=.45)=>list.forEach((a,i)=>wait(i*.07).then(()=>{const p=a.g.position,x0=p.x,z0=p.z,y=p.y,d=Math.hypot(x0-x,z0-z)||1,dx=(x0-x)/d*back,dz=(z0-z)/d*back;turnTo(a,x,z,.15);
+  return tween(.6,k=>{const e=ease(k),h=Math.sin(k*Math.PI);p.set(x0+dx*e,y+h*.3,z0+dz*e);a.rig.arms.forEach(m=>m.rotation.x=-2.1*h);a.rig.body.rotation.x=-.22*h})}));
+/* the camera eases down toward a face while the lines are read; filmEnd() lets it rise again */
+function pushIn(x,z,sec=5){film.on=true;return shot([[x+.6,7.6,z+9.4, x,.6,z],[x+1.3,4.1,z+5, x,.7,z]],sec)}
+
 async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   S.cut=true;uiCut(true);S.festNPCs=null;S.goalText='';hud();fade(1);await wait(.6);
   mood('gold');playTheme('night');
@@ -4082,18 +4096,19 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   for(const a of[marn,dov,pell,G_])look(a,16.5,21);npc.rotation.y=Math.atan2(16.5-13.8,21-22.2);look(mira,16.5,25);look(HP,16.5,21);look(jug,16.5,21.5);
   const pole=new T.Group();pole.position.set(0,-.45,.12);mira.rig.arms[1].add(pole);part(pole,'cyl',0x6b4430,0,0,0,.05,.7,.05);const lan=mesh(pole,G.ball,basic(0xffd98a),0,-.42,0);lan.scale.set(.2,.24,.2);
   camAt.set(15.8,0,22.2);camTo(15.8,22.2);fade(0);banner('Dusk: the Lantern Ceremony');moodTo('dusk',5);await wait(.8);
+  pushIn(16.5,21,7);
   await say('Tomas [calm]: Twenty years ago a Keeper lit this lantern for the last time. Tonight her daughter carries the flame.','Mira [calm]: I... I hope I do this right.');
   mira.rig.arms[1].rotation.x=-2.7;sfx('portal',.4,0,1.6);await wait(.6);
-  await shot([[18.6,2.4,25.5, 16.5,1.2,21],[19.5,6,27, 17,4,35],[24,8,31, 17,5.5,41.5]],4.5);lighthouseGlow(true);flash('#fff3c4');jingle();
+  await shot([[18.6,2.4,25.5, 16.5,1.2,21],[19.5,6,27, 17,4,35],[24,8,31, 17,5.5,41.5]],4.5);lighthouseGlow(true);flash('#fff3c4');jingle();applaud([marn,dov,pell,G_]);
   await say('The lighthouse wakes. Its great lens throws gold across the water, and the whole village cheers.');
   filmEnd();camTo(16.6,22,true);await wait(1);
   await say('Juggler [smirk]: Bravo! Bravo! And now, for the Keeper’s daughter... a trick of my own.');
   await Promise.all([firework(14.5,19.5,0xef5b4c),wait(.5).then(()=>firework(19,19,0x2fa7b8)),wait(1).then(()=>firework(16.5,18.5,0xffc83d))]);
   camTo(17.8,21.6,true);const balls=await freezeBalls(jug);
-  jug.rig.arms[1].rotation.x=-2.4;await shot([[22,3,27, 18.6,2,21.6],[23,4.5,28, 17,5,38]],1.6);
+  await windUp(jug,.6);jug.rig.arms[1].rotation.x=-2.4;await shot([[22,3,27, 18.6,2,21.6],[23,4.5,28, 17,5,38]],1.6);
   await zap(new T.Vector3(18.9,2,21.4),new T.Vector3(LH.x,6.4,LH.z),0xb06bff,.18);atk.shake=.5;sfx('boom',.9);flash('#e9d4ff');
   await say('A purple bolt strikes the lighthouse.');
-  await shatterLens();await wait(.8);filmEnd();moodTo('night',3);playTheme('dread');
+  await shatterLens();startle([marn,dov,pell,G_],LH.x,LH.z,.35);turnTo(HP,LH.x,LH.z);turnTo(mira,LH.x,LH.z);await wait(.8);filmEnd();moodTo('night',3);playTheme('dread');
   await say('The lens bursts apart. Four shards streak across the sky: green over the north woods, blue out to sea, white toward the mountains, red toward the smoking hills.','Black mist begins to roll in from the water.');
   const vey=mkVeyra(18.9,21.4);vey.g.visible=false;look(vey,16.5,21);
   /* low on the beach side, circling round her as she goes up */
@@ -4104,7 +4119,7 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   await land();
   await shot([[17,9,28, 17,1,20],[17,13.5,32, 16.8,.5,19.8]],1.4);
   const spots=[[13.6,18.8],[20.4,18.6],[21,22.3],[12.9,22.3]],bs=spots.map(([x,z])=>{const b=mkBandit(x,z);b.g.visible=false;look(b,16.5,21);return b});
-  await Promise.all(bs.map((b,i)=>summon(b,spots[i][0],spots[i][1],i*.28)));atk.shake=.25;
+  await Promise.all(bs.map((b,i)=>summon(b,spots[i][0],spots[i][1],i*.28)));atk.shake=.25;startle([mira,marn,dov,pell],16.5,19,.7);turnTo(HP,16.5,19);
   for(const[x,z]of[[8.2,22.4],[26.4,22.2],[11.8,17.2],[22.2,17.2]])fireAt(x,z);sfx('boom',.5);
   await say('The bandits\u2019 staves spit fire. Market stalls and festival strings go up in flames.','Veyra [calm]: Hollow Hand. Take her.','Garrick [angry]: MIRA!');
   await Promise.all([moveTo(bs[0],16.0,20.8,2.6),moveTo(bs[1],17.1,20.6,2.6)]);mira.rig.arms[1].rotation.x=0;
@@ -4120,13 +4135,14 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   S.cut=true;uiCut(true);playTheme('dread');camTo(17.2,21.8,true);
   await say('Grell [shock]: The festival brat can actually swing?!','Veyra [calm]: Enough, Grell. Get up.');
   look(G_,17,21);await say('Garrick [angry]: Take. Your hands. Off my daughter.');
-  await moveTo(G_,18.4,21.9,5.6);look(vey,18.4,21.9);await wait(.2);
+  await moveTo(G_,18.4,21.9,5.6);turnTo(vey,18.4,21.9);await windUp(vey);
   await zap(vey.tip.getWorldPosition(new T.Vector3()),new T.Vector3(18.4,.9,21.9));atk.shake=.45;sfx('boom',.9);flash('#f1dcff');
   {const x0=G_.g.position.x;await tween(.55,k=>{G_.g.position.x=x0+1.6*ease(k);G_.g.position.y=Math.sin(k*Math.PI)*.8;G_.rig.body.rotation.x=-1.45*k*k})}
   G_.g.position.y=.14;sfx('ugh',.9,0,.8);
+  startle([mira],18.4,21.9,.25);pushIn(19.2,21.6,3.5);
   await say('Mira [cry]: DAD!!');
-  look(HP,18.6,21.6);HP.rig.body.position.y=0;await moveTo(HP,17.6,21.9,4.2);
-  await zap(vey.tip.getWorldPosition(new T.Vector3()),new T.Vector3(17.6,.8,21.9),0xb06bff,.1);atk.shake=.3;sfx('boom',.7);S.lieX=0;S.lie=()=>{rig.body.rotation.x=S.lieX};
+  filmEnd();await turnTo(HP,18.6,21.6);HP.rig.body.position.y=0;await moveTo(HP,17.6,21.9,4.2);
+  await windUp(vey,.35);await zap(vey.tip.getWorldPosition(new T.Vector3()),new T.Vector3(17.6,.8,21.9),0xb06bff,.1);atk.shake=.3;sfx('boom',.7);S.lieX=0;S.lie=()=>{rig.body.rotation.x=S.lieX};
   {const x0=hero.position.x,z0=hero.position.z;await tween(.5,k=>{hero.position.x=x0-1.6*ease(k);hero.position.z=z0+.4*ease(k);hero.position.y=Math.sin(k*Math.PI)*.7;S.lieX=-1.45*k*k})}
   hero.position.y=.14;sfx('ugh',.6,0,1.3);
   await say('Veyra [sad]: Stay down. Both of you. I take no pleasure in this.','Veyra [calm]: The shards will try to find their way home. Do not let them, boy. Leave them to the Hand.');
@@ -4134,7 +4150,8 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   const portal=makePortal(16.8,18.2);S.portal=portal;look(vey,16.8,18.2);sfx('portal',.8);playTheme('sorrow');
   await tween(1.2,k=>portal.scale.setScalar(Math.max(.01,ease(k))));
   await moveTo(mira,16.8,19.4,1.8);look(mira,hero.position.x,hero.position.z);
-  await say('Mira [cry]: Pip! The shards! Find the shards, and find me!');
+  pushIn(16.8,19.6,3);
+  await say('Mira [cry]: Pip! The shards! Find the shards, and find me!');filmEnd();
   const enter=async(a,delay)=>{await wait(delay);await moveTo(a,16.8,18.6,2.8);await tween(.35,k=>a.g.scale.setScalar((a.sc||1)*(1-k)*(1-k)+.001));a.g.visible=false};
   await Promise.all([enter(bs[2],0),enter(bs[3],.3),enter(bs[0],.6),enter(mira,.9),enter(bs[1],1.2),enter(gr,1.5),enter(vey,2.1)]);
   await wait(.4);sfx('boom',.7);flash('#c9a0ff');atk.shake=.3;
@@ -4144,12 +4161,12 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   moodTo('grey',3);
   await tween(.8,k=>{S.lieX=-1.45*(1-ease(k));hero.position.y=.14*(1-k)});S.lie=null;rig.body.rotation.x=0;hero.position.y=0;
   const dropped=new T.Mesh(G.ball,basic(0xffd98a));dropped.scale.set(.2,.24,.2);dropped.position.set(17.0,.2,20.6);scene.add(dropped);
-  camTo(16.8,21.2,true);await say('Pip [sad]: Mira...','In the ash where Mira stood, her festival lantern still glows. It is cracked down the middle.');
+  camTo(16.8,21.2,true);pushIn(17,20.9,6);await say('Pip [sad]: Mira...','In the ash where Mira stood, her festival lantern still glows. It is cracked down the middle.');
   await moveTo(HP,16.9,21.3,1.6);look(HP,17.0,20.6);await wait(.4);
   sfx('portal',.5,0,2);flash('#fff3c4');scene.remove(dropped);S.flickerScene=true;flk.visible=true;flk.position.set(17.0,.4,20.6);
   await tween(1.0,k=>{flk.position.y=.4+1.2*ease(k)});
   await say('Flicker [shock]: Ow. Ow ow ow. Where... where am I?','Pip [shock]: The lantern... is talking?','Flicker [shock]: I’m not a lantern! I’m... I’m... huh. I don’t know what I am.','Flicker [sad]: But that witch. I know her. I don’t know how I know her, and I don’t like it.','Flicker [calm]: You’re going after the girl, aren’t you? Then I’m coming. Someone has to light the way. Call me... Flicker.');
-  S.flicker=true;S.flickerScene=false;
+  filmEnd();S.flicker=true;S.flickerScene=false;
   G_.g.position.set(19.6,0,22.4);G_.rig.body.rotation.x=.25;G_.rig.body.position.y=-.2;G_.g.position.y=0;look(G_,hero.position.x,hero.position.z);
   camTo(18.4,22,true);await moveTo(HP,18.5,22.2,2.2);look(HP,19.6,22.4);
   await say('Garrick [cry]: She took my girl. First Elen, now Mira. And I couldn’t even lift the blade.','Pip [angry]: Then I’ll lift it. I’ll find the shards and I’ll find her.','Garrick [sad]: ...The sword and shield are yours now. Bring her home, Pip.');
