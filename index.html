@@ -531,11 +531,13 @@ function prism(w,h,d){const sh=new T.Shape();sh.moveTo(-d/2,0);sh.lineTo(d/2,0);
   const g=new T.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false});g.translate(0,0,-w/2);g.rotateY(Math.PI/2);return g}
 const glow=new T.MeshStandardMaterial({color:0xffd98a,emissive:0xd98a22,emissiveIntensity:.55,roughness:.15});
 /* lantern glass: dark by day, lit from dusk through the night */
-const LANTERNS=[],lampOff=new T.Color(0x7f8b96);let lampNow=-1;
-function lanternMat(src){const m=src.clone();m.name='lantern_glass';LANTERNS.push({m,c:m.color.clone(),e:m.emissiveIntensity});lampNow=-1;return m}
+const LANTERNS=[],lampOff=new T.Color(0xeceef0);let lampNow=-1;
+const lampShade=new T.Color(0x6a6c70); /* lifts the shaded panes so they still read white, well short of a glow */
+const lampBlank=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1,T.RGBAFormat);lampBlank.needsUpdate=true; /* plain white glass in place of the painted glow */
+function lanternMat(src){const m=src.clone();m.name='lantern_glass';LANTERNS.push({m,c:m.color.clone(),e:m.emissiveIntensity,ec:m.emissive.clone(),map:m.map,em:m.emissiveMap});lampNow=-1;return m}
 function lanternTick(dt){const to=S.moodN==='night'||S.moodN==='mist6'||S.moodN==='dusk'?1:0;if(lampNow===to)return;
   lampNow=lampNow<0?to:to>lampNow?Math.min(to,lampNow+dt*1.5):Math.max(to,lampNow-dt*1.5);
-  for(const l of LANTERNS){l.m.emissiveIntensity=l.e*lampNow;l.m.color.copy(lampOff).lerp(l.c,lampNow)}}
+  for(const l of LANTERNS){l.m.emissiveIntensity=1+(l.e-1)*lampNow;l.m.emissive.copy(lampShade).lerp(l.ec,lampNow);if(l.em)l.m.emissiveMap=lampNow>.5?l.em:lampBlank;l.m.color.copy(lampOff).lerp(l.c,lampNow);if(l.map)l.m.map=lampNow>.5?l.map:lampBlank}}
 const lampGlow=lanternMat(glow);
 const smoke=[],puffMat=new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.55,roughness:1,depthWrite:false});
 function arch(w,h,d){const sh=new T.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h-w/2);sh.absarc(0,h-w/2,w/2,0,Math.PI,false);sh.closePath();
