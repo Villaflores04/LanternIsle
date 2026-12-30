@@ -379,16 +379,19 @@ function dressChest(g,lid,m=0xffc83d){
   return g}
 
 /* ---------- two areas: the coast (x 2..31) and Whisperwood (offset by OX) ---------- */
-const OX=100,SX=170,GX=234,QX=1200,W=2000,H=30,land=[],solid=[];const GSTREETS=[[16,18,11.6,27],[4,34,15.4,17],[10.6,13.2,11.6,15.4],[25.6,28.2,11.6,15.4],[8,10,17,19.6],[24,26,17,19.6]];const coastX=x=>x<60||x>=SX-14;const seaX=x=>x<60||(x>=SX-14&&x<GX-14)||(x>=QX-10&&x<1800);
+const OX=100,SX=170,GX=234,QX=1200,W=2000,H=66,land=[],solid=[];const GSTREETS=[[16,18,11.6,27],[4,34,15.4,17],[10.6,13.2,11.6,15.4],[25.6,28.2,11.6,15.4],[8,10,17,19.6],[24,26,17,19.6]];const coastX=x=>x<60||x>=SX-14;const seaX=x=>x<60||(x>=SX-14&&x<GX-14)||(x>=QX-10&&x<1800);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 let gs=99;const gr=()=>(gs=(gs*48271)%2147483647)/2147483647;
 const shore=x=>x>=SX-14&&x<SX+48?22.4+Math.sin(x*.35)*.15:24.8+Math.sin(x*.35)*.7+Math.sin(x*.13+2)*.9;
 const inGap=x=>x>=16&&x<=17;
+/* Whisperwood path corners from the Blender layout: x=104+bx, z=62-by */
+const WPATH=[[[12,0],[12,10],[8,9],[8,13],[12,13],[12,15]],[[12,22],[12,24],[9,24],[9,26]],[[9,33],[9,35],[12,35],[12,37],[16,37],[16,39]],[[16,46],[16,48],[12,48],[12,57]]]
+  .flatMap(g=>g.slice(1).map((b,i)=>{const a=g[i];return[104+Math.min(a[0],b[0]),104+Math.max(a[0],b[0]),62-Math.max(a[1],b[1]),62-Math.min(a[1],b[1])]}));
 const isPath=(x,z)=>x>=GX-14?GSTREETS.some(r=>x-GX>=r[0]&&x-GX<=r[1]&&z>=r[2]&&z<=r[3]):x>=SX-14?(z>=19&&z<=20&&x<=SX+28)||(x>=SX+8&&x<=SX+15&&z>=9&&z<=10):x<60?(inGap(x)&&z<=23)||(z>=15&&z<=16&&x>=5&&x<=44)||(z>=19&&z<=20&&x>=38&&x<=50)||(x>=37&&x<=38&&z>=6&&z<=22)||Math.hypot(x-37.5,z-14.5)<3.2||(z>=6&&z<=7&&x>=8&&x<=26)||(x>=5&&x<=6&&z>=16&&z<=18)
-  :(inGap(x-OX)&&z>=17)||(z>=17&&z<=18&&x>=OX+9&&x<=OX+23)||Math.hypot(x-OX-16.5,z-8)<4.3||(z>=14&&z<=15)||(x>=OX+12&&x<=OX+13&&z>=11&&z<=16)||(x>=OX+11&&x<=OX+14&&z>=11&&z<=12)||(x>=OX+20&&x<=OX+23&&z>=3&&z<=5);
+  :WPATH.some(r=>x>=r[0]&&x<=r[1]&&z>=r[2]&&z<=r[3])||(inGap(x-OX)&&z>=60)||Math.hypot(x-116,z-10.5)<4.3;
 for(let z=0;z<H;z++){land[z]=[];solid[z]=[];for(let x=0;x<W;x++){
   const a=x>=2&&x<=47&&z>=2&&z<shore(x)-.2||inGap(x)&&z<2||x>=48&&x<=50&&z>=19&&z<=20;
-  const b=x>=OX+4&&x<=OX+29&&z>=3&&z<=26||inGap(x-OX)&&z>26;
+  const b=x>=OX+4&&x<=OX+29&&z>=3&&z<=62||inGap(x-OX)&&z>62;
   const c=x>=SX+4&&x<=SX+30&&z>=3&&z<shore(x)-.2||x>=SX+1&&x<=SX+3&&z>=19&&z<=20||x>=SX+27&&x<=SX+28&&z>=0&&z<=2;
   const gg=x>=GX+4&&x<=GX+34&&z>=3&&z<=26||x>=GX+16&&x<=GX+18&&z>=27&&z<=29;
   land[z][x]=a||b||c||gg;solid[z][x]=!(a||b||c||gg);}}
@@ -411,16 +414,16 @@ function terrain(x0,x1,z0,z1,paint){const TS=12,tm=new T.MeshStandardMaterial({m
     const m=new T.Mesh(g,tm);m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m)}}
 const C=h=>new T.Color(h);
 const P={g1:C(0x74c447),g2:C(0x93d65a),floor:C(0x3f8a3c),path:C(0xeccb8e),sand:C(0xffe7ac),wet:C(0xd2b274),bed:C(0x8fb59a),
-  a1:C(0x9c9a3e),a2:C(0xc0ab48),afloor:C(0x6b5a2e),stone:C(0xbdb8ac),mud:C(0x75603a),stone2:C(0x9f9a90),dirt:C(0xc9a06a)};
-terrain(OX-14,OX+48,-14,42,(c,x,z)=>{const lx=x-OX;
+  a1:C(0x4f8a38),a2:C(0x6aa845),afloor:C(0x2f5a30),stone:C(0xbdb8ac),mud:C(0x75603a),stone2:C(0x9f9a90),dirt:C(0xc9a06a)};
+terrain(OX-14,OX+48,-14,78,(c,x,z)=>{const lx=x-OX;
   c.copy(P.a1).lerp(P.a2,smooth(x,z));
-  const out=Math.max(3.5-lx,lx-29.5,2.5-z,Math.abs(lx-16.5)>1?z-26.5:0);c.lerp(P.afloor,sstep(-.4,1.4,out+noise(x,z)*.3));
-  const d=Math.min(rectDist(lx,z,15.8,17.2,17,42),rectDist(lx,z,9,23,17,18),rectDist(lx,z,11.9,13.1,11,17),rectDist(lx,z,11,14,11.4,12.4),rectDist(lx,z,20.6,23.2,3,6));
-  const rv=Math.abs(z-14.75);if(lx>3&&lx<30)c.lerp(P.mud,1-sstep(.9,1.5,rv+noise(x,z)*.2));
+  const out=Math.max(3.5-lx,lx-29.5,2.5-z,Math.abs(lx-16.5)>1?z-62.5:0);c.lerp(P.afloor,sstep(-.4,1.4,out+noise(x,z)*.3));
+  const d=Math.min(rectDist(lx,z,15.8,17.2,60,78),...WPATH.map(r=>rectDist(x,z,r[0]-.3,r[1]+.3,r[2]-.3,r[3]+.3)));
+  const rv=Math.abs(z-50.75);if(lx>3&&lx<30)c.lerp(P.mud,1-sstep(.9,1.5,rv+noise(x,z)*.2));
   c.lerp(P.dirt,1-sstep(.3,.75,d+noise(x*1.4,z*1.4)*.16));
-  const pd=Math.hypot(lx-8,z-11)+noise(x*1.6,z*1.6)*.25;c.lerp(P.mud,1-sstep(2.6,3.5,pd));
-  const r=Math.hypot(lx-16.5,z-8);
-  if(r<4.6){const tile=(Math.floor(r*1.4)+Math.floor((Math.atan2(z-8,lx-16.5)+3.15)*(1+Math.floor(r*1.4))))%2;c.lerp(tile?P.stone:P.stone2,1-sstep(4.1,4.6,r+noise(x,z)*.2))}});
+  const pd=Math.hypot(lx-7,z-26)+noise(x*1.6,z*1.6)*.25;c.lerp(P.mud,1-sstep(2.1,2.9,pd));
+  const r=Math.hypot(lx-12,z-10.5);
+  if(r<4.6){const tile=(Math.floor(r*1.4)+Math.floor((Math.atan2(z-10.5,lx-12)+3.15)*(1+Math.floor(r*1.4))))%2;c.lerp(tile?P.stone:P.stone2,1-sstep(4.1,4.6,r+noise(x,z)*.2))}});
 const kinds={grass:[],path:[],sand:[]},kinds2=[];
 for(let z=0;z<H;z++)for(let x=0;x<W;x++){if(x>=QX-10)break;if(!land[z][x])continue;
   if(x>=SX-14&&x<SX+48)continue; /* Saltmere's grass is part of its model */
@@ -592,11 +595,13 @@ const lampLight=new T.PointLight(0xffd65a,0,18);lampLight.position.set(LH.x,6.4,
 
 /* forest, rocks, borders */
 /* ---------- boundary forests ---------- */
+/* the ground covered by the Whisperwood model */
+const WW=[99.5,133.5,-1.5,65.5],inWW=(x,z)=>x>WW[0]&&x<WW[1]&&z>WW[2]&&z<WW[3];
 function forest(x0,x1,z0,z1,skip,types){
   for(let z=z0;z<z1;z+=1.35)for(let x=x0;x<x1;x+=1.35){const px=x+(gr()-.5)*.8,pz=z+(gr()-.5)*.8;if(skip(px,pz))continue;
     const ty=types[Math.floor(gr()*types.length)],kk=1.05+gr()*.4;if(!(MOBILE&&(forestN++%3===1)))plant(px,pz,ty,kk*(MOBILE?1.12:1),false)}}
 let forestN=0;
-forest(OX-12,OX+46,-12,40,(x,z)=>(x>OX+3.2&&x<OX+29.8&&z>2.2&&z<26.8)||(Math.abs(x-OX-16.5)<1.9&&z>20),MOBILE?['amber','rust','pine']:['amber','rust','gold','amber','pine']);
+forest(OX-12,OX+46,-12,76,(x,z)=>(x>OX+3.2&&x<OX+29.8&&z>2.2&&z<62.8)||(Math.abs(x-OX-16.5)<1.9&&z>56)||inWW(x,z),MOBILE?['pine','pine2','oakB']:['pine','pine2','oakA','oakB','pine']);
 
 /* ---------- Saltmere Shore: the beach east of the village, a rock ridge, the mist-web gap and the cave cliff ---------- */
 for(const[x0,x1,z0,z1]of[[SX-14,SX-4.5,-6,30],[SX+38.5,SX+48,-6,30],[SX-14,SX+48,-14,-6],[SX-4.5,SX+38.5,25,30]])terrain(x0,x1,z0,z1,(c,x,z)=>{const lx=x-SX;c.copy(P.g1).lerp(P.g2,smooth(x,z));
@@ -763,13 +768,12 @@ for(const[x,z]of[[22,24],[23,24],[11,19],[12,19],[27,19]])solid[z][GX+x]=true;
     for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;posts.push([x,.28,z,.16,.6,.16,0,gr(),0,0x8a5a33]);posts.push([x,.6,z,.2,.07,.2,0,0,0,0xb98552])
       if(i<n)for(const y of[.22,.44])rails.push([x+(bx-ax)/n/2,y,z+(bz-az)/n/2,L/n,.08,.07,0,ang,0,0xa8743f])}};
   run(SX+3.4,2.4,SX+3.4,18.2);run(SX+3.4,20.8,SX+3.4,shore(SX+3.4)-1);
-  run(OX+3.4,2.4,OX+29.6,2.4);run(OX+3.4,2.4,OX+3.4,26.6);run(OX+29.6,2.4,OX+29.6,26.6);run(OX+3.4,26.6,OX+15.2,26.6);run(OX+17.8,26.6,OX+29.6,26.6);
   many(scene,G.box,posts.concat(rails))}
 /* gateways over the only way up (and back down) */
 function gate(x,z){const g=group(x,z);for(const s of[-1.3,1.3]){part(g,'box',0x9f9a90,s,.15,0,.55,.3,.55);part(g,'cyl',0x7d5034,s,1.1,0,.3,1.9,.3);
     part(g,'box',0x2c3440,s*.78,1.55,0,.05,.2,.05);const l=mesh(g,G.box,glow,s*.78,1.35,0);l.scale.set(.18,.22,.18);part(g,'cone',0x2c3440,s*.78,1.52,0,.3,.13,.3)}
   part(g,'box',0x6b4430,0,2.05,0,3.2,.22,.3);part(g,'box',0x8a5a36,0,2.3,0,2.6,.16,.26);part(g,'box',0xfff0d0,0,1.82,0,.9,.28,.1);part(g,'cone',0xffc83d,0,2.55,0,.3,.36,.3);return g}
-gate(OX+16.5,26);gate(SX+3.3,19.5).rotation.y=Math.PI/2;gate(GX+17,26.9);
+gate(SX+3.3,19.5).rotation.y=Math.PI/2;gate(GX+17,26.9);
 
 /* sea rocks, headlands and a moored rowboat */
 for(const ex of[.6,48.4])for(let i=0;i<14;i++){const x=ex+(gr()-.5)*2.4,z=shore(ex)-1.6+i*.28+(gr()-.5),k=1.5-i*.06;stone(x,.08-i*.02,z,k,k*.9,k,'sea')}
@@ -779,88 +783,29 @@ rowboatModel(boat);boat.rotation.y=.35;
 
 
 /* ---------- Whisperwood v2 layout: a river across the woods, the hamlet of Fernhollow, the Hand's camp ---------- */
-for(let x=OX+4;x<=OX+29;x++)for(const z of[14,15])solid[z][x]=true;
-/* log cabins: Fernhollow's own building kit (logs, moss roofs, stone chimneys), nothing like Lantern Village's cottages */
-function cabin(cx,cz,roof,flip){for(let i=-1;i<=1;i++)for(let j=0;j<=1;j++)solid[cz+j][cx+i]=true;const g=group(cx,cz+.5);if(flip)g.rotation.y=Math.PI;
-  const W2=2.6,D=1.6,logs=[];
-  for(let r=0;r<6;r++){const y=.14+r*.21,c=r%2?0x8a5a36:0x9a6a40;for(const sz of[-1,1])logs.push([0,y,sz*D/2,W2+.3,.22,.22,0,0,Math.PI/2,c]);for(const sx of[-1,1])logs.push([sx*W2/2,y+.1,0,.22,.22,D+.3,Math.PI/2,0,0,c])}
-  many(g,G.cyl,logs);
-  part(g,'box',0x6b4a30,0,.65,0,W2-.1,1.2,D-.1);
-  for(const s of[-1,1]){const p=part(g,'box',roof,0,1.62,s*.5,W2+.5,.14,1.25);p.rotation.x=s*.62;for(let k=0;k<4;k++)part(g,'ball',0x4f8a3a,-1+k*.66,1.75,s*.42,.3,.12,.24)}
-  part(g,'box',0x5a3a22,0,2.0,0,W2+.55,.12,.16);
-  part(g,'box',0x5a3a22,0,.5,D/2+.06,.62,1.0,.08);part(g,'ball',0xffc83d,.2,.5,D/2+.12,.07,.07,.07);
-  const w=mesh(g,G.box,glow,.9,.8,D/2+.07);w.scale.set(.34,.3,.04);part(g,'box',0x5a3a22,.9,.8,D/2+.09,.4,.04,.03);
-  for(let k=0;k<5;k++)part(g,'box',[0x9f9a90,0x87857f,0xb3afa8][k%3],-W2/2-.05,.3+k*.42,-.2,.42,.4,.42);
-  for(let i=0;i<4;i++){const p=new T.Mesh(G.ball,puffMat.clone());scene.add(p);smoke.push({p,x:cx+(flip?W2/2+.05:-W2/2-.05),y:2.6,z:cz+.5+(flip?.2:-.2),o:i/4})}
-  return g}
-cabin(OX+21,19,0x7a6a3a);cabin(OX+25,22,0x6a7a3a);cabin(OX+8,21,0x7a5a3a);
-/* woodpile, sawhorse, herb planters, a campfire with log seats, a washing line */
-{const g=group(OX+11,22.6);for(let r=0;r<3;r++)for(let k=0;k<4-r;k++){const l=part(g,'cyl',k%2?0x9a6a40:0x8a5a36,-.5+k*.34+r*.17,.16+r*.3,0,.3,1.2,.3);l.rotation.x=Math.PI/2}solid[23][OX+11]=true;
-  const h=group(OX+13.6,21.4);part(h,'box',0x7d5034,0,.45,0,1.2,.1,.18);for(const s of[-1,1])for(const t of[-1,1]){const lg=part(h,'box',0x6b4430,s*.45,.22,t*.12,.08,.5,.08);lg.rotation.x=t*.25}
-  const f=group(OX+13.2,24.4);for(let i=0;i<7;i++){const a=i*.9;part(f,'box',0x9f9a90,Math.cos(a)*.42,.06,Math.sin(a)*.42,.18,.12,.18)}for(const a of[.4,2.1,3.8]){const l=part(f,'cyl',0x5a3a22,Math.cos(a)*.12,.12,Math.sin(a)*.12,.08,.5,.08);l.rotation.z=1.2;l.rotation.y=a}
-  for(const[x,z,r]of[[-1.2,0,0],[1.2,0,0],[0,1.2,Math.PI/2]]){const l=part(f,'cyl',0x8a5a36,x,.18,z,.36,1.0,.36);l.rotation.z=Math.PI/2;l.rotation.y=r}solid[24][OX+13]=true;
-  for(const[x,z]of[[23.5,24.9],[26.5,24.9]]){const p=group(OX+x,z);part(p,'box',0x7d5034,0,.15,0,1.3,.3,.6);for(let k=0;k<5;k++)part(p,'ball',[0x5fb04a,0x8ad06a,0xd9a3ff,0x5fb04a,0xffd23d][k],-.5+k*.25,.38,0,.2,.22,.2);solid[25]&&(solid[25][OX+Math.round(x)]=true)}
-  const wl=group(OX+18.4,24.6);for(const s of[-1,1])part(wl,'cyl',0x6b4430,s*1.1,.8,0,.08,1.6,.08);part(wl,'box',0xddd6c4,0,1.5,0,2.2,.02,.02);for(const[x,c]of[[-.6,0xef5b4c],[0,0x2fa7b8],[.55,0xfff1d2]])part(wl,'box',c,x,1.25,0,.38,.48,.03);
-  /* the Hand's camp in the old standing stones: two tents, a dead fire, crates, a torn banner */
-  const c=group(OX+16.5,8);for(const[x,z,r]of[[-1.6,-1.2,.3],[1.7,-1.0,-.4]]){const t=mesh(c,new T.ConeGeometry(.9,1.3,4),0x3a2f55,x,.65,z);t.rotation.y=r+.785;part(c,'box',0x14101c,x,.3,z+.62,.4,.55,.04)}
-  for(const[x,z]of[[-2.4,1.0],[2.2,1.3],[2.5,.6]])part(c,'box',0x7d5034,x,.25,z,.5,.5,.5);
-  for(let i=0;i<6;i++){const a=i*1.05;part(c,'box',0x6d6a64,Math.cos(a)*.35,.05,.8+Math.sin(a)*.35,.14,.1,.14)}part(c,'ball',0x2a2420,0,.06,.8,.4,.08,.4);
-  part(c,'cyl',0x5a3a22,-.3,.9,2.2,.07,1.8,.07);const ban=part(c,'box',0x5b2a86,.05,1.45,2.2,.7,.6,.03);ban.rotation.z=.12;part(c,'ball',0xc9a0ff,.05,1.5,2.24,.2,.2,.03);
-  /* boot prints of the Hand, from the river crossing to the ruins */
-  for(let i=0;i<22;i++){const k=i/21,x=OX+12.5+(22.5-12.5)*k+(i%2?.15:-.15),z=12.2-(12.2-4.2)*k;const fp=part(scene,'ball',0x2e2416,x,.012,z,.12,.01,.2);fp.rotation.y=-.9;fp.castShadow=false}}
+for(let x=OX+4;x<=OX+29;x++)for(const z of[50,51])solid[z][x]=true;
+/* Whisperwood's scenery is models/whisperwood.glb (installed by woodsInstall); the cabins' chimneys still smoke */
+NOGRASS.push(WW);
+for(const[cx,cz]of[[110.1,56],[120.1,59],[123.4,55]])for(let i=0;i<4;i++){const p=new T.Mesh(G.ball,puffMat.clone());scene.add(p);smoke.push({p,x:cx,y:2.9,z:cz,o:i/4})}
+{  /* boot prints of the Hand, from the river crossing to the ruins */
+  for(let i=0;i<22;i++){const k=i/21,x=OX+16+(i%2?.15:-.15),z=14.5-9.7*k;const fp=part(scene,'ball',0x2e2416,x,.012,z,.12,.01,.2);fp.rotation.y=-.9;fp.castShadow=false}}
 
 /* ---------- Whisperwood ---------- */
-for(let i=0;i<46;i++){const x=OX+5+Math.floor(gr()*24),z=4+Math.floor(gr()*21);
-  if(Math.hypot(x-OX-16.5,z-8)<5.5||Math.abs(x-OX-16.5)<2.5||Math.hypot(x-OX-8,z-11)<3.6||!free(x,z))continue;
-  if(i%4===0){rock(x,z);continue}
-  solid[z][x]=true;plant(x,z,['amber','rust','gold','amber'][i%4],.95+gr()*.15,true)}
-for(let i=0;i<8;i++){const a=i*Math.PI/4+Math.PI/8,x=Math.round(OX+16.5+Math.cos(a)*4.9),z=Math.round(8+Math.sin(a)*4.9),h=i%3?1.7:.9;
-  if(!land[z][x])continue;solid[z][x]=true;const g=group(x,z);part(g,'box',0x8f8b84,0,.1,0,.8,.2,.8);part(g,'cyl',0xc9c3b5,0,h/2+.2,0,.46,h,.46);part(g,'box',0xaaa497,0,h+.25,0,.66,.14,.66);
-  if(h>1){const o=mesh(g,G.ball,new T.MeshStandardMaterial({color:0x9ff4ff,emissive:0x2fa9c9}),0,h+.5,0);o.scale.setScalar(.28)}}
-for(let z=9;z<=13;z++)for(let x=OX+6;x<=OX+10;x++)if(Math.hypot(x-OX-8,z-11)<2.3)solid[z][x]=true;
-const PX=OX+8,PZ=11,pondR=a=>2.48+Math.sin(a*3+1)*.17+Math.sin(a*5)*.1;
-const pondMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT},
-  vertexShader:'varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:`uniform float uT;varying vec2 p;
-  float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-  float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  float web(vec2 q){q+=vec2(n(q+uT*.2),n(q+5.0-uT*.17))*1.2;return pow(1.0-abs(n(q*1.4+uT*.1)*2.0-1.0),8.0);}
-  float ring(vec2 c,float off){float k=fract(uT*.28+off),d=length(p-c);return (1.0-smoothstep(.0,.05,abs(d-k*.9)))*(1.0-k);}
-  void main(){
-    float a=atan(p.y,p.x),R=2.48+sin(a*3.0+1.0)*.17+sin(a*5.0)*.1,d=R-length(p);
-    if(d<0.0)discard;
-    vec3 bed=mix(vec3(.62,.56,.34),vec3(.42,.46,.28),n(p*5.0));
-    bed+=smoothstep(.68,.8,n(p*9.0))*.16;
-    vec3 c=mix(bed,vec3(.20,.72,.66),smoothstep(.05,.55,d));
-    c=mix(c,vec3(.05,.45,.56),smoothstep(.45,1.25,d+(n(p*1.6)-.5)*.35));
-    c=mix(c,vec3(.02,.22,.38),smoothstep(1.2,2.3,d+(n(p*1.1)-.5)*.5));
-    c+=web(p*1.7)*mix(.36,.07,smoothstep(.15,1.3,d))*vec3(.8,1.0,.9);
-    float sky=n(vec2(p.x*1.2+p.y*.5+uT*.12,p.y*3.5-uT*.08));
-    c=mix(c,vec3(.66,.88,1.0),smoothstep(.62,.9,sky)*.34*smoothstep(.2,.9,d));
-    float rr=ring(vec2(.7,.4),0.0)+ring(vec2(-.9,-.6),.45)+ring(vec2(-.2,1.1),.72);c+=rr*.38;
-    float lip=1.0-smoothstep(.03,.11+n(p*8.0+uT*.5)*.07,d);c=mix(c,vec3(.93,1.0,.97),lip*.8);
-    float sp=smoothstep(.8,.95,n(p*6.0+vec2(uT*.6,-uT*.4)))*smoothstep(.72,.95,n(p*11.0-uT*.8));c+=sp*.8;
-    gl_FragColor=vec4(c,smoothstep(0.0,.06,d));}`});
-{const pond=new T.Mesh(new T.PlaneGeometry(6,6),pondMat);pond.rotation.x=-Math.PI/2;pond.position.set(PX,.028,PZ);scene.add(pond)}
-/* stony rim */
-for(let i=0;i<30;i++){const a=i/30*6.283+gr()*.08,R=pondR(a)+.07,k=.34+gr()*.34;
-  if(i===7||i===8)continue;stone(PX+Math.cos(a)*R,.05+k*.1,PZ-Math.sin(a)*R,k*1.15,k*.8,k,'wood');
-  if(i%3===0)stone(PX+Math.cos(a+.1)*(R+.34),.04,PZ-Math.sin(a+.1)*(R+.34),.24,.16,.22,'wood')}
+/* the three log puzzles: top-left tile of each 7x8 grid. Rows just outside and both sides are sealed with trees */
+const LOGAT=[[113,40],[110,29],[117,16]];
+const inPuzzle=(x,z,m)=>LOGAT.some(([a,b])=>x>=a-m&&x<a+7+m&&z>=b-m&&z<b+8+m);
+for(const[px,pz]of LOGAT)for(let z=pz-1;z<=pz+8;z++)for(let x=OX+4;x<=OX+29;x++){const edge=z<pz||z>pz+7;
+  if(edge?x===px+3:x>=px&&x<px+7)continue;solid[z][x]=true}
+/* trunks, cabins, tents, stones and camp props of the model */
+for(const t of'110,26 110,55 110,56 110,57 110,58 111,56 111,57 112,9 112,12 112,28 112,37 112,56 112,57 113,55 113,56 113,57 114,6 114,8 114,10 114,13 114,55 114,59 115,11 115,13 117,10 117,27 117,39 117,48 117,60 118,6 118,8 118,10 118,13 119,15 120,9 120,12 120,55 120,59 120,60 121,24 121,55 121,56 121,59 121,60 122,55 122,56 122,59 122,60 123,55 123,56 123,59 124,53'.split(' ')){const[x,z]=t.split(',').map(Number);solid[z][x]=true}
+for(let z=24;z<=28;z++)for(let x=OX+9;x<=OX+13;x++)if(Math.hypot(x-OX-11,z-26)<2.1)solid[z][x]=true;
+const PX=OX+11,PZ=26,pondR=a=>1.95+Math.sin(a*3+1)*.17+Math.sin(a*5)*.1;
 /* lily pads and lotus flowers */
 const floaters=[],padGeo=new T.CircleGeometry(.5,28,.3,Math.PI*2-.6);padGeo.rotateX(-Math.PI/2);
 const petalGeo=(()=>{const g=new T.SphereGeometry(.5,12,8);g.scale(.42,.14,1);g.translate(0,0,.5);return g})();
-for(const[dx,dz,k,flower]of[[-1.1,.7,.78,1],[-1.55,.05,.52,0],[-.55,1.25,.46,0],[1.15,-.75,.7,1],[1.5,-.15,.42,0],[.55,-1.4,.56,0],[1.0,1.15,.62,1],[-.7,-1.2,.4,0]]){
-  const g=group(PX+dx,PZ+dz,.05);g.rotation.y=dx*3+dz;
-  mesh(g,padGeo,0x2f7d3c,0,0,0).scale.setScalar(k*1.08);mesh(g,padGeo,0x55ad4a,0,.008,0).scale.setScalar(k*.94);
-  for(let i=0;i<7;i++){const a=.6+i*.8,v=part(g,'box',0x86cf62,Math.cos(a)*k*.19,.017,-Math.sin(a)*k*.19,k*.36,.004,.012);v.rotation.y=a}
-  if(flower){for(let ring=0;ring<3;ring++){const n=9-ring*2,col=[0xf46aa0,0xff93bd,0xffd0e2][ring];
-      for(let i=0;i<n;i++){const o=new T.Group();o.position.y=.04+ring*.02;o.rotation.y=i/n*6.283+ring*.4;g.add(o);
-        const pt=mesh(o,petalGeo,col,0,0,0);pt.scale.setScalar((.3-ring*.065)*k*1.25);pt.rotation.x=-.28-ring*.42}}
-    part(g,'ball',0xffd23d,0,.13,0,.12*k,.1*k,.12*k)}
-  floaters.push(g)}
 /* koi */
 const koi=[];for(const[col,spot,R,sp,off]of[[0xff7a1f,0xfff4e0,1.15,.45,0],[0xfff4e0,0xe8432c,.75,-.6,2],[0xffb21e,0xfff4e0,1.6,.33,4],[0xe8432c,0x24202a,.5,.7,1]]){
-  const g=group(PX,PZ,.04),tail=new T.Group();
+  const g=group(PX,PZ,-.09),tail=new T.Group();
   const flat=(p,c,x,y,z,sx,sz)=>{const m=part(p,'ball',c,x,y,z,sx,.025,sz);m.castShadow=false;return m};
   flat(g,col,0,0,0,.17,.46);flat(g,spot,.02,.008,.09,.11,.13);flat(g,spot,-.02,.008,-.09,.09,.12);
   for(const s of[-1,1]){flat(g,col,s*.11,-.002,.07,.13,.07).rotation.y=s*.6;flat(g,0x1a1420,s*.045,.016,.17,.028,.028)}
@@ -881,13 +826,13 @@ const fireMat=new T.MeshBasicMaterial({color:0xfff6a0,transparent:true,opacity:.
 const fireflies=Array.from({length:18},(_,i)=>{const m=new T.Mesh(G.dot,fireMat);m.scale.setScalar(.06);scene.add(m);return{m,a:i*2.4,r:1.2+(i*.37)%2.4}});
 function animatePond(t){
   koi.forEach(k=>{const a=t*k.sp+k.off,r=k.R+Math.sin(t*.7+k.off)*.18,x=Math.cos(a)*r,z=Math.sin(a)*r;
-    k.g.position.set(PX+x,.042,PZ+z);k.g.rotation.y=Math.atan2(-Math.sin(a)*k.sp,Math.cos(a)*k.sp);k.tail.rotation.y=Math.sin(t*8+k.off)*.45});
+    k.g.position.set(PX+x,-.085,PZ+z);k.g.rotation.y=Math.atan2(-Math.sin(a)*k.sp,Math.cos(a)*k.sp);k.tail.rotation.y=Math.sin(t*8+k.off)*.45});
   floaters.forEach((f,i)=>{f.position.y=.052+Math.sin(t*1.3+i)*.008;f.rotation.y+=Math.sin(t*.5+i)*.0008});
   reeds.forEach((r,i)=>r.rotation.z=Math.sin(t*1.4+i*2)*.05);
   flies.forEach((f,i)=>{const a=t*(.6+i*.25)+i*3;f.g.position.set(PX+Math.cos(a)*1.8+Math.sin(t*2.3+i)*.3,.65+Math.sin(t*3+i)*.15,PZ+Math.sin(a*1.4)*1.5);
     f.g.rotation.y=Math.atan2(-Math.sin(a)*1.8,Math.cos(a*1.4)*2.1);f.wings.forEach(w=>w.w.rotation.z=w.s*Math.sin(t*45)*.5)});
   fireflies.forEach((f,i)=>{const a=f.a+t*.15*(i%2?1:-1);f.m.position.set(PX+Math.cos(a)*f.r*1.4,.45+Math.sin(t*1.7+i)*.28,PZ+Math.sin(a)*f.r*1.2);f.m.scale.setScalar(.035+Math.max(0,Math.sin(t*3+i*1.9))*.05)})}
-for(let i=0;i<30;i++){const c=kinds2[Math.floor(gr()*kinds2.length)];if(solid[c[1]][c[0]])continue;const x=c[0]+gr()*.5-.25,z=c[1]+gr()*.5-.25,k=.7+gr()*.7;
+for(let i=0;i<30;i++){const c=kinds2[Math.floor(gr()*kinds2.length)];if(solid[c[1]][c[0]]||inWW(c[0],c[1]))continue;const x=c[0]+gr()*.5-.25,z=c[1]+gr()*.5-.25,k=.7+gr()*.7;
   part(scene,'cyl',0xfff0d0,x,.1*k,z,.09*k,.2*k,.09*k);part(scene,'ball',0xe4473c,x,.22*k,z,.3*k,.18*k,.3*k);part(scene,'ball',0xffffff,x+.05,.3*k,z+.04,.07,.04,.07)}
 const leaves=[];for(let i=0;i<50;i++){const m=part(scene,'box',[0xe8a02f,0xd9772b,0xf0bc3a][i%3],0,0,0,.13,.015,.09);m.castShadow=false;m.userData.dyn=1;leaves.push(m)}
 const wind={uT:{value:0},uHero:{value:new T.Vector3()}};
@@ -912,7 +857,7 @@ const GD=MOBILE?.7:1,spots=[];
 for(const[x,z]of kinds2){const n=Math.ceil((solid[z][x]?1:3+Math.floor(smooth(x,z)*4))*GD);for(let i=0;i<n;i++)spots.push([x+gr()-.5,z+gr()-.5,.6+gr()*.6])}
 for(const[x,z]of kinds.grass){const n=Math.ceil((solid[z][x]?3:5+Math.floor(smooth(x*2,z*2)*7))*GD);
   for(let i=0;i<n;i++)spots.push([x+gr()-.5,z+gr()-.5,.65+gr()*.7+smooth(x,z)*.3])}
-for(let i=spots.length-1;i>=0;i--){const[x,z]=spots[i];if(Math.hypot(x-OX-8,z-11)<2.85||NOGRASS.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]))spots.splice(i,1)}
+for(let i=spots.length-1;i>=0;i--){const[x,z]=spots[i];if(Math.hypot(x-OX-11,z-26)<2.3||NOGRASS.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]))spots.splice(i,1)}
 const grass=new T.InstancedMesh(tuftGeo(),grassMat,spots.length),tc=new T.Color();
 spots.forEach(([x,z,k],i)=>{dummy.position.set(x,groundY(x,z),z);dummy.rotation.set(0,gr()*6.3,0);dummy.scale.set(k,k,k);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);
   if(coastX(x))tc.setHSL(0,0,.88+gr()*.12);else tc.setRGB(1.35+gr()*.25,.95+gr()*.15,.65);grass.setColorAt(i,tc)});
@@ -927,11 +872,11 @@ function scatterC(geo,list){const im=new T.InstancedMesh(geo,new T.MeshStandardM
   list.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.scale.set(p[3],p[4],p[5]);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,c.set(p[6]))});
   im.receiveShadow=true;im.frustumCulled=false;scene.add(im)}
 const bits1=[],stems=[],FL=[0xffffff,0xff86ad,0xb99cff,0xff9a4d];
-for(let i=0;i<230;i++){const c=kinds.grass[Math.floor(gr()*kinds.grass.length)];if(solid[c[1]][c[0]])continue;
+for(let i=0;i<230;i++){const c=kinds.grass[Math.floor(gr()*kinds.grass.length)];if(solid[c[1]][c[0]]||inWW(c[0],c[1]))continue;
   const x=c[0]+gr()*.7-.35,z=c[1]+gr()*.7-.35,col=Math.floor(gr()*4);
   stems.push([x,.12,z,.03,.24,.03,0x4f9a38]);bits1.push([x,.27,z,.08,.07,.08,0xffd23d]);
   for(let k=0;k<5;k++){const a=k*1.2566;bits1.push([x+Math.cos(a)*.07,.25,z+Math.sin(a)*.07,.1,.045,.1,FL[col]])}}
-for(const[x,z]of kinds.path.concat(kinds.sand))for(let i=0;i<2;i++){const k=.05+gr()*.1;{const px=x+gr()-.5,pz=z+gr()-.5;bits1.push([px,groundY(px,pz),pz,k*1.3,k*.6,k,0xcbb894])}}
+for(const[x,z]of kinds.path.concat(kinds.sand))for(let i=0;i<2&&!inWW(x,z);i++){const k=.05+gr()*.1;{const px=x+gr()-.5,pz=z+gr()-.5;bits1.push([px,groundY(px,pz),pz,k*1.3,k*.6,k,0xcbb894])}}
 scatterC(G.lo,bits1);scatterC(G.stem,stems);
 
 /* ---------- trees: a few detailed models, instanced everywhere ---------- */
@@ -1732,7 +1677,7 @@ function enemy(x,z,type){const g=group(x,z),big=type==='boss',body=new T.Group()
   enemies.push({g,body,A,type,die:0,home:[x,z],hp:big?6:type==='crab'?2:1,max:big?6:type==='crab'?2:1,r:big?.8:.4,hurt:0,t:rnd()*6,dx:0,dz:0,kx:0,kz:0,dead:false});if(type!=='boss')dressFoe(enemies[enemies.length-1],body,type)}
 
 
-enemy(OX+23,9,'crab');enemy(OX+6,6,'blob');
+enemy(OX+23,12,'crab');enemy(OX+6,9,'blob');
 enemy(SX+11,12,'crab');enemy(SX+12,17,'blob');enemy(SX+21,11,'crab');enemy(SX+25,18,'blob');enemy(SX+20,7,'blob');
 
 const items=[];
@@ -1743,8 +1688,8 @@ function drop(x,z,type){const g=group(x,z,.4);
   else{for(let i=-2;i<=2;i++){const r=part(g,'cone',0xffc83d,i*.12,.05-Math.abs(i)*.04,0,.2,.55,.14);r.rotation.z=-i*.4}part(g,'ball',0xffe58a,0,-.18,0,.28,.2,.2)}
   items.push({g,type,age:0})}
 for(const p of[[16,12],[17,10],[9,15],[10,15],[23,15],[24,15],[12,6],[20,6]])drop(p[0],p[1],'mote');
-for(const p of[[10,17],[11,17],[22,17],[23,18],[22,8]])drop(OX+p[0],p[1],'mote');
-drop(OX+19,23,'heart');items.forEach((it,i)=>it.sid=i);
+for(const p of[[10,53],[11,53],[22,52],[23,53],[22,11]])drop(OX+p[0],p[1],'mote');
+drop(OX+19,59,'heart');items.forEach((it,i)=>it.sid=i);
 
 const bits=[];
 /* water splashes are see-through round droplets that stretch the way they fly; everything else still bursts into chips */
@@ -2035,8 +1980,8 @@ $('go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioConte
   if(S.fin){if(S.contFn){const f=S.contFn;S.contFn=null;S.fin=false;$('screen').hidden=true;$('fsrow').hidden=false;if(document.activeElement)document.activeElement.blur();resetControls();S.playing=true;f();return}restart();return}$('screen').hidden=true;document.activeElement.blur();S.playing=true;if(!S.began){S.began=true;if(window.__noPro)skipProlog();else prologue()}};
 
 /* ---------- movement ---------- */
-const LOGX=OX+12.5;function onLog(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>13.9&&z<16.05&&x>LOGX-1.2&&x<LOGX+1.2}
-function onLogTop(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>12.75&&z<16.15&&Math.abs(x-LOGX)<.32}
+const LOGX=OX+12.5;function onLog(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>49.9&&z<52.05&&x>LOGX-1.2&&x<LOGX+1.2}
+function onLogTop(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>48.75&&z<52.15&&Math.abs(x-LOGX)<.32}
 function blocked(x,z,r){if(S.inside)return insideBlocked(x,z,r);if(!S.room&&!S.dun&&!S.echo&&x>SX+11.8&&x<SX+13.2&&z>21&&z<28.2)return false;if(onLog(x,z)&&Math.abs(x-LOGX)>.24)return true;if(S.echo&&!S.dun){const e=echoCell(x,z,r);if(e!==null)return e}if(!S.room&&!S.dun){const f=floorBlk(x,z,r);if(f!==null)return f}if(S.room)return roomBlocked(x,z,r);if(S.dun)return dunBlocked(x,z,r);if(seaX(x)&&z+r>shore(x)-.12)return true;for(const[i,j]of[[r,r],[-r,r],[r,-r],[-r,-r]]){const tx=Math.round(x+i),tz=Math.round(z+j);if(!solid[tz]||solid[tz][tx]!==false)return true}return false}
 function slide(o,dx,dz,r){if(!blocked(o.x+dx,o.z,r))o.x+=dx;if(!blocked(o.x,o.z+dz,r))o.z+=dz}
 function hurt(from){if(S.inv>0)return;buzz(40);
@@ -2053,7 +1998,7 @@ function hurt(from){if(S.inv>0)return;buzz(40);
 function areaName(t){const b=$('banner');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
 let travelling=false;
 function travel(dest){travelling=true;$('fade').style.opacity=1;beep(440,.35,'triangle',1.6);
-  setTimeout(()=>{const P_={woods:[OX+16.5,24.2,Math.PI,'Whisperwood'],north:[16.5,3.6,0,'Lantern Village'],shore:[SX+4.8,19.5,Math.PI/2,'Saltmere Shore'],east:[46.6,19.5,-Math.PI/2,'Lantern Village'],grey:[GX+17,25.6,Math.PI,'Greyhaven'],cinder:[QX+9.2,shore(QX+9.2)-3.2,Math.PI,'Cinderreach'],tide:[1509.2,shore(1509.2)-3.2,Math.PI,'Tidecrest'],scorch:[1973,14.8,-Math.PI/2,'The Lava Tunnel'],cinderW:[QX+4.2,10.5,Math.PI/2,'Cinderreach'],shoreBoat:[SX+12.2,shore(SX+12.2)-3.2,Math.PI,'Saltmere Shore'],shoreN:[SX+27.8,4.8,0,'Saltmere Shore']}[dest];
+  setTimeout(()=>{const P_={woods:[OX+16.5,60.2,Math.PI,'Whisperwood'],north:[16.5,3.6,0,'Lantern Village'],shore:[SX+4.8,19.5,Math.PI/2,'Saltmere Shore'],east:[46.6,19.5,-Math.PI/2,'Lantern Village'],grey:[GX+17,25.6,Math.PI,'Greyhaven'],cinder:[QX+9.2,shore(QX+9.2)-3.2,Math.PI,'Cinderreach'],tide:[1509.2,shore(1509.2)-3.2,Math.PI,'Tidecrest'],scorch:[1973,14.8,-Math.PI/2,'The Lava Tunnel'],cinderW:[QX+4.2,10.5,Math.PI/2,'Cinderreach'],shoreBoat:[SX+12.2,shore(SX+12.2)-3.2,Math.PI,'Saltmere Shore'],shoreN:[SX+27.8,4.8,0,'Saltmere Shore']}[dest];
     hero.position.set(P_[0],0,P_[1]);S.face=P_[2];atk.m=null;camAt.copy(hero.position);closeTalk();areaName(P_[3]);hud();
     if(dest==='woods'&&!S.fk1&&S.prologueDone&&!S.act2){S.fk1=true;flickerSay('Flicker [calm]: These woods feel old. The shard is somewhere north of here. I can hear it humming, like a song I almost remember.')}
     if(dest==='cinder'&&!S.fk5){S.fk5=true;setTimeout(()=>{if(S.playing&&!S.cut&&$('talk').hidden)say('Rhea [calm]: I’ll wait here on the beach. Emberfall lies east, past the lava. Mind your feet.','Flicker [shock]: It’s so hot! The ground is breathing, Pip.')},900)}
@@ -2136,7 +2081,7 @@ function frame(now){
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
   if(run&&S.room&&!S.exitRoom){const lx=hero.position.x-RX,lz=hero.position.z-RZ;if(lz>2.55&&Math.abs(lx)<.6)S.exitRoom=true}
   sea.uT.value=time;bushT.value=time;waterT.value+=dt*(RTX.on?RTX.water:1);boat.position.y=-.1+Math.sin(time*1.3)*.05;boat.rotation.z=Math.sin(time)*.05;
-  if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>27.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<2&&Math.abs(hx-(SX+27.8))<1.2)travel('grey')}}
+  if(run&&!S.room&&!S.dun&&!S.inside&&!S.noTravel&&!S.echo){const hx=hero.position.x,hz=hero.position.z;if(hx<60){if(hz<1.2)travel('woods');else if(hx>49.4)travel('shore')}else if(hx<150){if(hz>63.4)travel('north')}else if(hx>=QX-10){}else if(hx>=GX-14){if(hz>28.2)travel('shoreN')}else{if(hx<SX+2.6)travel('east');else if(hz<2&&Math.abs(hx-(SX+27.8))<1.2)travel('grey')}}
   leaves.forEach((m,i)=>{m.visible=camAt.x>60&&camAt.x<150;if(!m.visible)return;const k=(time*.12+i*.137)%1;m.position.set(camAt.x+((i*7.31)%18)-9+Math.sin(time+i)*.6,4*(1-k),camAt.z+((i*3.77)%14)-8);m.rotation.set(time*2+i,time+i,time*1.5)});
   if(run){
     let x=stick.x+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0);
@@ -3091,7 +3036,7 @@ async function prologue(){
 function skipProlog(){
   S.skip=false;S.room=false;room.visible=false;S.lie=null;S.cut=false;uiCut(false);fade(0);playTheme(null);mood('grey');camTo(null);
   lampLight.intensity=0;lampLight.position.copy(lampHome);lampLight.color.set(lampCol);hero.position.set(16.5,0,21.5);camAt.copy(hero.position);
-  rig.hat.visible=true;eyesShut(false);armed=true;S.sword=true;S.shield=true;shieldG.visible=true;$('grd').hidden=false;S.flicker=true;swordTier('steel');S.enemiesOn=true;S.prologueDone=true;S.train=false;S.noTravel=false;closeTalk();hud()}
+  rig.hat.visible=true;eyesShut(false);armed=true;S.sword=true;S.flicker=true;swordTier('steel');S.enemiesOn=true;S.prologueDone=true;S.train=false;S.noTravel=false;closeTalk();hud()}
 
 function tomasTalk(){
   if(S.shards>=1)say('Tomas [calm]: Two shards still lost, then two more. Each one you bring home, the mist steps back a little. I can feel it.');
@@ -3161,12 +3106,14 @@ dEnemy(16,9,'crab');dEnemy(20,9,'crab');dEnemy(14,11,'blob');dEnemy(22,5,'blob')
 const aliveIn=(x0,x1,z0,z1)=>dunEn.some(e=>!e.dead&&e.home[0]-DX>=x0&&e.home[0]-DX<x1&&e.home[1]>=z0&&e.home[1]<z1);
 const openDoor=(d,cells)=>{cells.forEach(([x,z])=>gm[z][x]='.');tween(.9,k=>{d.position.y=-2.5*ease(k)});sfx('door',.8)};
 
+/* ---------- Garrick's old shield, in a chest at the top of Whisperwood ---------- */
+const WCHEST=(()=>{const x=OX+19,z=5,g=group(x,z);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);part(g,'box',0x6b3f2a,0,.05,0,.86,.1,.66);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lid);solid[z][x]=true;return{g,lid,x,z}})();
+async function openShieldChest(){S.shield=true;S.eqB='shield';S.grdL=null;S.dirty=true;shieldG.visible=true;$('grd').hidden=false;S.cut=true;sfx('door',.6);
+  await tween(.5,k=>{WCHEST.lid.rotation.x=-1.9*k});S.cut=false;itemGet('shield','Garrick’s Shield');hud();
+  say('You found a wooden shield! Hold Guard (L, or the Guard button) to raise it. Face an attacker and it will turn the blow.')}
+
 /* ---------- the ruins' gate in Whisperwood ---------- */
-const ruinGate=group(OX+22.5,2.95);
-part(ruinGate,'box',0x6d7266,-1.3,1.5,0,.8,3,1.0);part(ruinGate,'box',0x6d7266,1.3,1.5,0,.8,3,1.0);part(ruinGate,'box',0x7d8276,0,3.2,0,3.6,.7,1.0);part(ruinGate,'box',0x8a8f82,0,3.7,0,1.2,.5,.9);
-part(ruinGate,'box',0x0b0b12,0,1.2,-.2,1.8,2.5,.3);for(const s of[-1,1])for(let i=0;i<5;i++)part(ruinGate,'ball',0x4e7a3c,s*(1.3+(i%2)*.1),.4+i*.6,.55,.3,.35,.15);
-const sealM=new T.MeshBasicMaterial({color:0x7a3fc0,transparent:true,opacity:.7,side:T.DoubleSide}),seal=mesh(ruinGate,new T.PlaneGeometry(1.8,2.5),sealM,0,1.25,.4);seal.castShadow=false;seal.userData.keep=1;
-if(globalBake)globalBake(ruinGate);
+const seal=new T.Group();scene.add(seal); /* holds the model's RuinSeal */
 
 /* ---------- Captain Vorn ---------- */
 const boss={v:null,hp:14,max:14,st:'off',t:0,inv:0,p2:false,started:false,ph:0,n:0,adds:[]},orbs=[];
@@ -3223,7 +3170,7 @@ async function enterDun(){S.cut=true;fade(1);await wait(.5);
   S.dun=1;dun.visible=true;mood('dungeon');hero.position.set(DX+7.5,0,21.2);S.face=Math.PI;camAt.set(DX+7.5,0,19);lampLight.color.set(0xffc38a);lampLight.intensity=1.1;
   playTheme(null);fade(0);banner('Whisperwood Ruins');hud();await wait(.7);S.cut=false}
 async function exitDun(){S.cut=true;fade(1);await wait(.5);
-  S.dun=false;dun.visible=false;mood('dawn');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=0;hero.position.set(OX+22.5,0,4.9);S.face=0;camAt.copy(hero.position);
+  S.dun=false;dun.visible=false;mood('dawn');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=0;hero.position.set(OX+16,0,4.9);S.face=0;camAt.copy(hero.position);
   playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
 async function bossIntro(){const b=boss;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(DX+32,13,true);
   gm[17][24]=gm[18][24]='B';tween(.6,k=>{doorB.position.y=-2.5*(1-ease(k))});sfx('door',.8);
@@ -3903,31 +3850,10 @@ async function festGames(F){const G_=F.garrick;S.cut=true;uiCut(true);look(G_,he
     hintBtn('atk');await say('Garrick [calm]: Good. Now three swings without stopping. The third one spins and hits everything around you.');await until(()=>S.spinDone||S.skipTrain)}
   if(!S.skipTrain){S.jumped=false;S.goalText='Festival games: jump (Shift / K / Jump)';hud();
     hintBtn('jmp');await say('Garrick [calm]: Feet matter more than arms. Jump.');await until(()=>S.jumped||S.skipTrain)}
-  if(!S.skipTrain){G_.shield.visible=false;S.shield=true;shieldG.visible=true;$('grd').hidden=false;itemGet('shield','Wooden Shield');
-    await say('Garrick [calm]: Last round. Take my old shield. I’ll throw these padded balls at you. Hold Guard (L, or the Shield button) BEFORE they land. Watch for the red ring!');hintBtn('grd');
-    S.blocks=0;S.goalText='Festival games: block Garrick’s throws (0/3)';hud();
-    while(S.blocks<3&&!S.skipTrain&&!S.skip){let dx=G_.g.position.x-hero.position.x,dz=G_.g.position.z-hero.position.z,dd=Math.hypot(dx,dz)||1;
-      if(dd<2.2||dd>3.4){await moveTo(G_,hero.position.x+dx/dd*2.7,hero.position.z+dz/dd*2.7,3);dx=G_.g.position.x-hero.position.x;dz=G_.g.position.z-hero.position.z;dd=Math.hypot(dx,dz)||1}
-      look(G_,hero.position.x,hero.position.z);S.face=Math.atan2(dx,dz);hero.rotation.y=S.face;await wait(.9+Math.random()*.7);if(S.skipTrain)break;
-      /* wind-up: a big ! over Garrick, arm back, ball in hand */
-      const ball=trainBall();const hand=new T.Vector3();G_.rig.arms[1].rotation.x=-2.7;const ex=excl(G_);G_.rig.arms[1].getWorldPosition(hand);ball.position.set(hand.x,1.9,hand.z);sfx('hup',.3,0,1.3);
-      await wait(.6);scene.remove(ex);G_.rig.arms[1].rotation.x=.6;sfx('slash0',.5);
-      const a0=ball.position.clone(),tgt=new T.Vector3(hero.position.x,1.0,hero.position.z),fl=.7;
-      const tr=new T.Mesh(new T.RingGeometry(.35,.5,28),new T.MeshBasicMaterial({color:0xef5b4c,transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false}));tr.rotation.x=-Math.PI/2;tr.position.set(tgt.x,.06,tgt.z);scene.add(tr);
-      const trail=[];await tween(fl,k=>{ball.position.lerpVectors(a0,tgt,k);ball.position.y+=Math.sin(k*Math.PI)*1.1;ball.rotation.x+=.4;ball.rotation.z+=.25;tr.scale.setScalar(1.4-k*.6);tr.material.opacity=.5+.4*Math.sin(k*20);
-        const t_=new T.Mesh(G.ball,new T.MeshBasicMaterial({color:0xffd23d,transparent:true,opacity:.8,depthWrite:false}));t_.scale.setScalar(.12);t_.position.copy(ball.position);scene.add(t_);trail.push(t_);trail.forEach(q=>{q.material.opacity*=.82;q.scale.multiplyScalar(.9)})});
-      scene.remove(tr);trail.forEach(q=>scene.remove(q));
-      const fdx=G_.g.position.x-hero.position.x,fdz=G_.g.position.z-hero.position.z,fd=Math.hypot(fdx,fdz)||1,facing=(fdx*Math.sin(S.face)+fdz*Math.cos(S.face))/fd;
-      if(S.guard>.6&&facing>-.2){S.blocks++;sfx('clang',.8);spark(ball.position.x,ball.position.z,0xffe9a6);impactFX(ball.position.x,ball.position.z,0xffe9a6);atk.shake=.1;const b0=ball.position.clone();
-        tween(.6,k=>{ball.position.set(b0.x+fdx/fd*1.6*k,b0.y+Math.sin(k*Math.PI)*1.2-k*.8,b0.z+fdz/fd*1.6*k)}).then(()=>scene.remove(ball));S.goalText='Festival games: block Garrick’s throws ('+S.blocks+'/3)';hud();if(S.blocks<3)banner('Blocked!')}
-      else{sfx('hit',.5);atk.shake=.12;burst(hero.position.x,hero.position.z,0xef5b4c,8);for(let i=0;i<4;i++)slide(hero.position,-fdx/fd*.15,-fdz/fd*.15,.28);banner('Bonk! Hold Guard before it lands');
-        const b0=ball.position.clone();tween(.5,k=>{ball.position.set(b0.x-fdx/fd*.8*k,Math.max(.2,b0.y-k*1.2),b0.z-fdz/fd*.8*k)}).then(()=>scene.remove(ball))}
-      await wait(.5);G_.rig.arms[1].rotation.x=0}}
   hintBtn(null);
-  if(!S.shield){S.shield=true;shieldG.visible=true;$('grd').hidden=false;G_.shield.visible=false}
   S.skipTrain=false;$('skip').hidden=true;S.train=false;hintBtn(null);
   await moveTo(G_,hero.position.x+1.4,hero.position.z+.3,2.4);look(G_,hero.position.x,hero.position.z);look(HP,G_.g.position.x,G_.g.position.z);
-  await say('Garrick [smirk]: Not bad, errand boy. Not bad at all. The boat ride is yours.','Garrick [calm]: Keep the sword and shield till the night is done. You look like you were born holding them.','Mira [smirk]: PIP! The sun is going down. Come watch me light the lantern!')}
+  await say('Garrick [smirk]: Not bad, errand boy. Not bad at all. The boat ride is yours.','Garrick [calm]: Keep the sword till the night is done. You look like you were born holding it.','Mira [smirk]: PIP! The sun is going down. Come watch me light the lantern!')}
 
 async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   S.cut=true;uiCut(true);S.festNPCs=null;S.goalText='';hud();fade(1);await wait(.6);
@@ -4110,7 +4036,8 @@ async function exitInside(){const b=S.inside;if(!b)return;S.cut=true;fade(1);sfx
 function insideBlocked(x,z,r){const b=S.inside,lx=x-b.x0,lz=z-b.z0;if(lx<-b.hw+r||lx>b.hw-r||lz<-b.back+r||lz>b.front)return true;return b.rects.some(q=>lx>q[0]-r&&lx<q[1]+r&&lz>q[2]-r&&lz<q[3]+r)}
 function doorAct(){const hx=hero.position.x,hz=hero.position.z;
   if(S.act2&&Math.hypot(hx-21,hz-20)<1.2){enterCel();return true}
-  if(S.prologueDone&&hx>100&&hx<150&&Math.hypot(hx-(OX+22.5),hz-3.9)<1.5){enterDun();return true}
+  if(S.prologueDone&&!S.shield&&Math.hypot(hx-WCHEST.x,hz-WCHEST.z)<1.5){openShieldChest();return true}
+  if(S.prologueDone&&hx>100&&hx<150&&Math.hypot(hx-(OX+16),hz-3.9)<1.5){if(!S.shield){say('Flicker [shock]: Not without something to hide behind! Look, there’s a chest by the gate.');return true}enterDun();return true}
   if(S.act3&&!S.wallOn&&hx>=SX-14&&Math.hypot(hx-(SX+26.1),hz-12)<1.4){enterCoral();return true}
   for(const b of INSIDE)if(Math.hypot(hx-b.door[0],hz-(b.door[1]+.6))<1.0){enterInside(b);return true}
   if(Math.hypot(hx-40.2,hz-17.6)<1.5){const st=vStage();say(...[null,['NOTICE: The festival is cancelled. Anyone who sees Hollow Hand soldiers, tell Garrick or Tomas.','NOTICE: Bring your Motes to Marn’s Store and Brannoc’s Smithy, now open on the market square.'],
@@ -4169,7 +4096,8 @@ function ctxLabel(){if(!S.playing||S.cut||S.menu||D.choice||!$('talk').hidden||S
   if(S.act6&&n(LHGO.x,LHGO.z,1.4))return 'Enter';
   for(const b of INSIDE)if(n(b.door[0],b.door[1]+.6,1.0))return 'Enter';
   if(S.act2&&n(21,20,1.2))return 'Enter';
-  if(S.prologueDone&&hx>100&&hx<150&&n(OX+22.5,3.9,1.5))return 'Enter';
+  if(S.prologueDone&&!S.shield&&n(WCHEST.x,WCHEST.z,1.5))return 'Open';
+  if(S.prologueDone&&hx>100&&hx<150&&n(OX+16,3.9,1.5))return 'Enter';
   if(S.act3&&!S.wallOn&&hx>=SX-14&&n(SX+26.1,12,1.4))return 'Enter';
   if(S.act3&&S.webOn&&S.lantern&&hx>=SX-14&&Math.abs(hx-(SX+16.5))<2.6&&hz>15.5)return 'Burn';
   if(S.act3&&!S.webOn&&S.wallOn&&S.bombs>0&&hx>=SX-14&&n(SX+26.1,12,2.4))return 'Bomb';
@@ -4269,54 +4197,73 @@ $('bagb').onclick=e=>{e.currentTarget.blur();$('bag').hidden?openBag():closeBag(
 $('putA').onclick=e=>{e.target.blur();if(bagSel)equip('A',bagSel)};$('putB').onclick=e=>{e.target.blur();if(bagSel)equip('B',bagSel)};
 addEventListener('keydown',e=>{if((e.code==='KeyI'||e.code==='Tab')&&S.playing){e.preventDefault();$('bag').hidden?openBag():closeBag()}});
 function slotTick(dt){S.lanT=Math.max(0,(S.lanT||0)-dt);S.bombT=Math.max(0,(S.bombT||0)-dt);
-  $('bagb').hidden=!S.prologueDone;$('mapb').hidden=!S.prologueDone;$('grd').hidden=!(S.shield||S.prologueDone);
+  $('bagb').hidden=!S.prologueDone;$('mapb').hidden=!S.prologueDone;$('grd').hidden=!(S.prologueDone&&ok(S.eqB));
   const L=ctxLabel(),ka=(L||'i:'+S.eqA+':'+(ok(S.eqA)?ITEMS[S.eqA].name():'')),kb=S.eqB+':'+(ok(S.eqB)?ITEMS[S.eqB].name():'');
   if(ka!==S.atkL){S.atkL=ka;$('atk').innerHTML=L?'<span class="al">'+L+'</span>':(S.prologueDone||S.sword?slotHTML(S.eqA):'<span class="al">Swing</span>')}
   if(kb!==S.grdL){S.grdL=kb;$('grd').innerHTML=slotHTML(S.eqB)}}
+
+/* LOG-PUZZLE-LOGIC:start (pure: no three.js, no globals; tools/test_log_puzzles.js runs this exact block) */
+/* north row first. . floor, # rock, ~ water, P start, X exit, letters are logs */
+const LOG_LAYOUTS=[
+  ['...X#..','.#.....','~~~~~~~','...A..#','...A...','..#....','...BBB.','...P.#.'],
+  ['...X...','#......','~~~~~~~','...C...','...C.#.','..#BB..','.##..AA','...P#..'],
+  ['.##X...','~~~~~~~','~~~~~~~','.DD.B.#','....BA.','.....A.','.#CCCA.','.##P..#']];
+/* a cell is z*w+x. A state is {logs:[{id,across,cells}],filled:[cell]} and is never changed in place */
+function logParse(rows){const w=rows[0].length,h=rows.length,rock=[],water=[],by={};let start=-1,exit=-1;
+  rows.forEach((r,z)=>[...r].forEach((c,x)=>{const i=z*w+x;rock[i]=c==='#';water[i]=c==='~';if(c==='P')start=i;if(c==='X')exit=i;if(/[A-OQ-WYZ]/.test(c))(by[c]=by[c]||[]).push(i)}));
+  const logs=Object.keys(by).sort().map(id=>({id,across:by[id][1]-by[id][0]===1,cells:by[id]}));
+  return{w,h,rock,water,start,exit,state:{logs,filled:[]}}}
+function logFloor(p,s,c){return!p.rock[c]&&(!p.water[c]||s.filled.includes(c))&&!s.logs.some(l=>l.cells.includes(c))}
+function logStep(p,c,dx,dz){const x=c%p.w+dx,z=Math.floor(c/p.w)+dz;return x<0||z<0||x>=p.w||z>=p.h?-1:z*p.w+x}
+/* roll log n one swing's worth. null = it cannot move that way (an end hit, or something in the way).
+   path lists the cells after each step, for the animation; pip is the cell Pip stands on, or -1 */
+function logRoll(p,s,n,dx,dz,pip){const log=s.logs[n];if(!log||Math.abs(dx)+Math.abs(dz)!==1||(log.across?dx:dz)!==0)return null;
+  let cells=log.cells,sunk=false;const path=[];
+  while(!sunk){const next=cells.map(c=>logStep(p,c,dx,dz));
+    if(next.some(c=>c<0||c===pip||p.rock[c]||s.logs.some((o,j)=>j!==n&&o.cells.includes(c))))break;
+    cells=next;path.push(cells);sunk=cells.every(c=>p.water[c]&&!s.filled.includes(c))}
+  if(!path.length)return null;
+  const logs=sunk?s.logs.filter((_,j)=>j!==n):s.logs.map((o,j)=>j===n?{id:o.id,across:o.across,cells}:o);
+  return{state:{logs,filled:sunk?s.filled.concat(cells):s.filled},path,sunk}}
+/* every cell Pip can walk to */
+function logReach(p,s,from){const seen=new Set([from]),q=[from];
+  for(const c of q)for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=logStep(p,c,dx,dz);if(n>=0&&!seen.has(n)&&logFloor(p,s,n)){seen.add(n);q.push(n)}}
+  return seen}
+/* every swing open to Pip: he stands on a reachable tile directly behind the log */
+function logMoves(p,s,pip){const reach=logReach(p,s,pip),out=[];
+  s.logs.forEach((l,n)=>{for(const[dx,dz]of l.across?[[0,-1],[0,1]]:[[1,0],[-1,0]]){
+    const stands=l.cells.map(c=>logStep(p,c,-dx,-dz)).filter(c=>reach.has(c));
+    for(const stand of stands){const r=logRoll(p,s,n,dx,dz,stand);if(r)out.push(Object.assign({id:l.id,dx,dz,stand},r))}}});
+  return out}
+/* LOG-PUZZLE-LOGIC:end */
 
 /* ================= WHISPERWOOD v2: the river, Bram's dead pine, Hazel's herbs, the Hand's camp ================= */
 CH.Bram={skin:'#e0a882',hair:'#7a4a2a',eye:'#3a4a2a',bg:'#3a4a2a',k:'man',voice:190};
 CH.Hazel={skin:'#f0caa8',hair:'#c9c4b8',eye:'#4a7a4a',bg:'#3a5a3a',k:'girl',voice:520,bow:false,dress:'#5a7a4a'};
 CH.Soldier={skin:'#9d93b3',hair:'#1b1530',eye:'#c7ff4a',bg:'#241c38',k:'hood',voice:150};
 /* the river: flowing water, foam at the banks, stones along the edge */
-const riverMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:waterT},
-  vertexShader:'varying vec2 p;void main(){vec4 w=modelMatrix*vec4(position,1.0);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
-  fragmentShader:`uniform float uT;varying vec2 p;
-  float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-  float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){float e=abs(p.y-14.75);vec3 c=mix(vec3(.10,.45,.58),vec3(.18,.62,.70),smoothstep(1.0,.2,e));
-    float flow=n(vec2(p.x*1.2-uT*1.6,p.y*3.0));c+=smoothstep(.62,.9,flow)*.22;
-    float streak=smoothstep(.8,1.0,n(vec2(p.x*.7-uT*2.2,p.y*7.0)));c+=streak*.18;
-    float foam=smoothstep(.78,1.02,e+n(vec2(p.x*3.0-uT,p.y*5.0))*.12);c=mix(c,vec3(.92,1.0,1.0),foam*.8);
-    gl_FragColor=vec4(c,.86);}`});
-{const g=new T.PlaneGeometry(26.2,2.2,1,1);g.rotateX(-Math.PI/2);const m=new T.Mesh(g,riverMat);m.position.set(OX+16.6,.05,14.75);scene.add(m);
-  const rocks=new T.Group();scene.add(rocks);for(let i=0;i<26;i++){const x=OX+4+i+(i*7%3)*.2;for(const z of[13.55,15.95])if((i+(z>14?1:0))%3){const r=part(rocks,'lo',[0x8b877c,0xbab3a0,0x7c8a2c][i%3],x,.08,z+(i%2?.06:-.06),.42,.22,.34);r.rotation.y=i}}if(globalBake)globalBake(rocks)}
 /* Bram's dead pine, leaning over the south bank, and the mist tendrils wrapped round its roots */
 const pine={g:new T.Group(),down:false,hits:0,shake:0,tend:[]};
-pine.g.position.set(OX+12.5,0,16.25);scene.add(pine.g);
-{const trunk=new T.Group();trunk.rotation.x=-.18;pine.g.add(trunk);pine.trunk=trunk;
-  part(trunk,'cyl',0x6b5a48,0,1.8,0,.5,3.6,.5);part(trunk,'cyl',0x5a4a3a,0,.2,0,.8,.4,.8);
-  for(const[y,a,l]of[[2.6,.6,.9],[2.9,-2.4,.8],[3.3,1.9,.7],[2.2,-1.0,.8]]){const b=part(trunk,'cyl',0x5a4a3a,Math.cos(a)*l*.45,y,Math.sin(a)*l*.45,.08,l,.08);b.rotation.z=Math.cos(a)*1.0;b.rotation.x=-Math.sin(a)*1.0}
-  part(trunk,'cone',0x4a5a3a,0,3.75,0,.35,.4,.35);if(globalBake)globalBake(trunk)}
-solid[16][OX+12]=solid[16][OX+13]=true;
-for(const[dx,dz]of[[-.9,.45],[.95,.4],[.05,1.05]]){const g=new T.Group();g.position.set(OX+12.5+dx,0,16.25+dz);scene.add(g);
-  for(let i=0;i<4;i++){const v=part(g,'cyl',0x2a1a44,(i-1.5)*.16,.35,(i%2)*.1,.1,.8,.1);v.rotation.z=(i%2?.4:-.4);part(g,'ball',0x5a3a8a,(i-1.5)*.16,.72,0,.18,.16,.18)}
-  part(g,'ball',0xc9a0ff,0,.5,.1,.12,.12,.12);if(globalBake)globalBake(g);pine.tend.push({g,alive:true})}
-const planks=new T.Group();planks.position.set(OX+12.5,0,14.45);planks.visible=false;scene.add(planks);
+pine.g.position.set(OX+12.5,0,52.25);scene.add(pine.g);
+{const trunk=new T.Group();trunk.rotation.x=-.18;pine.g.add(trunk);pine.trunk=trunk;}
+solid[52][OX+12]=solid[52][OX+13]=true;
+for(const[dx,dz]of[[-.9,.45],[.95,.4],[.05,1.05]]){const g=new T.Group();g.position.set(OX+12.5+dx,0,52.25+dz);scene.add(g);
+  pine.tend.push({g,alive:true})}
+const planks=new T.Group();planks.position.set(OX+12.5,0,50.45);planks.visible=false;scene.add(planks);
 {for(let i=0;i<14;i++)part(planks,'box',i%2?0xb98a58:0xa97a4c,0,.16,-2.05+i*.315,1.6,.07,.29);for(const s of[-1,1]){part(planks,'box',0x7d5034,s*.72,.08,0,.14,.14,4.3);for(const z of[-2.05,0,2.05])part(planks,'cyl',0x6b4430,s*.78,.4,z,.1,.8,.1);part(planks,'box',0x9a6236,s*.78,.74,0,.05,.05,4.2)}
   for(const z of[-2.1,2.1])part(planks,'box',0x7d5034,0,.04,z,1.9,.16,.3)}
 function fellPine(instant){pine.down=true;S.treeDown=true;S.dirty=true;
-  const done=()=>{pine.trunk.visible=true;pine.trunk.rotation.x=-Math.PI/2;pine.trunk.position.y=.25;planks.visible=false;for(let z=12;z<=16;z++)for(const x of[OX+12,OX+13]){if(z>=14&&z<=15)solid[z][x]=false}solid[16][OX+12]=solid[16][OX+13]=false;pine.tend.forEach(t=>{t.alive=false;t.g.visible=false})};
+  const done=()=>{pine.trunk.visible=true;pine.trunk.rotation.x=-Math.PI/2;pine.trunk.position.y=.25;planks.visible=false;for(let z=48;z<=52;z++)for(const x of[OX+12,OX+13]){if(z>=50&&z<=51)solid[z][x]=false}solid[52][OX+12]=solid[52][OX+13]=false;pine.tend.forEach(t=>{t.alive=false;t.g.visible=false})};
   if(instant){done();return Promise.resolve()}
-  sfx('rustle',.7);return tween(1.1,k=>{pine.trunk.rotation.x=-.18-(Math.PI/2-.18)*k*k;pine.trunk.position.y=.25*k}).then(()=>{done();sfx('boom',.8);atk.shake=.35;burst(OX+12.5,13.2,0x8a6a4a,24);burst(OX+12.5,14.8,0x9fe6ff,18)})}
+  sfx('rustle',.7);return tween(1.1,k=>{pine.trunk.rotation.x=-.18-(Math.PI/2-.18)*k*k;pine.trunk.position.y=.25*k}).then(()=>{done();sfx('boom',.8);atk.shake=.35;burst(OX+12.5,49.2,0x8a6a4a,24);burst(OX+12.5,50.8,0x9fe6ff,18)})}
 /* Fernhollow's people */
 const FERN=[];
 {const add=(x,z,o,face,talk)=>{const a=cast(x,z,Object.assign({nohat:true},o));if(globalBake)globalBake(a.g);a.g.rotation.y=face;FERN.push({a,talk});return a};
-  const bram=add(OX+15.6,19.2,{coat:0x6a8a3a,hair:0x7a4a2a,hat:0x6a8a3a,scarf:0xa05a2a,boot:0x3a2a1a},-1.3,()=>{
+  const bram=add(OX+15.6,55.2,{coat:0x6a8a3a,hair:0x7a4a2a,hat:0x6a8a3a,scarf:0xa05a2a,boot:0x3a2a1a},-1.3,()=>{
     if(!S.metBram){S.metBram=true;S.dirty=true;hud();return['Bram [shock]: Another one? First soldiers in purple, now a boy with a sword. What is this, a parade?','Pip [calm]: The soldiers. Where did they go?','Bram [angry]: Over my river, at dawn. They had ropes. Cut them after, so nobody could follow.','Bram [calm]: There’s only one way across now: that dead pine. It’s rotten through, but black vines from the mist have wrapped its roots and won’t let it fall.','Bram [calm]: Cut those vines with your sword, then hit the trunk. She’ll come down right across the water.','Flicker [calm]: Mist tendrils. They’re the mist itself, grown into the ground. Your blade should bite them.']}
     if(!pine.down)return[pine.tend.some(t=>t.alive)?'Bram [calm]: The vines first. Three clumps round the roots. Then the trunk.':'Bram [smirk]: That’s it, the vines are gone! Now hit the trunk, hard, a few times.'];
     return[[null,'Bram [smirk]: Fifty years that pine stood dead, and a boy fells it in an afternoon. The ruins are north, past the standing stones. Mind the soldiers.','Bram [calm]: The soldiers came back out of the ruins running. Whatever you did in there, they didn’t like it.','Bram [calm]: Hazel says the mist has crept two fields closer since the festival. Hurry, lad.','Bram [calm]: Two shards, they say. The river’s running clearer already. Funny, that.'][vStage()]]});
-  add(OX+24.1,24.2,{coat:0x5a7a4a,hair:0xc9c4b8,hat:0x5a7a4a,scarf:0xd9a3ff,boot:0x3a2a1a},Math.PI,()=>{
+  add(OX+20,55.5,{coat:0x5a7a4a,hair:0xc9c4b8,hat:0x5a7a4a,scarf:0xd9a3ff,boot:0x3a2a1a},Math.PI,()=>{
     if(S.bottle&&!S.potion&&S.motes>=25)return'potion';
     return[[null,'Hazel [calm]: Herbs for burns, herbs for bruises, and nothing at all for witches. If you carry a bottle, I’ll fill it with red potion for 25 Motes.','Hazel [calm]: You’re limping. Sit by the fire a moment... no? Boys never sit.','Hazel [sad]: The mist took my garden’s far row last night. Grey as ash. Bring that light home, Pip.','Hazel [smirk]: The river’s singing again. I haven’t heard that since I was a girl.'][vStage()]]})}
 function woodsTalk(){if(S.echo||!(hero.position.x>100&&hero.position.x<150))return false;const p=hero.position;for(const f of FERN){const q=f.a.g.position;if(Math.hypot(p.x-q.x,p.z-q.z)<1.8){look(f.a,p.x,p.z);const r=f.talk();
@@ -4329,11 +4276,11 @@ function mkGrunt(x,z){const a=cast(x,z,{coat:0x2b2240,hair:0x1b1530,hat:0x1b1530
   for(const s of[-1,1]){const e=mesh(a.rig.head,G.ball,basic(0xc7ff4a),s*.13,0,.375);e.scale.set(.12,.07,.03)}
   const club=part(a.rig.arms[1],'cyl',0x5a3a22,0,-.42,.16,.12,.55,.12);club.rotation.x=-.5;if(globalBake)globalBake(a.g);
   GRUNTS.push({a,home:[x,z],hp:3,st:'idle',t:1+Math.random(),inv:0,dead:false});return a}
-mkGrunt(OX+14.6,9.6);mkGrunt(OX+18.6,9.4);
+mkGrunt(OX+14.1,12.1);mkGrunt(OX+18.1,11.9);
 function gruntTick(dt,time){for(const g of GRUNTS){const a=g.a,p=a.g.position;
   if(g.dead){if(g.die>0){g.die-=dt;a.g.scale.setScalar(Math.max(.001,g.die/.4));if(g.die<=0)a.g.visible=false}continue}
   const near=!S.echo&&Math.abs(hero.position.x-p.x)<14&&Math.abs(hero.position.z-p.z)<14;a.g.visible=near;if(!near||S.cut||!$('talk').hidden||S.menu||!S.playing)continue;
-  const dx=hero.position.x-p.x,dz=hero.position.z-p.z,d=Math.hypot(dx,dz)||1,arm=a.rig.arms[1],aggro=d<5.5&&hero.position.z<13.5;g.t-=dt;g.inv=Math.max(0,g.inv-dt);
+  const dx=hero.position.x-p.x,dz=hero.position.z-p.z,d=Math.hypot(dx,dz)||1,arm=a.rig.arms[1],aggro=d<5.5&&hero.position.z<16;g.t-=dt;g.inv=Math.max(0,g.inv-dt);
   if(g.st==='idle'){arm.rotation.x=0;a.rig.body.rotation.x=0;
     if(aggro){a.g.rotation.y=Math.atan2(dx,dz);if(d>1.2){slide(p,dx/d*1.7*dt,dz/d*1.7*dt,.3);const sw=Math.sin(time*12+g.home[0]);a.rig.legs.forEach((l,j)=>l.rotation.x=(j?-sw:sw)*.7)}else a.rig.legs.forEach(l=>l.rotation.x=0);
       if(g.t<=0&&d<2.2){g.st='wind';g.t=.75;arm.rotation.x=-2.5;a.rig.body.rotation.x=-.2}}
@@ -4341,7 +4288,7 @@ function gruntTick(dt,time){for(const g of GRUNTS){const a=g.a,p=a.g.position;
   else if(g.st==='wind'){a.g.rotation.y=Math.atan2(dx,dz);if(g.t<=0){g.st='recover';g.t=.9;arm.rotation.x=.3;a.rig.body.rotation.x=.25;sfx('slash0',.5);if(d<1.8&&hero.position.y<.45)hurt(p)}}
   else if(g.st==='recover'){if(g.t<=0){g.st='idle';g.t=.8+Math.random()*.8}}
   a.g.visible=!(g.inv>0&&Math.floor(time*20)%2)}}
-function woodsStrike(hit){
+function woodsStrike(hit){logStrike();
   for(const t of pine.tend){if(!t.alive||!hit(t.g.position.x,t.g.position.z,.3))continue;t.alive=false;S.tendrilsCut=(S.tendrilsCut||0)+1;S.dirty=true;burst(t.g.position.x,t.g.position.z,0x5a3a8a,14);burst(t.g.position.x,t.g.position.z,0xc9a0ff,6);sfx('rustle',.7);
     tween(.4,k=>{t.g.scale.y=Math.max(.001,1-k)}).then(()=>{t.g.visible=false});if(!pine.tend.some(q=>q.alive))flickerSay('Flicker [smirk]: Vines gone! Now hit the trunk.')}
   if(!pine.down&&hit(pine.g.position.x,pine.g.position.z,.4)){
@@ -4352,11 +4299,42 @@ function woodsStrike(hit){
     const dx=p.x-hero.position.x,dz=p.z-hero.position.z,d=Math.hypot(dx,dz)||1;for(let i=0;i<4;i++)slide(p,dx/d*.18,dz/d*.18,.3);if(g.st==='wind'){g.st='recover';g.t=.6;g.a.rig.arms[1].rotation.x=0}
     if(g.hp<=0){g.dead=true;g.die=.4;burst(p.x,p.z,0x5b2a86,16);drop(p.x,p.z,Math.random()<.5?'bigmote':'heart');
       if(GRUNTS.every(q=>q.dead))flickerSay('Flicker [calm]: Look at the ground. Fresh boot prints, all heading north into the ruins. They’re ahead of us, Pip.')}}}
-function woodsTick(dt,time){gruntTick(dt,time);
+function woodsTick(dt,time){if(S.shield)WCHEST.lid.rotation.x=-1.9;logTick(dt);gruntTick(dt,time);
   if(pine.shake>0){pine.shake=Math.max(0,pine.shake-dt);pine.trunk.rotation.z=Math.sin(time*50)*.05*pine.shake/.3}
-  pine.tend.forEach((t,i)=>{if(t.alive)t.g.rotation.y=Math.sin(time*1.3+i*2)*.15})}
-function woodsGoal(){return!S.metBram?'Whisperwood: find the woodcutters of Fernhollow, south of the river.':!pine.down?(pine.tend.some(t=>t.alive)?'Cut the black mist vines round the dead pine’s roots by the river.':'Strike the dead pine’s trunk to fell it across the river.'):'Cross the fallen pine, pass the Hand’s camp at the standing stones, and enter the ruins at the far north.'}
+  wwT.value=time;
+  pine.tend.forEach((t,i)=>{if(t.alive)t.g.scale.x=t.g.scale.z=1+Math.sin(time*1.6+i*2)*.02})}
+function woodsGoal(){return!S.metBram?'Whisperwood: find the woodcutters of Fernhollow, south of the river.':!pine.down?(pine.tend.some(t=>t.alive)?'Cut the black mist vines round the dead pine’s roots by the river.':'Strike the dead pine’s trunk to fell it across the river.'):!S.shield?'Cross the fallen pine, roll the logs to get through, and open the chest by the ruins at the far north.':'Enter the ruins at the far north.'}
 function woodsLabel(hx,hz){if(fernTalkNear())return 'Talk';return null}
+
+/* ---------- the log puzzles in the world (placeholder shapes; the logic is the pure block above) ---------- */
+const LOGW=LOG_LAYOUTS.map((rows,i)=>{const p=logParse(rows),[px,pz]=LOGAT[i],Q={p,s:p.state,px,pz,logs:{},water:[],roll:null};
+  const at=c=>[px+c%p.w,pz+Math.floor(c/p.w)];Q.at=at;
+  for(const l of p.state.logs){const g=new T.Group(),n=l.cells.length,[x,z]=at(l.cells[0]);scene.add(g);
+    g.position.set(x+(l.across?(n-1)/2:0),0,z+(l.across?0:(n-1)/2));const spin=new T.Group();spin.position.y=.38;g.add(spin);
+    Q.logs[l.id]={g,spin,across:l.across}}
+  return Q});
+/* solid[][] is what blocked() reads, so Pip can neither walk nor jump through */
+function logSolid(Q,extra){for(let c=0;c<Q.p.w*Q.p.h;c++){const[x,z]=Q.at(c);solid[z][x]=!logFloor(Q.p,Q.s,c)||!!(extra&&extra.has(c))}}
+LOGW.forEach(Q=>logSolid(Q));
+/* a swing moves only the log on the tile directly in front of Pip */
+function logStrike(){if(S.echo||S.inside||S.room||LOGW.some(Q=>Q.roll))return;
+  const fx=Math.sin(S.face),fz=Math.cos(S.face),dx=Math.abs(fx)>Math.abs(fz)?Math.sign(fx):0,dz=dx?0:Math.sign(fz),hx=Math.round(hero.position.x),hz=Math.round(hero.position.z);
+  for(const Q of LOGW){const x=hx-Q.px,z=hz-Q.pz;if(x<0||z<0||x>=Q.p.w||z>=Q.p.h)continue;
+    const t=logStep(Q.p,z*Q.p.w+x,dx,dz),n=Q.s.logs.findIndex(l=>l.cells.includes(t));if(n<0)return;
+    const id=Q.s.logs[n].id,r=logRoll(Q.p,Q.s,n,dx,dz,z*Q.p.w+x);
+    if(!r){sfx('clang',.5);const[a,b]=Q.at(t);spark(a,b,0xffe9a6);return}
+    const v=Q.logs[id];Q.s=r.state;logSolid(Q,new Set(r.path.flat()));sfx('hit',.6);
+    Q.roll={v,r,dx,dz,t:0,dur:r.path.length*.16,x:v.g.position.x,z:v.g.position.z};return}}
+function logTick(dt){for(const Q of LOGW){const a=Q.roll;if(!a)continue;a.t+=dt;const k=Math.min(1,a.t/a.dur),d=a.r.path.length*k;
+  a.v.g.position.x=a.x+a.dx*d;a.v.g.position.z=a.z+a.dz*d;a.v.spin.rotation[a.v.across?'x':'z']=(a.v.across?a.dz:-a.dx)*d*2.6;
+  if(k<1)continue;
+  if(!a.r.sunk){Q.roll=null;logSolid(Q);continue}
+  const s=Math.min(1,(a.t-a.dur)/.35);if(!a.splash){a.splash=true;sfx('rustle',.7);for(const c of a.r.path[a.r.path.length-1]){const[x,z]=Q.at(c);burst(x,z,0x9fe6ff,14)}}
+  a.v.g.position.y=-.62*s;if(s===1){Q.roll=null;logSolid(Q)}}}
+/* until puzzle flags are saved (Phase 3): a puzzle Pip is already north of loads open, so he is never shut in */
+function logOpen(Q){Q.s={logs:[],filled:Q.p.water.map((w,c)=>w?c:-1).filter(c=>c>=0)};for(const id in Q.logs)Q.logs[id].g.visible=false;
+  for(const c of Q.s.filled){const[x,z]=Q.at(c);part(scene,'box',0x8a5a36,x,.04,z,.96,.08,.8)}logSolid(Q)}
+function logLoad(){const p=hero.position;if(!(p.x>100&&p.x<150))return;for(const Q of LOGW){if(p.z<Q.pz)logOpen(Q);else if(p.z<=Q.pz+7.5){p.x=Q.px+3;p.z=Q.pz+7}}}
 
 /* ================= THE ECHO: shrines that open the isle as it was twenty years ago ================= */
 CH.Elen=CH.Elen||{skin:'#dfeaff',hair:'#b9d4ff',eye:'#8fd0ff',bg:'#1e3a5a',k:'girl',voice:560,bow:false,dress:'#8fb8e8'};
@@ -4371,7 +4349,7 @@ function mkShrine(id,cands){const[x,z]=freeCell(cands);solid[z][x]=true;const g=
   const f=new T.Mesh(G.ball,new T.MeshBasicMaterial({color:0x8fd8ff}));f.position.set(0,1.45,0);f.scale.set(.22,.3,.22);g.add(f);
   const s={id,x,z,g,f};SHRINES.push(s);return s}
 const shV=mkShrine('v',[[8,13],[9,12],[10,13],[12,9],[3,16]]);
-const shWS=mkShrine('ws',[[OX+19,16],[OX+18,16],[OX+21,16],[OX+22,16]]),shWN=mkShrine('wn',[[shWS.x,12],[shWS.x+1,12],[shWS.x-1,12]]);
+const shWS=mkShrine('ws',[[OX+19,52],[OX+18,52],[OX+21,52],[OX+22,52]]),shWN=mkShrine('wn',[[shWS.x,49],[shWS.x+1,49],[shWS.x-1,49]]);
 const shSW=mkShrine('sw',[[SX+7,17],[SX+8,17],[SX+6,16]]),shSE=mkShrine('se',[[SX+22,18],[SX+23,17],[SX+21,17]]);
 function eg(x,z){const g=group(x,z);g.visible=false;echoOnly.push(g);return g}
 function ghost(x,z,o,face,sc=1){const a=cast(x,z,Object.assign({nohat:true},o),sc);a.g.traverse(m=>{if(m.isMesh&&m.material){const c=m.material.clone();c.transparent=true;c.opacity=.72;if(c.emissive){c.emissive.copy(c.color||new T.Color(0xffffff)).multiplyScalar(.45)}m.material=c}});a.g.visible=false;a.g.rotation.y=face;echoOnly.push(a.g);return a}
@@ -4381,11 +4359,11 @@ const egGarden=(()=>{const[x,z]=freeCell([[27,12],[28,13],[26,11],[29,12]]);cons
 const gV=[ghost(18.4,22.2,{coat:0x7b8591,hair:0x5a4030,hat:0x8a2b2b,scarf:0x7a2b2b},.6),ghost(19.4,22.5,{coat:0x8fb8e8,hair:0xb9d4ff,hat:0x8fb8e8,scarf:0xfff1d2},-.9)];
 /* Whisperwood: the old stone bridge before it fell, Elen and young Veyra at the standing stones */
 const bx=shWS.x;
-{const g=eg(bx+1.5,14.8);part(g,'box',0xa9a497,0,.16,0,1.9,.22,3.6);for(const s of[-1,1]){part(g,'box',0x8f8b84,s*.9,.42,0,.18,.4,3.6);for(const z of[-1.6,0,1.6])part(g,'box',0x8f8b84,s*.9,.7,z,.24,.3,.24)}for(const z of[-1.1,1.1])part(g,'box',0x7d776c,0,-.1,z,1.7,.5,.5)}
-const egWood=(()=>{const[x,z]=freeCell([[OX+26,11],[OX+27,10],[OX+25,11],[OX+26,12]]);const g=eg(x,z);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);dressChest(g,lid,0x8fd8ff);
+{const g=eg(bx+1.5,50.8);part(g,'box',0xa9a497,0,.16,0,1.9,.22,3.6);for(const s of[-1,1]){part(g,'box',0x8f8b84,s*.9,.42,0,.18,.4,3.6);for(const z of[-1.6,0,1.6])part(g,'box',0x8f8b84,s*.9,.7,z,.24,.3,.24)}for(const z of[-1.1,1.1])part(g,'box',0x7d776c,0,-.1,z,1.7,.5,.5)}
+const egWood=(()=>{const[x,z]=freeCell([[OX+26,13],[OX+27,12],[OX+25,13],[OX+26,14]]);const g=eg(x,z);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0x8fd8ff,0,.36,.31,.16,.2,.05);dressChest(g,lid,0x8fd8ff);
   for(let i=0;i<4;i++)part(g,'cyl',0xfff1d2,Math.cos(i*1.6)*1.0,.25,Math.sin(i*1.6)*1.0,.12,.5,.12);return{g,lid,x,z,id:'ep2',open:false}})();
-const gW=[ghost(OX+16.0,9.6,{coat:0x8fb8e8,hair:0xb9d4ff,hat:0x8fb8e8,scarf:0xfff1d2},.4),ghost(OX+17.1,9.9,{coat:0x4a1d78,hair:0x140a24,hat:0x241038,scarf:0xc08bff},-.6,.8)];
-for(const[x,z]of[[OX+13.5,6],[OX+19.5,6],[OX+13,10],[OX+20,10],[OX+16.5,4]]){const g=eg(x,z);part(g,'cyl',0xfff1d2,0,.22,0,.16,.44,.16);const f=new T.Mesh(G.ball,basic(0xffd27a));f.position.y=.52;f.scale.set(.1,.16,.1);g.add(f)}
+const gW=[ghost(OX+15.5,12.1,{coat:0x8fb8e8,hair:0xb9d4ff,hat:0x8fb8e8,scarf:0xfff1d2},.4),ghost(OX+16.6,12.4,{coat:0x4a1d78,hair:0x140a24,hat:0x241038,scarf:0xc08bff},-.6,.8)];
+for(const[x,z]of[[OX+13,8.5],[OX+19,8.5],[OX+12.5,12.5],[OX+19.5,12.5],[OX+16,6.5]]){const g=eg(x,z);part(g,'cyl',0xfff1d2,0,.22,0,.16,.44,.16);const f=new T.Mesh(G.ball,basic(0xffd27a));f.position.y=.52;f.scale.set(.1,.16,.1);g.add(f)}
 /* Saltmere Shore: the old pier before the Hand came, Tomas and Elen on the night it happened */
 {const g=eg(SX+12.5,25.5);for(let i=0;i<14;i++)part(g,'box',i%2?0x9a6a40:0x8a5a36,0,-.04,-3.6+i*.55,2.0,.08,.5);for(const s of[-1,1])for(let i=0;i<5;i++)part(g,'cyl',0x6b4430,s*.95,-.4,-3.4+i*1.7,.16,1.0,.16);
   part(g,'cyl',0x2c3440,.8,.6,3.6,.06,1.2,.06);const l=new T.Mesh(G.box,basic(0xffd27a));l.scale.set(.16,.2,.16);l.position.set(.8,1.25,3.6);g.add(l)}
@@ -4394,15 +4372,15 @@ const egPier={g:new T.Group(),x:SX+12.1,z:28.4,id:'ep3',open:false};
 const gS=[ghost(SX+12.9,27.4,{coat:0x6a5acd,hair:0x8a6a4a,hat:0x17324a,scarf:0xef5b4c},Math.PI*.9),ghost(SX+12.2,26.6,{coat:0x8fb8e8,hair:0xb9d4ff,hat:0x8fb8e8,scarf:0xfff1d2},Math.PI*.1)];
 const ECHEST=[egGarden,egWood,egPier];
 const MEM=[{id:'mem1',x:18.9,z:22.3,ghosts:gV,lines:['Twenty years ago. The Lantern Festival, on a night just like Mira’s.','Garrick [smirk]: She has your eyes, Elen. And my appetite.','Elen [calm]: She has the light, Garrick. I can feel it in her, the way my mother felt it in me.','Garrick [calm]: Then let her keep it small. Lanterns and festivals. Nothing more.','Elen [sad]: ...Nothing more. I hope so.','Flicker [sad]: They look so happy. Why does it hurt to watch?']},
-  {id:'mem2',x:OX+16.5,z:9.8,ghosts:gW,lines:['Twenty years ago. The standing stones, lit with little lamps.','Veyra [calm]: Like this? The flame keeps leaning toward the sea.','Elen [smirk]: It always will. Light goes where it’s needed, Vey. That’s the first thing a Keeper learns.','Veyra [sad]: Corrin had a light too. It still went dark.','Elen [calm]: Then we keep this one lit. Together. You’re not alone any more.','Pip [shock]: That’s... Veyra. As a girl. With Mira’s mother.','Flicker [shock]: Vey. She called her Vey. I know that name. Why does my head hurt?']},
+  {id:'mem2',x:OX+16,z:12.3,ghosts:gW,lines:['Twenty years ago. The standing stones, lit with little lamps.','Veyra [calm]: Like this? The flame keeps leaning toward the sea.','Elen [smirk]: It always will. Light goes where it’s needed, Vey. That’s the first thing a Keeper learns.','Veyra [sad]: Corrin had a light too. It still went dark.','Elen [calm]: Then we keep this one lit. Together. You’re not alone any more.','Pip [shock]: That’s... Veyra. As a girl. With Mira’s mother.','Flicker [shock]: Vey. She called her Vey. I know that name. Why does my head hurt?']},
   {id:'mem3',x:SX+12.5,z:27.0,ghosts:gS,lines:['Twenty years ago. The old pier, the night the mist came back.','Tomas [sad]: There must be another way, Elen. Let the lamp hold a little longer.','Elen [sad]: The lamp is failing, Tomas. Something has to go into the light, or the mist takes the whole isle.','Elen [calm]: Look after Garrick. Look after Mira. And Tomas... don’t tell them why.','Pip [sad]: Tomas was there. He knew, all this time.']}];
 /* grief-shape: hunts anyone who stays too long */
 {const w=new T.Group();const b=new T.Mesh(G.ball,new T.MeshBasicMaterial({color:0x140a1c,transparent:true,opacity:.85}));b.scale.set(.9,1.2,.9);b.position.y=.8;w.add(b);
   for(const s of[-1,1]){const e=new T.Mesh(G.dot,basic(0xff5a7a));e.scale.setScalar(.12);e.position.set(s*.16,1.05,.4);w.add(e)}w.visible=false;scene.add(w);ECHO.wisp=w;dressFoe({g:w},w,'wisp')}
 /* echo collision: old bridge and pier are solid ground there; Bram's planks are not there yet */
 function echoCell(x,z,r){const inside=(x0,x1,z0,z1)=>x-r>=x0&&x+r<=x1&&z-r>=z0&&z+r<=z1,touch=(x0,x1,z0,z1)=>x+r>x0&&x-r<x1&&z+r>z0&&z-r<z1;
-  if(inside(bx+.5,bx+2.5,12.6,16.8))return false;if(inside(SX+11.5,SX+13.5,21.5,29.2))return false;
-  if(S.treeDown&&touch(OX+11.6,OX+13.4,13.4,16.1))return true;return null}
+  if(inside(bx+.5,bx+2.5,48.6,52.8))return false;if(inside(SX+11.5,SX+13.5,21.5,29.2))return false;
+  if(S.treeDown&&touch(OX+11.6,OX+13.4,49.4,52.1))return true;return null}
 const canvasEl=renderer.domElement;
 function setEcho(on,from){S.echo=on;ECHO.from=from||ECHO.from;ECHO.t=ECHO.max;
   canvasEl.style.filter=on?'sepia(.55) saturate(.75) brightness(1.06) contrast(.95)':'';$('echoV').hidden=!on;$('echobar').hidden=!on;
@@ -6962,6 +6940,55 @@ function saltmereInstall(gltf){const root=gltf.scene,done=new Set();
   window.__saltmere=true}
 if(T.GLTFLoader)loadGLB('models/saltmere.glb',g=>{try{saltmereInstall(g)}catch(e){console.warn('models/saltmere.glb failed:',e)}});
 
+/* Whisperwood: the Blender model. Its logs, water, dead pine, vines and seal are handed to the game's own logic */
+const wwT={value:0};
+function woodsInstall(gltf){const root=gltf.scene,done=new Set();
+  root.traverse(o=>{const m=o.material;if(!m)return;
+    const c=o.geometry.attributes.color;if(c&&!done.has(o.geometry)){done.add(o.geometry);const a=new Float32Array(c.count*3),t=new T.Color(),
+        u=!c.normalized?1:(c.isInterleavedBufferAttribute?c.data.array:c.array) instanceof Uint16Array?1/65535:1/255;
+      for(let i=0;i<c.count;i++){t.setRGB(c.getX(i)*u,c.getY(i)*u,c.getZ(i)*u).convertLinearToSRGB();a.set([t.r,t.g,t.b],i*3)}o.geometry.setAttribute('color',new T.BufferAttribute(a,3))}
+    if(done.has(m))return;done.add(m);
+    for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())}
+    if(m.map&&/^ww_ground/.test(m.name))meadow(m);
+    if(m.map&&/^ww_water/.test(m.name)){m.onBeforeCompile=sh=>{sh.uniforms.uWW=wwT;sh.fragmentShader='uniform float uWW;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+        'vec2 ww=vUv+vec2(sin(uWW*1.3+vUv.y*23.0)*.006,sin(uWW*1.7+vUv.x*41.0)*.012);diffuseColor*=texture2D(map,clamp(ww,0.0,1.0));')};m.customProgramCacheKey=()=>'wwwater'}
+    m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);
+    if(/^g_(root|mid|tip|sun)/.test(m.name))m.name='blade_'+m.name;m.needsUpdate=true});
+  for(const o of[...root.children])if(/^ResetStone/.test(o.name))root.remove(o);
+  root.position.set(104,0,62);root.updateMatrixWorld(true);
+  const all=re=>root.children.filter(o=>re.test(o.name)),v=new T.Vector3(),
+    shade=o=>{o.traverse(c=>{if(c.isMesh)c.castShadow=c.receiveShadow=true});return o};
+  /* logs: each game log takes the model log standing on its spot */
+  LOGW.forEach((Q,n)=>{const models=all(new RegExp('^Log_P'+(n+1)+'_'));
+    for(const id in Q.logs){const l=Q.logs[id],o=models.find(m=>Math.hypot(104+m.position.x-l.g.position.x,62+m.position.z-l.g.position.z)<.3);
+      if(!o){console.warn('whisperwood: no model log for',n+1,id);continue}
+      root.remove(o);o.position.set(0,o.position.y-l.spin.position.y,0);l.spin.add(shade(o))}});
+  const seal_=root.getObjectByName('RuinSeal');if(seal_){seal_.position.add(root.position);root.remove(seal_);seal.add(seal_)}
+  /* the dead pine tips over from its base */
+  const dp=root.getObjectByName('DeadPine');if(dp){root.remove(dp);dp.position.set(0,0,0);pine.trunk.add(shade(dp))}
+  /* its vines: cut into three, one share for each clump Pip has to hack through */
+  const vines=root.getObjectByName('PineVines');if(vines){root.remove(vines);vines.position.copy(pine.g.position);vines.updateMatrixWorld(true);
+    const list=[];vines.traverse(o=>{if(o.isMesh)list.push(o)});
+    const dirs=pine.tend.map(t=>Math.atan2(t.g.position.z-pine.g.position.z,t.g.position.x-pine.g.position.x));
+    for(const o of list){const G0=villageMerge([o]),P=G0.attributes.position,I=G0.index.array,part3=dirs.map(()=>[]);
+      for(let i=0;i<I.length;i+=3){let x=0,z=0;for(let k=0;k<3;k++){x+=P.getX(I[i+k])/3;z+=P.getZ(I[i+k])/3}
+        const a=Math.atan2(z-pine.g.position.z,x-pine.g.position.x),d=dirs.map(q=>Math.abs(Math.atan2(Math.sin(a-q),Math.cos(a-q))));part3[d.indexOf(Math.min(...d))].push(I[i],I[i+1],I[i+2])}
+      part3.forEach((idx,k)=>{if(!idx.length)return;const g=new T.BufferGeometry();for(const a in G0.attributes)g.setAttribute(a,G0.attributes[a]);g.setIndex(new T.BufferAttribute(new Uint32Array(idx),1));
+        const t=pine.tend[k],m=new T.Mesh(g,o.material);g.translate(0,0,0);m.position.copy(t.g.position).negate();t.g.add(m)})}}
+  /* the game's flat ground gives way to the model's (which has the river bed and pond dug into it) */
+  for(const m of scene.children){if(!m.isMesh||!m.material||m.material.map!==speck||!m.geometry.index)continue;
+    const P=m.geometry.attributes.position,I=m.geometry.index.array,keep=[];
+    for(let i=0;i<I.length;i+=3){const x=(P.getX(I[i])+P.getX(I[i+1])+P.getX(I[i+2]))/3+m.position.x,z=(P.getZ(I[i])+P.getZ(I[i+1])+P.getZ(I[i+2]))/3+m.position.z;
+      if(!(x>99.5&&x<133.5&&z>-1.5&&z<65.5))keep.push(I[i],I[i+1],I[i+2])}
+    if(keep.length<I.length)m.geometry.setIndex(keep)}
+  root.updateMatrixWorld(true);
+  villageTufts(root); /* the same living grass as Lantern Village */
+  const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
+  for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);
+    mesh_.castShadow=!mt.transparent&&!/ground|water|^blade|^g_/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
+  window.__woods=true}
+if(T.GLTFLoader)loadGLB('models/whisperwood.glb',g=>{try{woodsInstall(g)}catch(e){console.warn('models/whisperwood.glb failed:',e)}});
+
 function ambientTick(dt,time){if(BELL.g){BELL.g.rotation.z=Math.sin(time*.9)*.07;BELL.g.rotation.x=Math.sin(time*.63)*.03}if(BELL.vane)BELL.vane.rotation.y=Math.sin(time*.15)*1.2+time*.02;if(WELLX.bucket)WELLX.bucket.rotation.z=Math.sin(time*1.1)*.05;if(PIPHOME.chime)PIPHOME.chime.forEach((c,i)=>{c.rotation.z=Math.sin(time*2.3+i*1.3)*.25;c.rotation.x=Math.sin(time*1.7+i)*.15});if(S.room&&ROOMX.dust)ROOMX.dust.forEach(q=>{q.d.position.set(-.6+Math.sin(time*.3+q.o)*.6,.4+((time*.08+q.o*.13)%1)*2.2,-1.9+Math.cos(time*.25+q.o)*.8)});if(SALTW.hub)SALTW.hub.rotation.z-=dt*1.6;const on=coastal()&&!(S.act5done&&!S.act6done);AGULLS.forEach((q,i)=>{q.g.visible=on;if(!on){q.init=false;return}
     /* each gull flies its own slow path in world space; when it drifts far from the player it re-enters from the edge, so it never tracks the camera */
     if(!q.init||Math.hypot(q.x-camAt.x,q.z-camAt.z)>30){const a0=Math.random()*Math.PI*2,d0=q.init?26:8+Math.random()*14;q.x=camAt.x+Math.sin(a0)*d0;q.z=camAt.z+Math.cos(a0)*d0;q.h=Math.atan2(camAt.x-q.x,camAt.z-q.z)+(Math.random()-.5)*1.2;q.init=true}
@@ -7079,7 +7106,7 @@ function hpTick(dt,time){const h=hero.position;for(const q of HPC){if(!q.g.visib
     if(!S.cut&&S.playing&&Math.hypot(q.x-h.x,q.z-h.z)<.7){(S.hpcs=S.hpcs||[]).push(q.id);q.g.visible=false;S.dirty=true;const n=S.hpcs.length;
       itemGet('heart',null);if(n%4===0){S.maxhp++;S.hp=S.maxhp;banner('A new heart!');say('You found a Piece of Heart! That makes four. Your maximum health grew by one heart.')}else{banner('Piece of Heart');say('You found a Piece of Heart! '+(4-n%4)+' more to make a new heart.')}hud()}}}
 /* ---------- side quest: Pell's lost cat, Biscuit, hiding in Whisperwood ---------- */
-const CAT=(()=>{const[X,Z]=hpFree(OX+44,9);const g=group(X,Z);part(g,'ball',0xe8a050,0,.22,0,.3,.24,.42);part(g,'ball',0xe8a050,0,.4,.2,.26,.24,.24);for(const s of[-1,1]){part(g,'cone',0xe8a050,s*.08,.55,.2,.08,.12,.06);part(g,'ball',0x2a3a1a,s*.06,.42,.31,.04,.05,.03)}
+const CAT=(()=>{const[X,Z]=hpFree(OX+19,26);const g=group(X,Z);part(g,'ball',0xe8a050,0,.22,0,.3,.24,.42);part(g,'ball',0xe8a050,0,.4,.2,.26,.24,.24);for(const s of[-1,1]){part(g,'cone',0xe8a050,s*.08,.55,.2,.08,.12,.06);part(g,'ball',0x2a3a1a,s*.06,.42,.31,.04,.05,.03)}
   const tail=part(g,'cyl',0xe8a050,0,.35,-.28,.05,.36,.05);tail.rotation.x=-.6;for(const[x,z]of[[-.09,.12],[.09,.12],[-.09,-.12],[.09,-.12]])part(g,'cyl',0xe8a050,x,.06,z,.06,.14,.06);part(g,'box',0xffffff,0,.22,.18,.12,.08,.04);return{g,x:X,z:Z,tail}})();
 dressFoe(CAT,CAT.g,'cat');
 function catTick(dt,time){if(S.catDone||S.cat){CAT.g.visible=false;return}CAT.tail.rotation.z=Math.sin(time*3)*.4;}
@@ -7179,7 +7206,7 @@ async function kaitoWin(){kd.on=false;bossHide();S.cut=true;uiCut(true);playThem
   await say('Kaito [shock]: ...I yield! Ha! My whirlwind finally lost.','Kaito [smirk]: Take this purse, champion. And your name goes on the Tide Cup wall.');S.duelWon=true;S.motes=(S.motes||0)+100;S.dirty=true;jingle();banner('Tide Cup Champion');kd.a.rig.body.rotation.x=0;uiCut(false);S.cut=false;hud()}
 function kdRespawnCheck(){if(kd.on){kd.on=false;bossHide();playTheme(null)}}
 /* ---------- side quest: Ada's runaway kite ---------- */
-const KITE=(()=>{const[X,Z]=hpFree(OX+22,16);const g=group(X,Z);const k=new T.Group();k.position.y=.35;k.rotation.x=-1.2;g.add(k);part(k,'box',0xef5b4c,0,0,0,.5,.02,.5).rotation.y=Math.PI/4;part(k,'box',0xffd23d,0,.012,0,.36,.02,.06).rotation.y=Math.PI/4;
+const KITE=(()=>{const[X,Z]=hpFree(OX+22,52);const g=group(X,Z);const k=new T.Group();k.position.y=.35;k.rotation.x=-1.2;g.add(k);part(k,'box',0xef5b4c,0,0,0,.5,.02,.5).rotation.y=Math.PI/4;part(k,'box',0xffd23d,0,.012,0,.36,.02,.06).rotation.y=Math.PI/4;
   for(let i=0;i<4;i++)part(g,'box',[0x2fa7b8,0xffd23d][i%2],.1+i*.12,.06,-.3-i*.08,.08,.02,.05);return{g,x:X,z:Z}})();
 function questAct(){const h=hero.position;if(S.dun||S.inside)return false;
   if(S.act6done&&!kd.on&&!S.duelWon&&h.x>=TX-10&&h.x<TX+90){const K=W6.kaito.a||W6.kaito,a=K.g?K:K.a;if(a.g.visible&&Math.hypot(h.x-a.g.position.x,h.z-a.g.position.z)<1.8){ask('Kaito','Fight Kaito in an exhibition match?','Fight!','Not now').then(y=>{if(y)kaitoDuel()});return true}}
@@ -7285,7 +7312,7 @@ function trainBall(){const g=new T.Group();const m1=new T.MeshStandardMaterial({
 function excl(a){const t=canvasTex(64,96,(x,w,h)=>{x.fillStyle='#ffd23d';x.strokeStyle='#17324a';x.lineWidth=8;x.font='bold 84px Georgia';x.textAlign='center';x.strokeText('!',32,78);x.fillText('!',32,78)});
   const m=new T.Mesh(new T.PlaneGeometry(.35,.52),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));const p=a.g.position;m.position.set(p.x,2.55,p.z);m.quaternion.copy(cam.quaternion);scene.add(m);return m}
 
-const FLAGS=['duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
+const FLAGS=['ww2','duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
   'key1','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
 let SAVE_DATA=null;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===SAVE_VER&&d.S&&d.S.prologueDone)SAVE_DATA=d}}catch(_){SAVE_DATA=null}
 let savedFade=0;
@@ -7345,13 +7372,16 @@ function restoreWorld(d){const w=d.world||{};
   if(w.kFins){kFins.open=true;kFins.lid.rotation.x=-1.9}}
 function continueGame(){let d;try{d=JSON.parse(localStorage.getItem(SAVE_KEY))}catch(_){d=null}
   if(!d||!d.S){$('go').onclick();return}
-  S.began=true;skipProlog();Object.assign(S,d.S);S.dirty=false;spawnVillagers();setSlide(S.slideOn!==false);
-  if(S.treeDown||S.act2||(d.pos&&d.pos[0]>100&&d.pos[0]<150&&d.pos[1]<14.5))fellPine(true);else pine.tend.slice(0,S.tendrilsCut||0).forEach(t=>{t.alive=false;t.g.visible=false});
+  S.began=true;skipProlog();
+  /* saves made before Whisperwood grew: move the position to the matching new spot */
+  if(!d.S.ww2&&d.pos&&d.pos[0]>100&&d.pos[0]<150){if(d.pos[1]>13.9)d.pos[1]+=36;else{d.pos[0]=116;d.pos[1]=13}}
+  Object.assign(S,d.S);S.ww2=true;S.dirty=false;spawnVillagers();setSlide(S.slideOn!==false);
+  if(S.treeDown||S.act2||(d.pos&&d.pos[0]>100&&d.pos[0]<150&&d.pos[1]<50.5))fellPine(true);else pine.tend.slice(0,S.tendrilsCut||0).forEach(t=>{t.alive=false;t.g.visible=false});
   shieldG.visible=!!S.shield;$('grd').hidden=!S.shield;
   restoreWorld(d);
   if(S.lit)mood(S.act3?'day':'dawn');
   S.playing=true;hud();S.dirty=false;
-  fortRestore();cinderRestore();mineRestore();placeTideCast();scorchRestore();if(S.ember)swordTier('ember');
+  fortRestore();cinderRestore();if(!d.dun)logLoad();mineRestore();placeTideCast();scorchRestore();if(S.ember)swordTier('ember');
   if(d.dun===1)enterDun();else if(d.dun===2)enterCel();else if(d.dun===3)enterCoral();else if(d.dun===4)enterFort();else if(d.dun===5)enterMine();else if(d.dun===6)enterTower();
   else{if(d.pos&&!blocked(d.pos[0],d.pos[1],.28)){hero.position.set(d.pos[0],0,d.pos[1]);S.face=d.pos[2]}camAt.copy(hero.position);
     areaName(hero.position.x>=SH-10?'Scorchhollow':hero.position.x>=TX-10?'Tidecrest':hero.position.x>=QX+37?'Emberfall':hero.position.x>=QX-10?'Cinderreach':hero.position.x>=GX-14?'Greyhaven':hero.position.x>=SX-14?'Saltmere Shore':hero.position.x>60?'Whisperwood':'Lantern Village')}
