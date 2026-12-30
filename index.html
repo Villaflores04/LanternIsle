@@ -132,7 +132,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   <div id="echoV" hidden></div><div id="echobar" hidden><i id="echofill"></i></div><div id="banner" aria-live="polite"></div><div id="saved" aria-live="polite">Saved</div><div id="fade"></div>
   <div class="screen" id="screen">
     <h1 id="st">Lantern Isle</h1>
-    <p id="sp">A witch has taken Mira, and black mist is rolling in from the sea. You have no sword, no shield, and one night of courage.</p>
+    <p id="sp">Tonight, Lantern Isle lights the great lamp for the first time in twenty years. Pip would rather win a boat ride.</p>
     <p>Move with WASD or arrows. Space swings your sword and talks. Tap three times for a spin attack. Shift or K jumps. Hold L to raise your shield once you have one. On a phone, use the on-screen controls.</p>
     <div class="row" id="fsrow">
       <button class="fs" id="fsP"><i class="ico tall" aria-hidden="true"></i>Full screen portrait</button>
@@ -2159,6 +2159,7 @@ function frame(now){
   if(gk>.002){const e=sm(gk),h=hero.position;cam.position.lerp(camV.set(h.x,h.y+4.8,h.z+8.4),e);camV.set(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo)).lerp(camW.set(h.x,h.y+1,h.z),e);cam.lookAt(camV)}
   const nk=S.nearK=(S.nearK||0)+((S.near?1:0)-(S.nearK||0))*Math.min(1,dt*2.2);
   if(nk>.002){const e=sm(nk);cam.position.lerp(camV.set(camAt.x+.2,5.8,camAt.z+5.4),e);camV.set(camAt.x,.3+1.6*lo+S.camY,camAt.z-.3*(1-lo)).lerp(camW.set(camAt.x,1.25,camAt.z),e);cam.lookAt(camV)}
+  if(S.cine3d)S.cine3d(dt);
   if(atk.shake>0){cam.position.x+=(Math.random()-.5)*atk.shake;cam.position.y+=(Math.random()-.5)*atk.shake}
   sun.position.set(camAt.x-8,16,camAt.z+7);sun.target.position.set(camAt.x,0,camAt.z);
   if(MOBILE){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++frameNo&1)}
@@ -2229,7 +2230,7 @@ let globalBake=null;
 const RX=300,RZ=10,room=new T.Group();room.position.set(RX,0,RZ);room.visible=false;scene.add(room);
 const lampHome=lampLight.position.clone(),lampCol=lampLight.color.getHex();
 const MOODS={day:[0xfff0cf,.72,0xeaf7ff,0x77905a,.66,0x38b6d8],night:[0x8fa8ff,.2,0x6b80c4,0x2a2018,.62,0x07090f],dawn:[0xffb58a,.62,0xd9c4e0,0x6f7a58,.55,0x6b8aa8],grey:[0xdfe6ee,.6,0xbac8d6,0x6b7a5c,.6,0x5f7d8f]};
-function mood(n){const m=MOODS[n];S.moodN=n;sun.color.set(m[0]);sun.intensity=m[1];hemi.color.set(m[2]);hemi.groundColor.set(m[3]);hemi.intensity=m[4];scene.background.set(m[5])}
+function mood(n){const m=MOODS[n];S.moodN=n;S.moodRun=(S.moodRun||0)+1;if(S.skyOf)S.skyOf(n,n,1);sun.color.set(m[0]);sun.intensity=m[1];hemi.color.set(m[2]);hemi.groundColor.set(m[3]);hemi.intensity=m[4];scene.background.set(m[5])}
 { /* the bedroom, cut away at the front so the camera can see in */
   const wood=0x8a5a38,wall=0xd8c4a2,trim=0x9b7a55;
   part(room,'box',0x120e0c,0,-.2,0,70,.2,50);
@@ -3045,7 +3046,7 @@ async function prologue(){
     await training(c);
   }catch(e){console.error('prologue',e);skipProlog()}
 }
-function skipProlog(){
+function skipProlog(){if(typeof filmEnd==='function'&&S.cine3d)filmEnd(true);
   S.skip=false;S.room=false;room.visible=false;S.lie=null;S.cut=false;uiCut(false);fade(0);playTheme(null);mood('grey');camTo(null);
   lampLight.intensity=0;lampLight.position.copy(lampHome);lampLight.color.set(lampCol);hero.position.set(16.5,0,21.5);camAt.copy(hero.position);
   rig.hat.visible=true;eyesShut(false);armed=true;S.sword=true;S.flicker=true;swordTier('steel');S.enemiesOn=true;S.prologueDone=true;S.train=false;S.noTravel=false;closeTalk();hud()}
@@ -3832,6 +3833,49 @@ function firework(x,z,col){const m=new T.Mesh(G.ball,basic(col));m.scale.setScal
   return tween(.7,k=>{m.position.y=.5+6*ease(k)}).then(()=>{scene.remove(m);sfx('boom',.35,0,1.6);const ps=[];
     for(let i=0;i<16;i++){const p=new T.Mesh(G.dot,basic(i%3?col:0xffffff));p.scale.setScalar(.15);p.position.set(x,6.5,z);scene.add(p);const a=i/16*6.283;ps.push({p,vx:Math.cos(a)*2.3,vy:(i%4-1.5)*.6+.4,vz:Math.sin(a)*2.3})}
     return tween(1.0,k=>{ps.forEach(q=>{q.p.position.set(x+q.vx*k*1.5,6.5+q.vy*k*1.5-2*k*k,z+q.vz*k*1.5);q.p.scale.setScalar(.15*(1-k)+.01)});if(k>=1)ps.forEach(q=>scene.remove(q.p))})})}
+/* ---------- story scenes: a free 3D camera, a real sky, sea and far hills, and slow changes of light.
+   All of the scenery here exists only while the film camera is in use; the top view never sees it ---------- */
+MOODS.gold=[0xffc27a,.68,0xffe2c0,0x7a6a48,.62,0x8aa0c8];
+const SKY={day:[0x3d8fd6,0xcdeefa,0],dawn:[0x4a6fa8,0xffc39a,0],gold:[0x5a79b8,0xffb463,0],dusk:[0x2b2862,0xff8a5c,.35],night:[0x040616,0x1b2a52,1],grey:[0x7f90a3,0xc4ced8,0]};
+const vista=new T.Group();vista.visible=false;scene.add(vista);
+const skyU={top:{value:new T.Color()},low:{value:new T.Color()},star:{value:0}},seaCol=new T.MeshBasicMaterial({fog:false}),hillCol=new T.MeshBasicMaterial({fog:false}),farCol=new T.MeshBasicMaterial({fog:false});
+const dome=new T.Mesh(new T.SphereGeometry(160,32,18),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,fog:false,
+  vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform vec3 top,low;uniform float star;varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(low,top,smoothstep(0.0,.45,n.y));'+
+    'vec2 g=floor(vec2(atan(n.z,n.x)*140.0,n.y*220.0));float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);c+=vec3(step(.9965,h)*star*smoothstep(.04,.2,n.y));gl_FragColor=vec4(c,1.0);}'}));
+dome.renderOrder=-10;dome.frustumCulled=false;vista.add(dome);
+{const sm_=new T.Mesh(new T.PlaneGeometry(520,520),seaCol);sm_.rotation.x=-Math.PI/2;sm_.position.set(25,-.45,30);vista.add(sm_);
+  let q=7;const r=()=>(q=(q*16807)%2147483647)/2147483647,cone=new T.ConeGeometry(1,1,7);
+  for(let i=0;i<46;i++){const a=i/46*Math.PI*2+r()*.1,far=i%2,d=(far?112:84)+r()*14,x=25+Math.cos(a)*d,z=25+Math.sin(a)*d;
+    if(z>45&&!far)continue; /* open water to the south, behind the lighthouse */
+    const m=new T.Mesh(cone,far?farCol:hillCol),h=(far?11:6)+r()*9;m.scale.set(10+r()*12,h,10+r()*12);m.position.set(x,h/2-1.2,z);vista.add(m)}}
+const skyNow={top:new T.Color(),low:new T.Color(),star:0};
+function skyApply(){skyU.top.value.copy(skyNow.top);skyU.low.value.copy(skyNow.low);skyU.star.value=skyNow.star;
+  seaCol.color.copy(skyNow.top).lerp(skyNow.low,.25).multiplyScalar(.8);hillCol.color.copy(skyNow.low).lerp(skyNow.top,.6).multiplyScalar(.6);farCol.color.copy(skyNow.low).lerp(skyNow.top,.35).multiplyScalar(.85)}
+S.skyOf=(a,b,k)=>{const A=SKY[a]||SKY.day,B=SKY[b]||SKY.day;skyNow.top.setHex(A[0]).lerp(new T.Color(B[0]),k);skyNow.low.setHex(A[1]).lerp(new T.Color(B[1]),k);skyNow.star=A[2]+(B[2]-A[2])*k;skyApply()};
+S.skyOf('day','day',1);
+/* the light of one mood melts into the next */
+function moodTo(n,sec){const from=MOODS[S.moodN]?S.moodN:'day';if(from===n)return Promise.resolve();
+  const a=MOODS[from],b=MOODS[n],run=S.moodRun=(S.moodRun||0)+1,mix=(c,x,y,k)=>c.setHex(x).lerp(new T.Color(y),k);S.moodN=n;
+  return tween(sec,k=>{if(run!==S.moodRun)return;mix(sun.color,a[0],b[0],k);sun.intensity=a[1]+(b[1]-a[1])*k;mix(hemi.color,a[2],b[2],k);mix(hemi.groundColor,a[3],b[3],k);
+    hemi.intensity=a[4]+(b[4]-a[4])*k;mix(scene.background,a[5],b[5],k);S.skyOf(from,n,k)})}
+const film={on:false,k:0,p:new T.Vector3(),l:new T.Vector3(),look:new T.Vector3()};
+S.cine3d=dt=>{film.k+=((film.on?1:0)-film.k)*Math.min(1,dt*2.6);if(!film.on&&film.k<.003)film.k=0;
+  vista.visible=film.k>.02;if(!film.k)return;const e=sm(film.k);
+  film.look.set(camAt.x,.3+S.camY,camAt.z-.3).lerp(film.l,e);cam.position.lerp(film.p,e);cam.lookAt(film.look);dome.position.copy(cam.position)};
+/* fly through [camera x,y,z, looking at x,y,z] points */
+function shot(pts,sec){const P=new T.CatmullRomCurve3(pts.map(q=>new T.Vector3(q[0],q[1],q[2]))),L=new T.CatmullRomCurve3(pts.map(q=>new T.Vector3(q[3],q[4],q[5])));
+  if(S.skip)return Promise.resolve();
+  if(!film.on){film.on=true;if(film.k<.5)film.k=1;P.getPoint(0,film.p);L.getPoint(0,film.l)}
+  return tween(sec,k=>{if(!film.on)return;const e=k*k*(3-2*k);P.getPoint(e,film.p);L.getPoint(e,film.l);camTo(film.l.x,film.l.z)})}
+/* back to the top view; cut=true jumps straight there (behind a fade) */
+function filmEnd(cut){film.on=false;if(cut){film.k=0;vista.visible=false}camTo(null)}
+/* the first sight of the island: in from the sea, past the lighthouse, over the roofs to Pip's door */
+async function openingFlight(){S.cut=true;uiCut(true);mood('dawn');S.room=false;room.visible=false;
+  const fly=shot([[30,7,66, 17,4,41.5],[37,9,47, 17,4.5,40],[25,10,34, 15,1,23],[13,6,30, 10,1,21.6],[9.7,3.4,27, 9.7,1.2,21]],11);
+  camAt.set(17,0,41.5);fade(0);banner('Lantern Isle');await Promise.race([fly,until(()=>S.skip)]);
+  if(!S.skip){fade(1);await wait(.7)}filmEnd(true);S.skip=false}
+
 function lighthouseGlow(on){lamp.material.color.set(on?0xfff2a8:0x7d93a8);lamp.material.emissive.set(on?0xffc83d:0);lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=on?2.2:0}
 async function shatterLens(){const top=new T.Vector3(LH.x,6.4,LH.z),defs=[[0x7dff8a,[16.5,8,-12]],[0x5fd0ff,[22,6,44]],[0xffffff,[44,10,-8]],[0xff6a3a,[-14,10,-6]]];
   const ms=defs.map(([c])=>{const m=new T.Mesh(new T.OctahedronGeometry(.35,0),basic(c));m.position.copy(top);scene.add(m);return m});lighthouseGlow(false);
@@ -3874,6 +3918,7 @@ function bedQuilt(){if(!bedQ){const g=new T.Group(),M=c=>new T.MeshStandardMater
   const g=bedQ;g.visible=true;return{g,set(k){const a=Math.min(1,k),b=Math.max(0,k-1);g.position.set(-3.2-.1*b,.76,-1.62+.62*a+.25*b);g.scale.set(.74,.5-.3*a-.06*b,1.3-.55*a-.2*b)}}}
 async function wakeV2(){
   fadeEl.style.transition='none';fade(1);void fadeEl.offsetWidth;fadeEl.style.transition='';
+  await openingFlight();
   S.cut=true;S.room=true;room.visible=true;uiCut(true);mood('dawn');
   lampLight.position.set(RX-1.5,1.15,RZ-2.9);lampLight.color.set(0xffd2a0);lampLight.intensity=.9;
   hero.position.set(RX-3.2,.92,RZ-1.72);S.face=0;S.lieX=-Math.PI/2;S.lie=()=>{rig.body.rotation.x=S.lieX};rig.hat.visible=false;eyesShut(true);armed=false;if(ROOMX.cap)ROOMX.cap.visible=true;
@@ -3979,28 +4024,29 @@ async function festGames(F){const G_=F.garrick;S.cut=true;uiCut(true);look(G_,he
   hintBtn(null);
   S.skipTrain=false;$('skip').hidden=true;S.train=false;hintBtn(null);
   await moveTo(G_,hero.position.x+1.4,hero.position.z+.3,2.4);look(G_,hero.position.x,hero.position.z);look(HP,G_.g.position.x,G_.g.position.z);
+  moodTo('gold',7);
   await say('Garrick [smirk]: Not bad, errand boy. Not bad at all. The boat ride is yours.','Garrick [calm]: Keep the sword till the night is done. You look like you were born holding it.','Mira [smirk]: PIP! The sun is going down. Come watch me light the lantern!')}
 
 async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   S.cut=true;uiCut(true);S.festNPCs=null;S.goalText='';hud();fade(1);await wait(.6);
-  mood('dusk');playTheme('night');
+  mood('gold');playTheme('night');
   mira.g.position.set(16.5,0,21.0);jug.g.position.set(18.6,0,21.6);marn.g.position.set(14.6,0,22.9);dov.g.position.set(15.6,0,23.5);pell.g.position.set(17.4,0,23.4);
   G_.g.position.set(19.8,0,22.9);npc.position.set(13.8,0,22.2);hero.position.set(16.2,0,22.7);S.face=Math.PI;
   for(const a of[marn,dov,pell,G_])look(a,16.5,21);npc.rotation.y=Math.atan2(16.5-13.8,21-22.2);look(mira,16.5,25);look(HP,16.5,21);look(jug,16.5,21.5);
   const pole=new T.Group();pole.position.set(0,-.45,.12);mira.rig.arms[1].add(pole);part(pole,'cyl',0x6b4430,0,0,0,.05,.7,.05);const lan=mesh(pole,G.ball,basic(0xffd98a),0,-.42,0);lan.scale.set(.2,.24,.2);
-  camAt.set(15.8,0,22.2);camTo(15.8,22.2);fade(0);banner('Dusk: the Lantern Ceremony');await wait(.8);
+  camAt.set(15.8,0,22.2);camTo(15.8,22.2);fade(0);banner('Dusk: the Lantern Ceremony');moodTo('dusk',5);await wait(.8);
   await say('Tomas [calm]: Twenty years ago a Keeper lit this lantern for the last time. Tonight her daughter carries the flame.','Mira [calm]: I... I hope I do this right.');
   mira.rig.arms[1].rotation.x=-2.7;sfx('portal',.4,0,1.6);await wait(.6);
-  camTo(9.5,21.5,true);await wait(1.1);lighthouseGlow(true);flash('#fff3c4');jingle();
+  await shot([[18.6,2.4,25.5, 16.5,1.2,21],[19.5,6,27, 17,4,35],[24,8,31, 17,5.5,41.5]],4.5);lighthouseGlow(true);flash('#fff3c4');jingle();
   await say('The lighthouse wakes. Its great lens throws gold across the water, and the whole village cheers.');
-  camTo(16.6,22,true);await wait(.6);
+  filmEnd();camTo(16.6,22,true);await wait(1);
   await say('Juggler [smirk]: Bravo! Bravo! And now, for the Keeper’s daughter... a trick of my own.');
   await Promise.all([firework(14.5,19.5,0xef5b4c),wait(.5).then(()=>firework(19,19,0x2fa7b8)),wait(1).then(()=>firework(16.5,18.5,0xffc83d))]);
   S.juggle.balls.forEach(b=>scene.remove(b));S.juggle=null;
-  jug.rig.arms[1].rotation.x=-2.4;camTo(10.5,21.5,true);await wait(.4);
+  jug.rig.arms[1].rotation.x=-2.4;await shot([[22,3,27, 18.6,2,21.6],[23,4.5,28, 17,5,38]],1.6);
   await zap(new T.Vector3(18.6,2,21.6),new T.Vector3(LH.x,6.4,LH.z),0xb06bff,.18);atk.shake=.5;sfx('boom',.9);flash('#e9d4ff');
   await say('A purple bolt strikes the lighthouse.');
-  await shatterLens();mood('night');playTheme('dread');
+  await shatterLens();await wait(.8);filmEnd();moodTo('night',3);playTheme('dread');
   await say('The lens bursts apart. Four shards streak across the sky: green over the north woods, blue out to sea, white toward the mountains, red toward the smoking hills.','Black mist begins to roll in from the water.');
   camTo(17,22,true);flash('#c9a0ff');sfx('portal',.6);jug.g.visible=false;
   const vey=mkVeyra(18.6,21.6);look(vey,16.5,21);vey.rig.arms[1].rotation.x=-1.6;
@@ -4040,7 +4086,7 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   await tween(.6,k=>portal.scale.setScalar(Math.max(.01,1-ease(k))));scene.remove(portal);S.portal=null;
   for(const q of[mira,vey,gr,...bs])scene.remove(q.g);
   /* aftermath: the dropped festival lantern, and Flicker */
-  mood('grey');
+  moodTo('grey',3);
   await tween(.8,k=>{S.lieX=-1.45*(1-ease(k));hero.position.y=.14*(1-k)});S.lie=null;rig.body.rotation.x=0;hero.position.y=0;
   const dropped=new T.Mesh(G.ball,basic(0xffd98a));dropped.scale.set(.2,.24,.2);dropped.position.set(17.0,.2,20.6);scene.add(dropped);
   camTo(16.8,21.2,true);await say('Pip [sad]: Mira...','In the ash where Mira stood, her festival lantern still glows. It is cracked down the middle.');
