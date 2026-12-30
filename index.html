@@ -3057,7 +3057,7 @@ const camRoom=new T.Vector3();
 
 /* ================= ACT 1: the lamp, Whisperwood Ruins, Captain Vorn, the Tide Sword ================= */
 const DX=500,GW=40,GH=26;
-MOODS.dungeon=[0x9fb4ff,.22,0x587a98,0x1a1820,.55,0x04050a];
+MOODS.dungeon=[0xffdca6,.55,0xd8e2cc,0x6a5c40,.62,0x04050a]; /* warm afternoon sun, to match the light baked into the ruins */
 S.keys=0;S.maxhp=5;S.dmgMul=1;S.braz=0;S.rr1=S.rr2=S.rr3=false;S.r3logs=null;
 CH.Elen={skin:'#dfeaff',hair:'#b9d4ff',eye:'#8fd0ff',bg:'#1e3a5a',k:'girl',voice:560,bow:false,dress:'#8fb8e8'};
 CH.Vorn={skin:'#9d93b3',hair:'#1b1530',eye:'#ff5a5a',bg:'#2a1030',k:'hood',voice:120};
@@ -3211,7 +3211,7 @@ function ruinsInstall(gltf){const root=gltf.scene,done=new Map(),an=Math.min(GPU
     else if(n==='WW_glow')v=new T.MeshBasicMaterial({map:tex(m.emissiveMap||m.map),side:T.DoubleSide,fog:false,toneMapped:false});
     else if(n==='WW_beam')v=new T.MeshBasicMaterial({map:tex(m.map||m.emissiveMap),transparent:true,opacity:.5,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false});
     else if(n==='WW_water')v=new T.MeshBasicMaterial({map:tex(m.map),transparent:true,opacity:.85,depthWrite:false,fog:false});
-    else{const t=tex(m.map);v=new T.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.4,side:T.DoubleSide})}
+    else{const t=tex(m.map);v=new T.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.22,side:T.DoubleSide})}
     done.set(m,v);return v};
   root.traverse(o=>{if(o.isMesh){o.material=flat(o.material);o.castShadow=o.receiveShadow=false}});
   root.position.set(DX,0,0);dun.add(root);root.updateMatrixWorld(true);
@@ -3346,7 +3346,7 @@ function dunTick(dt,time){
   seal.visible=!S.prologueDone;
   if(S.dun!==1)return;
   puzzleTick(dt,time);
-  lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=1.15+Math.sin(time*9)*.08;
+  lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=.35+Math.sin(time*9)*.03;
   for(const f of flames){if(!f.m.visible)continue;f.m.scale.set(.16*f.s*(1+.12*Math.sin(time*13+f.o)),.28*f.s*(1+.28*Math.sin(time*11+f.o*2)),.16*f.s)}
   if(idle&&hero.position.z>22.3&&Math.abs(hero.position.x-(DX+7.5))<2.2&&(!boss.started||boss.st==='dead'))exitDun();
   if(idle&&!boss.started&&hero.position.x>DX+27.6)bossIntro();
