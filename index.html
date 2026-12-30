@@ -4324,13 +4324,17 @@ function logStrike(){if(S.echo||S.inside||S.room||LOGW.some(Q=>Q.roll))return;
     const id=Q.s.logs[n].id,r=logRoll(Q.p,Q.s,n,dx,dz,z*Q.p.w+x);
     if(!r){sfx('clang',.5);const[a,b]=Q.at(t);spark(a,b,0xffe9a6);return}
     const v=Q.logs[id];Q.s=r.state;logSolid(Q,new Set(r.path.flat()));sfx('hit',.6);
-    Q.roll={v,r,dx,dz,t:0,dur:r.path.length*.16,x:v.g.position.x,z:v.g.position.z};return}}
-function logTick(dt){for(const Q of LOGW){const a=Q.roll;if(!a)continue;a.t+=dt;const k=Math.min(1,a.t/a.dur),d=a.r.path.length*k;
-  a.v.g.position.x=a.x+a.dx*d;a.v.g.position.z=a.z+a.dz*d;a.v.spin.rotation[a.v.across?'x':'z']=(a.v.across?a.dz:-a.dx)*d*2.6;
-  if(k<1)continue;
-  if(!a.r.sunk){Q.roll=null;logSolid(Q);continue}
-  const s=Math.min(1,(a.t-a.dur)/.35);if(!a.splash){a.splash=true;sfx('rustle',.7);for(const c of a.r.path[a.r.path.length-1]){const[x,z]=Q.at(c);burst(x,z,0x9fe6ff,14)}}
-  a.v.g.position.y=-.62*s;if(s===1){Q.roll=null;logSolid(Q)}}}
+    const ax=v.across?'x':'z';Q.roll={v,r,dx,dz,t:0,dur:r.path.length*.32,x:v.g.position.x,z:v.g.position.z,ax,a0:v.spin.rotation[ax],turn:(v.across?dz:-dx)/.38,step:0};return}}
+/* a log gathers speed, rumbles along (turning exactly as far as it travels), then rocks to rest or drops into the water */
+function logTick(dt){for(const Q of LOGW){const a=Q.roll;if(!a)continue;a.t+=dt;const k=Math.min(1,a.t/a.dur),n=a.r.path.length,d=n*k*k*(3-2*k),g=a.v.g;
+  g.position.x=a.x+a.dx*d;g.position.z=a.z+a.dz*d;a.v.spin.rotation[a.ax]=a.a0+a.turn*d;
+  g.position.y=k<1?Math.abs(Math.sin(d*Math.PI*2))*.025:0;
+  if(k<1){if(d>a.step+.5){a.step++;sfx('rustle',.25);burst(g.position.x-a.dx*.35,g.position.z-a.dz*.35,0xb9a184,4)}continue}
+  const u=a.t-a.dur;
+  if(!a.r.sunk){const w=Math.min(1,u/.35);a.v.spin.rotation[a.ax]+=a.turn*.07*Math.sin(w*Math.PI*3)*(1-w);if(!a.land){a.land=true;sfx('hit',.35)}
+    if(w===1){Q.roll=null;logSolid(Q)}continue}
+  const s=Math.min(1,u/.7);if(!a.splash){a.splash=true;sfx('rustle',.8);for(const c of a.r.path[n-1]){const[x,z]=Q.at(c);burst(x,z,0x9fe6ff,18);burst(x,z,0xffffff,6)}}
+  g.position.y=-.62*s*s*(3-2*s)-.09*Math.sin(s*Math.PI*2)*(1-s);if(s===1){Q.roll=null;logSolid(Q)}}}
 /* until puzzle flags are saved (Phase 3): a puzzle Pip is already north of loads open, so he is never shut in */
 function logOpen(Q){Q.s={logs:[],filled:Q.p.water.map((w,c)=>w?c:-1).filter(c=>c>=0)};for(const id in Q.logs)Q.logs[id].g.visible=false;
   for(const c of Q.s.filled){const[x,z]=Q.at(c);part(scene,'box',0x8a5a36,x,.04,z,.96,.08,.8)}logSolid(Q)}
