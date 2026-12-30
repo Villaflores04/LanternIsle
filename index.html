@@ -89,6 +89,19 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 .short .screen{gap:8px}.short .screen h1{font-size:40px}.short .screen p{font-size:14px;max-width:52ch}.short .screen button{font-size:15px;padding:6px 18px}
 #saved{position:absolute;bottom:150px;left:50%;transform:translateX(-50%);background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:2px 12px;font-size:14px;font-weight:700;opacity:0;transition:opacity .4s;pointer-events:none;z-index:4}#saved.on{opacity:1}
 #cont{background:#2f8fbf}
+#setb{background:#5b6b86}
+/* title menu */
+#screen{background:radial-gradient(ellipse at 50% 30%,#ffb54722 0,transparent 55%),linear-gradient(#0d1f2dcc,#17324a88 50%,#0d1f2dee)}
+#screen h1{text-shadow:0 5px 0 var(--ink),0 0 30px #ffb54799;letter-spacing:.02em}
+#screen p{color:#fff8e6;text-shadow:0 2px 6px #000c}
+.mlist{display:flex;flex-direction:column;gap:12px;width:min(280px,100%);margin-top:6px}
+.mlist button{width:100%;min-height:50px;box-shadow:0 5px 0 var(--ink),0 8px 20px #0006}.mlist button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.mlist button:disabled{opacity:.45;cursor:default}
+.short .mlist{gap:8px}.short .screen .mlist button{min-height:42px;font-size:17px}
+#screen.end #setb,#screen.end #cont{display:none}
+#game:has(#screen:not([hidden])) :is(#hp,#inv,#goal,#gear,#stick,.act,#bagb,#mapb){visibility:hidden}
+#menu.title{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);max-height:calc(100% - 20px);overflow:auto}
+#menu.title .card2{display:none}
 </style>
 <div id="game">
   <div class="chip" id="hp" aria-label="Health"></div>
@@ -109,6 +122,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
         <div class="mr col"><span>Save slot <small>(switching reloads the game)</small></span><div class="seg"><button id="sl1">Slot 1</button><button id="sl2">Slot 2</button><button id="sl3">Slot 3</button></div></div>
         <div class="mr col"><span>Text speed</span><div class="seg"><button id="ts0">Slow</button><button id="ts1">Normal</button><button id="ts2">Fast</button></div></div>
         <div class="mr"><span>Vibration</span><button id="vibB" class="sw">On</button></div>
+        <details><summary>How to play</summary><small>Move with WASD or arrows. Space swings your sword and talks. Tap three times for a spin attack. Shift or K jumps. Hold L to raise your shield once you have one. On a phone, use the on-screen controls.</small></details>
         <details><summary>Chapters</summary><small>Loads the start of an act and replaces your Continue save.</small><div class="chap" id="chaps"></div><button id="chRestore" hidden>Restore my previous save</button></details>
       </div>
       <div class="pane" id="paneSound" hidden>
@@ -131,16 +145,10 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   <div class="bar" id="barT"></div><div class="bar" id="barB"></div><button id="skip" hidden>Skip scene</button><div id="bossbar" hidden><i id="bossfill"></i></div><div id="bossname" hidden></div>
   <div id="echoV" hidden></div><div id="echobar" hidden><i id="echofill"></i></div><div id="banner" aria-live="polite"></div><div id="saved" aria-live="polite">Saved</div><div id="fade"></div>
   <div class="screen" id="screen">
-    <h1 id="st">Lantern Isle</h1>
-    <p id="sp">Tonight, Lantern Isle lights the great lamp for the first time in twenty years. Pip would rather win a boat ride.</p>
-    <p>Move with WASD or arrows. Space swings your sword and talks. Tap three times for a spin attack. Shift or K jumps. Hold L to raise your shield once you have one. On a phone, use the on-screen controls.</p>
-    <div class="row" id="fsrow">
-      <button class="fs" id="fsP"><i class="ico tall" aria-hidden="true"></i>Full screen portrait</button>
-      <button class="fs" id="fsL"><i class="ico wide" aria-hidden="true"></i>Full screen landscape</button>
-    </div>
-    <button id="cont" hidden>Continue</button>
-    <button id="go">Begin the story</button>
-    <p id="err" hidden>The 3D engine could not load. Check your connection and reload.</p>
+  <h1 id="st">Lantern Isle</h1>
+  <p id="sp">Tonight, Lantern Isle lights the great lamp for the first time in twenty years. Pip would rather win a boat ride.</p>
+  <div class="mlist"><button id="go">New Game</button><button id="cont" hidden>Load Game</button><button id="setb">Settings</button></div>
+  <p id="err" hidden>The 3D engine could not load. Check your connection and reload.</p>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1472,19 +1480,30 @@ function mdlParse(name){return mdlFetch(name).then(b=>glbParse(b,''))}
 /* voices are only decoded once sound starts, but are fetched now */
 const soundBuf=url=>assetBuf(url).then(b=>b.slice(0));
 for(const n of['pip_slash1','pip_slash2','pip_slash3','flicker1','flicker2','flicker3','flicker4','flicker5'])assetBuf('sounds/'+n+'.mp3');
-{const el=document.createElement('div');el.id='preload';el.style.cssText='position:fixed;inset:0;z-index:200;background:#0d1f2d;color:#fff8e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:Fredoka,system-ui,sans-serif;text-align:center;padding:16px';
-  el.innerHTML='<div style="font-size:34px;font-weight:700;color:#ffc83d">Lantern Isle</div><div style="width:min(360px,80vw);height:14px;border-radius:8px;background:#ffffff22;overflow:hidden"><i style="display:block;height:100%;width:0;background:#ffc83d;transition:width .2s"></i></div><div></div><div style="font-size:13px;opacity:.7">The first visit downloads the game. It is saved on this device for next time.</div><button hidden style="font:700 16px inherit;padding:8px 18px;border:0;border-radius:12px;background:#ffc83d;color:#0d1f2d">Play anyway</button>';
-  document.body.appendChild(el);const bar=el.querySelector('i'),text=el.children[2],skip=el.querySelector('button');
+/* title loading screen: download everything first, then one button goes full screen and opens the main menu */
+let entered=false,onEnter=null;
+{const el=document.createElement('div');el.id='preload';
+  el.innerHTML='<style>#preload{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;color:#fff8e6;font-family:Fredoka,system-ui,sans-serif;background:radial-gradient(ellipse at 50% 42%,#3a3550 0,#17324a 42%,#0a1620 100%)}'
+    +'#preload .lamp{width:34px;height:44px;border-radius:12px;border:4px solid #17324a;background:radial-gradient(circle,#fff6c8,#ffc83d 55%,#ef8a3c);box-shadow:0 0 34px 12px #ffb54766;animation:plamp 2.4s ease-in-out infinite}@keyframes plamp{50%{box-shadow:0 0 48px 20px #ffb54799;transform:translateY(-5px)}}'
+    +'#preload h2{margin:6px 0 0;font-size:clamp(42px,10vw,76px);line-height:1;color:#ffc83d;text-shadow:0 5px 0 #17324a,0 0 30px #ffb54799}#preload .bar2{width:min(360px,80vw);height:14px;border-radius:9px;border:3px solid #fff8e655;overflow:hidden}#preload .bar2 i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ef8a3c,#ffc83d);transition:width .2s}'
+    +'#preload small{font-size:13px;opacity:.7}#preload [hidden]{display:none}#preload .enter{font-size:22px;padding:14px 38px;animation:pbtn 1.6s ease-in-out infinite}@keyframes pbtn{50%{transform:scale(1.05)}}</style>'
+    +'<div class="lamp"></div><h2>Lantern Isle</h2><div class="bar2"><i></i></div><div class="msg" role="status"></div><small>The first visit downloads the game. It is saved on this device for next time.</small><button class="enter" hidden></button>';
+  document.body.appendChild(el);const q=c=>el.querySelector(c),bar=q('.bar2 i'),text=q('.msg'),btn=q('.enter');
   const keys=e=>{e.stopImmediatePropagation();e.preventDefault()};addEventListener('keydown',keys,true);
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  let calm=0,seen=-1,since=performance.now();
-  const close=()=>{clearInterval(iv);try{renderer.compile(scene,cam)}catch(_){} /* build the shaders now, not mid-play */
-    ASSET.open=false;removeEventListener('keydown',keys,true);el.remove()};
+  let calm=0,seen=-1,since=performance.now(),stalled=false;
+  const canFs=()=>{const r=fsDoc.documentElement;return!!(r.requestFullscreen||r.webkitRequestFullscreen)};
+  const enter=()=>{entered=true;removeEventListener('keydown',keys,true);el.remove();if(onEnter)onEnter()};
+  const ready=()=>{clearInterval(iv);try{renderer.compile(scene,cam)}catch(_){} /* build the shaders now, not mid-play */
+    ASSET.open=false;if(fsDoc.fullscreenElement){enter();return} /* a reload inside full screen goes straight to the menu */
+    removeEventListener('keydown',keys,true);q('.bar2').hidden=true;q('small').hidden=true;text.textContent='Ready';
+    btn.textContent=canFs()?'Enter full screen':'Play';btn.hidden=false;btn.onclick=()=>{
+      try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();loadSounds()}catch(_){}
+      if(canFs())enterScreen('landscape');enter()};btn.focus()};
   const iv=setInterval(()=>{const k=ASSET.total?ASSET.done/ASSET.total:0;bar.style.width=Math.round(k*100)+'%';
-    text.textContent=ASSET.done<ASSET.total?'Loading '+ASSET.done+' of '+ASSET.total:'Getting ready…';
-    if(ASSET.done!==seen){seen=ASSET.done;since=performance.now()}else if(performance.now()-since>20000)skip.hidden=false;
-    calm=ASSET.done===ASSET.total&&!ASSET.parsing?calm+1:0;if(calm>=3)close()},200);
-  skip.onclick=close}
+    text.textContent=ASSET.done<ASSET.total?'Downloading '+Math.round(k*100)+'% · '+ASSET.done+' of '+ASSET.total:'Getting ready…';
+    if(ASSET.done!==seen){seen=ASSET.done;since=performance.now()}else if(!stalled&&performance.now()-since>20000){stalled=true;btn.textContent='Continue anyway';btn.hidden=false;btn.onclick=ready}
+    calm=ASSET.done===ASSET.total&&!ASSET.parsing?calm+1:0;if(calm>=3)ready()},200)}
 const mdlLit=skinned=>grainify(new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.02,skinning:!!skinned}));
 /* merge the meshes hanging under each joint (a joint = the root, anything a clip moves, or a part named in keep) */
 function mdlMerge(root,anims,keep=[]){root.updateMatrixWorld(true);
@@ -1982,12 +2001,10 @@ $('musV').value=Math.round(VOL.m*100);$('sfxV').value=Math.round(VOL.s*100);{con
 $('musV').oninput=e=>{VOL.m=e.target.value/100;volLabels();saveVol()};$('sfxV').oninput=e=>{VOL.s=e.target.value/100;volLabels();saveVol()};
 [0,1,2].forEach(n=>{const b=$('ts'+n);b.classList.toggle('on',(VOL.ts==null?1:VOL.ts)===n);b.onclick=e=>{e.stopPropagation();VOL.ts=n;saveVol();[0,1,2].forEach(k=>$('ts'+k).classList.toggle('on',k===n))}});
 $('vibB').onclick=e=>{VOL.vib=!VOL.vib;e.target.textContent=VOL.vib?'On':'Off';e.target.classList.toggle('on',VOL.vib);saveVol();buzz(30);e.target.blur()};
-$('fsP').onclick=()=>{enterScreen('portrait');(SAVE_DATA?$('cont'):$('go')).onclick(true)};
-$('fsL').onclick=()=>{enterScreen('landscape');(SAVE_DATA?$('cont'):$('go')).onclick(true)};
 $('go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch(_){}
   loadSounds();if(ac&&ac.state==='suspended')ac.resume();
   if(S.won){restart();return}
-  if(S.fin){if(S.contFn){const f=S.contFn;S.contFn=null;S.fin=false;$('screen').hidden=true;$('fsrow').hidden=false;if(document.activeElement)document.activeElement.blur();resetControls();S.playing=true;f();return}restart();return}$('screen').hidden=true;document.activeElement.blur();S.playing=true;if(!S.began){S.began=true;if(window.__noPro)skipProlog();else prologue()}};
+  if(S.fin){if(S.contFn){const f=S.contFn;S.contFn=null;S.fin=false;$('screen').hidden=true;$('screen').classList.remove('end');if(document.activeElement)document.activeElement.blur();resetControls();S.playing=true;f();return}restart();return}$('screen').hidden=true;document.activeElement.blur();S.playing=true;if(!S.began){S.began=true;if(window.__noPro)skipProlog();else prologue()}};
 
 /* ---------- movement ---------- */
 const LOGX=OX+12.5;function onLog(x,z){return S.treeDown&&!S.dun&&!S.inside&&!S.room&&!S.echo&&z>49.9&&z<52.05&&x>LOGX-1.2&&x<LOGX+1.2}
@@ -3453,7 +3470,7 @@ function wardTick(dt,time){const b=ward;if(b.st==='off'||b.st==='dead')return;
   if(b.st==='idle'&&d<1.3&&hero.position.y<.45)hurt(p)}
 
 /* ---------- Act 2 story beats ---------- */
-function endAct(title,text,btn,cont){$('fsrow').hidden=true;resetControls();S.fin=true;S.playing=false;S.contFn=cont||null;playTheme(null);$('st').textContent=title;$('sp').textContent=text;$('go').textContent=btn||'Play again';$('screen').hidden=false}
+function endAct(title,text,btn,cont){$('screen').classList.add('end');resetControls();S.fin=true;S.playing=false;S.contFn=cont||null;playTheme(null);$('st').textContent=title;$('sp').textContent=text;$('go').textContent=btn||'Play again';$('screen').hidden=false}
 async function act2Start(){
   S.cut=true;uiCut(true);fade(1);await wait(.6);
   S.dun=0;dun.visible=false;clearOrbs();lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=0;lampLight.distance=18;
@@ -4719,7 +4736,8 @@ function greyLabel(hx,hz){if(hx<GX-14||hx>=QX-10)return null;const p=hero.positi
 
 /* ================= SETTINGS MENU (top right): sound, graphics, full screen; pauses play while open ================= */
 function updFs(){const cur=mode||'off';for(const[id,m]of[['fsOff','off'],['fsPor','portrait'],['fsLan','landscape']]){const b=document.getElementById(id);if(b){b.classList.toggle('on',cur===m);b.setAttribute('aria-pressed',cur===m)}}}
-function toggleMenu(open){if(open)msRefresh();S.menu=open;$('menu').hidden=!open;$('gear').setAttribute('aria-expanded',open);if(open){for(const k in keys)keys[k]=false;stick.x=stick.z=0}}
+function toggleMenu(open){if(open){msRefresh();const t=!$('screen').hidden;$('menu').classList.toggle('title',t);$('mclose').textContent=t?'Back':'Resume'}S.menu=open;$('menu').hidden=!open;$('gear').setAttribute('aria-expanded',open);if(open){for(const k in keys)keys[k]=false;stick.x=stick.z=0}}
+$('setb').onclick=e=>{e.stopPropagation();toggleMenu(true);e.currentTarget.blur()};
 $('gear').onclick=e=>{e.stopPropagation();toggleMenu($('menu').hidden);e.currentTarget.blur()};
 $('mclose').onclick=$('mx').onclick=e=>{toggleMenu(false);e.target.blur()};
 {const T_=[['tabGame','paneGame'],['tabSound','paneSound'],['tabDisp','paneDisp']],pick=id=>{for(const[t,p]of T_){const on=t===id;$(t).classList.toggle('on',on);$(t).setAttribute('aria-selected',on);$(p).hidden=!on}};for(const[t]of T_)$(t).onclick=e=>{e.stopPropagation();pick(t);e.target.blur()};pick('tabGame')}
@@ -7668,10 +7686,10 @@ function continueGame(){let d;try{d=JSON.parse(localStorage.getItem(SAVE_KEY))}c
 function eraseSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(MANUAL_KEY)}catch(_){}SAVE_DATA=null}
 /* title screen: Continue when a save exists; New game asks once before erasing it */
 {const go=$('go'),cont=$('cont'),begin=go.onclick;let armed2=false;
-  if(SAVE_DATA){cont.hidden=false;go.textContent='New game'}
+  cont.hidden=false;cont.disabled=!SAVE_DATA;
   cont.onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch(_){}loadSounds();if(ac&&ac.state==='suspended')ac.resume();
     cont.hidden=true;$('screen').hidden=true;if(document.activeElement)document.activeElement.blur();continueGame()};
-  go.onclick=(fromFs)=>{if(SAVE_DATA&&!S.began&&!S.fin&&!S.won&&fromFs!==true){if(!armed2){armed2=true;go.textContent='Tap again to erase your save';setTimeout(()=>{armed2=false;if(!S.began)go.textContent='New game'},3500);return}eraseSave()}
+  go.onclick=()=>{if(SAVE_DATA&&!S.began&&!S.fin&&!S.won){if(!armed2){armed2=true;go.textContent='Tap again to erase your save';setTimeout(()=>{armed2=false;if(!S.began)go.textContent='New Game'},3500);return}eraseSave()}
     cont.hidden=true;begin()}}
 
 /* chapters: start any act from a clean, consistent state (the current save is backed up first) */
@@ -7697,7 +7715,7 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeIt
   const rb=$('chRestore');let bk=null;try{bk=localStorage.getItem(SAVE_KEY+'.backup')}catch(_){}rb.hidden=!bk;let armR=false;
   rb.onclick=e=>{e.stopPropagation();toggleMenu(false);ask('Chapters','Restore the save you had before loading a chapter?','Restore','Cancel').then(y=>{if(!y)return;try{localStorage.setItem(SAVE_KEY,bk);localStorage.removeItem(SAVE_KEY+'.backup');sessionStorage.setItem('lanternIsle.auto','1')}catch(_){}fade(1,'#0d1f2d');setTimeout(restart,250)})};
   let auto=null;try{auto=sessionStorage.getItem('lanternIsle.auto');sessionStorage.removeItem('lanternIsle.auto')}catch(_){}
-  if(auto&&SAVE_DATA)setTimeout(()=>{const c=$('cont');if(c&&!c.hidden)c.onclick()},350)}
+  if(auto&&SAVE_DATA){const run=()=>setTimeout(()=>{const c=$('cont');if(c&&!c.hidden)c.onclick()},350);if(entered)run();else onEnter=run}}
 /* ---------- Pip's 3D model (models/pip.glb) ----------
    The built-in Pip above still runs underneath as an unseen puppet: every pose the game gives it is copied onto the model's skeleton, so combat,
    items and cutscenes work unchanged. If the file can't be loaded (or the page is opened with ?oldpip) the built-in Pip is shown as before. */
