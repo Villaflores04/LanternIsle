@@ -3845,7 +3845,7 @@ const skyU={top:{value:new T.Color()},low:{value:new T.Color()},star:{value:0}},
 const dome=new T.Mesh(new T.SphereGeometry(160,32,18),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,fog:false,
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'uniform vec3 top,low;uniform float star;varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(low,top,smoothstep(0.0,.45,n.y));'+
-    'vec2 g=floor(vec2(atan(n.z,n.x)*140.0,n.y*220.0));float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);c+=vec3(step(.9965,h)*star*smoothstep(.04,.2,n.y));gl_FragColor=vec4(c,1.0);}'}));
+    'vec2 g=floor(vec2(atan(n.z,n.x)*140.0,n.y*220.0));float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);c+=vec3(step(.9965,h)*(1.0-smoothstep(.2,.45,length(fract(vec2(atan(n.z,n.x)*140.0,n.y*220.0))-.5)))*star*smoothstep(.04,.2,n.y));gl_FragColor=vec4(c,1.0);}'}));
 dome.renderOrder=-10;dome.frustumCulled=false;vista.add(dome);
 {const sm_=new T.Mesh(new T.PlaneGeometry(520,520),seaCol);sm_.rotation.x=-Math.PI/2;sm_.position.set(25,-.45,30);vista.add(sm_);
   let q=7;const r=()=>(q=(q*16807)%2147483647)/2147483647,cone=new T.ConeGeometry(1,1,7);
@@ -4051,6 +4051,29 @@ function runeCircle(x,z,r=1.25,col=0xb968ff){const g=new T.Group();g.position.se
 async function summon(a,x,z,delay){await wait(delay);const R=runeCircle(x,z,1.2);a.g.position.set(x,-1.9,z);a.g.visible=true;sfx('portal',.45,0,1.3);await wait(.45);
   await tween(.7,k=>{a.g.position.y=-1.9*(1-ease(k))});sfx('boom',.35,0,1.5);puff(x,.2,z,1,0xd9b8ff);R.close()}
 
+/* Veyra's reveal. freezeBalls: the juggling stops dead and the balls turn violet, one by one */
+async function freezeBalls(jug){const balls=S.juggle?S.juggle.balls:[];S.juggle=null;sfx('clang',.45,0,.5);
+  jug.rig.arms[0].rotation.x=jug.rig.arms[1].rotation.x=-1.5;await wait(.7);
+  for(let i=0;i<balls.length;i++){const b=balls[i];b.material=basic(0xc58bff);sfx('portal',.35,0,1.5+i*.25);puff(b.position.x,b.position.y,b.position.z,1,0xd9b8ff);
+    await tween(.35,k=>b.scale.setScalar(.16*(1+Math.sin(k*Math.PI)*.9)))}
+  return balls}
+/* the disguise swirls away: a long shadow, a spiral of violet light, and she rises out of it */
+async function veyraRises(jug,balls,vey){const x=jug.g.position.x,z=jug.g.position.z,add={transparent:true,depthWrite:false};
+  const shade=new T.Mesh(new T.CircleGeometry(.55,32),new T.MeshBasicMaterial(Object.assign({color:0x12041f,opacity:0},add)));shade.rotation.x=-Math.PI/2;scene.add(shade);
+  const stretch=k=>{shade.scale.set(1+k*.9,1+k*3.6,1);shade.position.set(x,.05,z-k*1.7);shade.material.opacity=Math.min(.75,k*1.6)};
+  const motes=[];for(let i=0;i<48;i++){const m=new T.Mesh(G.ball,new T.MeshBasicMaterial(Object.assign({color:i%3?0xb968ff:0xf1dcff,blending:T.AdditiveBlending},add)));scene.add(m);motes.push(m)}
+  const swirl=(t,power)=>{motes.forEach((m,i)=>{const h=((i/48+t*.55)%1),a=i*.9+t*9,r=(1.25-h*.6)*(.4+.6*power);m.position.set(x+Math.cos(a)*r,h*3.2,z+Math.sin(a)*r);m.scale.setScalar(.04+.11*(1-h)*power);m.material.opacity=power});
+    balls.forEach((b,i)=>{const a=t*5+i*2.1,r=1.5-power*.5;b.position.set(x+Math.cos(a)*r,1.5+Math.sin(t*3+i)*.3,z+Math.sin(a)*r)})};
+  sfx('portal',.8,0,.6);await tween(1.4,k=>{stretch(ease(k));swirl(k*1.4,k);jug.g.rotation.y+=k*.35;jug.g.position.y=ease(k)*.7});
+  flash('#e9d4ff');sfx('boom',.8);atk.shake=.35;jug.g.visible=false;vey.g.visible=true;vey.g.position.set(x,.7,z);
+  await tween(1.6,k=>{vey.g.position.y=.7+ease(k)*1.25;vey.rig.arms[1].rotation.x=-1.6*ease(k);vey.rig.arms[0].rotation.z=-1.1*ease(k);swirl(1.4+k*1.6,1-k);stretch(1-.45*k)});
+  motes.forEach(m=>scene.remove(m));
+  /* she hangs in the air, the balls circling, while she speaks */
+  let age=0;const hover={t:999,m:shade,step(h,dt){age+=dt;vey.g.position.y=1.95+Math.sin(age*1.8)*.14;balls.forEach((b,i)=>{const a=age*1.6+i*2.1;b.position.set(x+Math.cos(a)*1.4,vey.g.position.y+.3+Math.sin(a*2)*.18,z+Math.sin(a)*1.4)})}};bits.push(hover);
+  return async()=>{const i=bits.indexOf(hover);if(i>=0)bits.splice(i,1);const y=vey.g.position.y;sfx('portal',.4,0,1.2);
+    await tween(.9,k=>{vey.g.position.y=y*(1-ease(k));vey.rig.arms[0].rotation.z=-1.1*(1-k);shade.material.opacity=.4*(1-k);balls.forEach(b=>b.scale.setScalar(Math.max(.001,.16*(1-k))))});
+    scene.remove(shade);balls.forEach(b=>scene.remove(b));puff(x,.2,z,1,0xd9b8ff)}}
+
 async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   S.cut=true;uiCut(true);S.festNPCs=null;S.goalText='';hud();fade(1);await wait(.6);
   mood('gold');playTheme('night');
@@ -4066,15 +4089,19 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   filmEnd();camTo(16.6,22,true);await wait(1);
   await say('Juggler [smirk]: Bravo! Bravo! And now, for the Keeper’s daughter... a trick of my own.');
   await Promise.all([firework(14.5,19.5,0xef5b4c),wait(.5).then(()=>firework(19,19,0x2fa7b8)),wait(1).then(()=>firework(16.5,18.5,0xffc83d))]);
-  S.juggle.balls.forEach(b=>scene.remove(b));S.juggle=null;
+  camTo(17.8,21.6,true);const balls=await freezeBalls(jug);
   jug.rig.arms[1].rotation.x=-2.4;await shot([[22,3,27, 18.6,2,21.6],[23,4.5,28, 17,5,38]],1.6);
-  await zap(new T.Vector3(18.6,2,21.6),new T.Vector3(LH.x,6.4,LH.z),0xb06bff,.18);atk.shake=.5;sfx('boom',.9);flash('#e9d4ff');
+  await zap(new T.Vector3(18.9,2,21.4),new T.Vector3(LH.x,6.4,LH.z),0xb06bff,.18);atk.shake=.5;sfx('boom',.9);flash('#e9d4ff');
   await say('A purple bolt strikes the lighthouse.');
   await shatterLens();await wait(.8);filmEnd();moodTo('night',3);playTheme('dread');
   await say('The lens bursts apart. Four shards streak across the sky: green over the north woods, blue out to sea, white toward the mountains, red toward the smoking hills.','Black mist begins to roll in from the water.');
-  camTo(17,22,true);flash('#c9a0ff');sfx('portal',.6);jug.g.visible=false;
-  const vey=mkVeyra(18.9,21.4);look(vey,16.5,21);vey.rig.arms[1].rotation.x=-1.6;
+  const vey=mkVeyra(18.9,21.4);vey.g.visible=false;look(vey,16.5,21);
+  /* low on the beach side, circling round her as she goes up */
+  await shot([[14.8,3.2,27.5, 18.9,1.4,21.4],[16.2,1.5,26.2, 18.9,1.8,21.4]],1);
+  const rising=veyraRises(jug,balls,vey);await shot([[16.2,1.5,26.2, 18.9,1.8,21.4],[19.2,.9,26.8, 18.9,2.4,21.4],[21.9,1.3,25.4, 18.9,2.8,21.4]],3.4);
+  const land=await rising;
   await say('Veyra [smirk]: Forgive the show, Lantern Isle. The lock is broken. Now I only need the key.','Mira [shock]: The juggler... you’re the witch from the old stories!','Veyra [calm]: Veyra. And you, dear, are the key.');
+  await land();
   await shot([[17,9,28, 17,1,20],[17,13.5,32, 16.8,.5,19.8]],1.4);
   const spots=[[13.6,18.8],[20.4,18.6],[21,22.3],[12.9,22.3]],bs=spots.map(([x,z])=>{const b=mkBandit(x,z);b.g.visible=false;look(b,16.5,21);return b});
   await Promise.all(bs.map((b,i)=>summon(b,spots[i][0],spots[i][1],i*.28)));atk.shake=.25;
