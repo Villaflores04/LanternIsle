@@ -3058,7 +3058,7 @@ const camRoom=new T.Vector3();
 /* ================= ACT 1: the lamp, Whisperwood Ruins, Captain Vorn, the Tide Sword ================= */
 const DX=500,GW=40,GH=26;
 MOODS.dungeon=[0x9fb4ff,.22,0x587a98,0x1a1820,.55,0x04050a];
-S.keys=0;S.maxhp=5;S.dmgMul=1;S.braz=0;S.rr1=false;
+S.keys=0;S.maxhp=5;S.dmgMul=1;S.braz=0;S.rr1=S.rr2=S.rr3=false;S.r3logs=null;
 CH.Elen={skin:'#dfeaff',hair:'#b9d4ff',eye:'#8fd0ff',bg:'#1e3a5a',k:'girl',voice:560,bow:false,dress:'#8fb8e8'};
 CH.Vorn={skin:'#9d93b3',hair:'#1b1530',eye:'#ff5a5a',bg:'#2a1030',k:'hood',voice:120};
 const dun=new T.Group();dun.visible=false;scene.add(dun);
@@ -3072,15 +3072,13 @@ put('#',[[15,14],[18,14],[21,14],[15,15],[16,15],[19,15],[20,16],[20,17],[15,21]
   [17,10],[18,10],[19,10],[21,10],[19,11],[17,12],[19,12],[21,12], /* Room 2 */
   [9,6],[4,7],[5,7],[6,7],[7,7],[6,11]]); /* Room 3 */
 for(let z=14;z<22;z++)gm[z][14]=gm[z][22]='#'; /* the low walls either side of Room 1 */
-put('~',[[15,10],[16,10],[20,10]]);put('~',[3,4,5,6,7,8,9].map(x=>[x,8]));
+put('=',[[15,10],[16,10],[20,10]]);put('~',[3,4,5,6,7,8,9].map(x=>[x,8]));gm[9][14]='D';
 gm[13][18]=gm[13][19]='D';gm[17][24]=gm[18][24]='B';
 put('S',[[3,16],[10,16],[18,16],[20,5],[18,6],[3,5]]);
 put('P',[[28,10],[35,10],[28,19],[35,19],[3,20],[10,20]]);
 put('F',[[17,14],[17,5],[5,4]]); /* crystals */
 put('L',[[7,5],[7,6],[3,9],[4,9],[7,9],[8,9]]); /* logs */
 gm[15][6]='C';gm[3][7]='C';
-/* stop-gap planks over two cracks and two bits of water, until jumping and log rolling arrive here */
-const planks=[[16,10],[20,10],[5,8],[9,8]];put('.',planks);
 function dunMap(){return S.dun===6?[twq,TWX]:S.dun===5?[mq,MX]:S.dun===4?[fq,FX]:S.dun===3?[gk,CK]:S.dun===2?[gc,CX]:[gm,DX]}
 /* arrows fly over water, chasms and lava: only real walls stop them */
 function arrowBlocked(x,z){if(S.inside||S.room)return blocked(x,z,.05);
@@ -3106,6 +3104,7 @@ function mkChest(gx,gz){const g=new T.Group();g.position.set(DX+gx+.5,0,gz+.5);d
 const c1=mkChest(6,15),c2=mkChest(7,3);
 /* locked doors */
 function mkDoor(x,z,rot,col){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=rot;dun.add(g);for(let i=-5;i<=5;i++)part(g,'box',0x5b6278,i*.2,1.1,0,.1,2.2,.1);for(const y of[.5,1.1,1.8])part(g,'box',0x3a3f50,0,y,0,2.2,.12,.16);part(g,'ball',col,0,1.15,.12,.3,.3,.12);part(g,'box',0x3a3f50,-1.1,1.2,0,.2,2.4,.3);part(g,'box',0x3a3f50,1.1,1.2,0,.2,2.4,.3);return g}
+const gateR2=mkDoor(DX+14.5,9.5,Math.PI/2,0x7dffc0),gateC=mkDoor(DX+7.5,4,0,0x7dffc0);gateR2.scale.x=gateC.scale.x=.45;
 const doorD=mkDoor(DX+19,13.5,0,0xffc83d),doorB=mkDoor(DX+24.5,18,Math.PI/2,0xef5b4c);
 if(globalBake)globalBake(dun);
 const dunEn=[];
@@ -3113,16 +3112,58 @@ function dEnemy(gx,gz,type){enemy(DX+gx+.5,gz+.5,type);const e=enemies[enemies.l
 /* ---------- light puzzles: statues throw beams, a sword turns them, a shield on the rune aims them into the crystal ----------
    cells are game cells (x before DX); directions 0 east, 1 south, 2 west, 3 north (a strike turns one step clockwise) */
 const BDIR=[[1,0],[0,1],[-1,0],[0,-1]];
-const PZ_ROOMS=[{id:'rr1',box:[15,22,14,22],rune:[17,16],crystal:[17,14],lever:[20,22],statues:[{c:[18,16],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R1_1'}],solvedD:[2]}];
+const PZ_ROOMS=[{id:'rr1',box:[15,22,14,22],rune:[17,16],crystal:[17,14],lever:[20,22],statues:[{c:[18,16],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R1_1'}],solvedD:[2]},
+  {id:'rr2',box:[15,22,5,13],rune:[18,5],crystal:[17,5],lever:[20,12],statues:[{c:[20,5],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R2_1'},{c:[18,6],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R2_2'}],solvedD:[3,3]},
+  {id:'rr3',box:[3,10,4,12],rune:[3,4],crystal:[5,4],lever:[8,11],statues:[{c:[3,5],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R3_1'}],solvedD:[3]}];
+/* Room 3's logs use the same rolling rules as Whisperwood's. Its grid starts at (3,4); rune, statue and crystal count as rock to a log */
+const R3=(()=>{const p=logParse(['#.#....','#...A..','....A.#','.####..','~~~~~~~','BB.#DD.','.......','...#...']),Q={p,s:p.state,logs:{},roll:null,
+    at:c=>[DX+3+c%p.w,4+Math.floor(c/p.w)],
+    sync(extra){for(let c=0;c<p.w*p.h;c++){if(p.rock[c])continue;const[x,z]=Q.at(c);gm[z][x-DX]=Q.s.logs.some(l=>l.cells.includes(c))||extra&&extra.has(c)?'L':p.water[c]&&!Q.s.filled.includes(c)?'~':'.'}}};
+  for(const l of p.state.logs){const g=new T.Group(),spin=new T.Group(),n=l.cells.length,[x,z]=Q.at(l.cells[0]),home=[x+(l.across?n/2:.5),z+(l.across?.5:n/2)];
+    spin.position.y=.36;g.add(spin);g.position.set(home[0],0,home[1]);dun.add(g);
+    const c=mesh(spin,G.cyl,0x7a5232,0,0,0);c.scale.set(.66,n-.15,.66);c.rotation[l.across?'z':'x']=Math.PI/2;
+    Q.logs[l.id]={g,spin,across:l.across,home}}
+  return Q})();
+/* puts the logs where a state says: whole ones in place, sunk ones lying as bridges */
+function r3Place(state){const p=R3.p;R3.s=state;R3.roll=null;
+  for(const id in R3.logs){const v=R3.logs[id],l=state.logs.find(l=>l.id===id);v.spin.rotation.set(0,0,0);v.g.visible=true;
+    const first=R3.p.state.logs.find(l=>l.id===id);
+    if(l){const[x,z]=R3.at(l.cells[0]),n=l.cells.length;v.g.position.set(x+(l.across?n/2:.5),0,z+(l.across?.5:n/2))}
+    else{ /* sunk: B and D drop straight down the columns they started in; A lies wherever it was rolled */
+      const cols=first.cells.map(f=>f%p.w),gone=first.across?state.filled.filter(c=>cols.includes(c%p.w)):[];
+      if(gone.length)v.g.position.set(v.home[0],-.62,R3.at(gone[0])[1]+.5);else v.g.visible=false}}
+  R3.sync()}
+function r3Roll(){if(R3.roll||S.rr3&&!R3.s.logs.length)return;const p=R3.p,hx=Math.floor(hero.position.x-DX)-3,hz=Math.floor(hero.position.z)-4;if(hx<0||hz<0||hx>=p.w||hz>=p.h)return;
+  const[dx,dz]=BDIR[faceDir()],at=hz*p.w+hx,t=logStep(p,at,dx,dz),n=R3.s.logs.findIndex(l=>l.cells.includes(t));if(n<0)return;
+  const id=R3.s.logs[n].id,r=logRoll(p,R3.s,n,dx,dz,at);
+  if(!r){sfx('clang',.5);const[x,z]=R3.at(t);spark(x+.5,z+.5,0xffe9a6);return}
+  const v=R3.logs[id];R3.s=r.state;R3.sync(new Set(r.path.flat()));sfx('hit',.6);
+  const ax=v.across?'x':'z';R3.roll={v,r,dx,dz,t:0,dur:r.path.length*.32,x:v.g.position.x,z:v.g.position.z,ax,a0:v.spin.rotation[ax],turn:(v.across?dz:-dx)/.36,step:0}}
 const beamMat=new T.MeshBasicMaterial({color:0xffd66b,transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false,fog:false}),
   coreMat=new T.MeshBasicMaterial({color:0xfff6d0,fog:false}),beams=[];
 function beamBar(i){if(!beams[i]){const g=new T.Group();g.add(new T.Mesh(G.box,beamMat),new T.Mesh(G.box,coreMat));g.children[0].scale.set(.2,.2,1);g.children[1].scale.set(.07,.07,1);dun.add(g);beams[i]=g}return beams[i]}
 const barrier=new T.Mesh(G.box,new T.MeshBasicMaterial({color:0xffd66b,transparent:true,opacity:.4,blending:T.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false}));
 barrier.position.set(DX+19,.95,13.8);barrier.scale.set(2,1.9,.06);dun.add(barrier);
-const safeSpot=new T.Vector3();let beamCells=[],pzHint=false;
+/* a beam burns only near its middle line */
+const burns=(x,z)=>beamCells.some(c=>!c.aimed&&c.x===Math.floor(x-DX)&&c.z===Math.floor(z)&&Math.abs(c.d%2?x-DX-c.x-.5:z-c.z-.5)<.36);
+const safeSpot=new T.Vector3();let beamCells=[],pzHint=false,pzHint2=false,pzHint3=false;
 const heroCell=()=>[Math.floor(hero.position.x-DX),Math.floor(hero.position.z)];
 const onRune=()=>{const[x,z]=heroCell();return PZ_ROOMS.find(r=>!S[r.id]&&r.rune[0]===x&&r.rune[1]===z)};
 const faceDir=()=>{const x=Math.sin(S.face),z=Math.cos(S.face);return Math.abs(x)>Math.abs(z)?(x>0?0:2):(z>0?1:3)};
+/* some mistakes leave no way back to a room's lever: can Pip still walk or leap there from where he stands? */
+function leverReach(R){const lit=(x,z)=>beamCells.some(c=>!c.aimed&&c.x===x&&c.z===z),floor=(x,z)=>gm[z]&&gm[z][x]==='.'&&!lit(x,z),
+    q=[heroCell()],seen=new Set([q[0].join()]);
+  for(const[x,z]of q){if(x===R.lever[0]&&z===R.lever[1])return true;
+    for(const[dx,dz]of BDIR){let nx=x+dx,nz=z+dz;if(!floor(nx,nz)){if(!(lit(nx,nz)||gm[nz]&&gm[nz][nx]==='='))continue;nx+=dx;nz+=dz;if(!floor(nx,nz))continue}
+      const k=nx+','+nz;if(!seen.has(k)){seen.add(k);q.push([nx,nz])}}}
+  return false}
+let stuckT=0,stuckAsked='';
+function stuckTick(dt){const[x,z]=heroCell(),R=PZ_ROOMS.find(r=>!S[r.id]&&x>=r.box[0]&&x<r.box[1]&&z>=r.box[2]&&z<r.box[3]);
+  if(!R||R3.roll||S.leap||S.jump>0||S.cut||!$('talk').hidden||leverReach(R)){stuckT=0;return}
+  const state=R.id+x+','+z+R.statues.map(t=>t.d)+JSON.stringify(R3.s);stuckT+=dt;
+  if(stuckT<4||state===stuckAsked)return;stuckT=0;stuckAsked=state;
+  ask('Flicker','We’re boxed in, and the lever is out of reach. Shall I set this room back the way it was?','Reset it','Not yet').then(y=>{if(!y||S.dun!==1||S[R.id])return;
+    stuckAsked='';puzzleReset(R);hero.position.set(DX+R.lever[0]+.5,0,R.lever[1]+.5);safeSpot.copy(hero.position);S.leap=null})}
 /* follows one beam until something solid, or the edge of its room */
 function beamTrace(R,from,d){const cells=[],[dx,dz]=BDIR[d];let x=from[0],z=from[1];
   for(;;){x+=dx;z+=dz;if(x<R.box[0]||x>=R.box[1]||z<R.box[2]||z>=R.box[3]||'#SFLC'.includes(gm[z][x]))break;cells.push([x,z])}
@@ -3131,7 +3172,7 @@ function beamDraw(i,b){const g=beamBar(i),[dx,dz]=BDIR[b.d],n=b.cells.length,len
   g.visible=true;g.position.set(DX+b.from[0]+.5+dx*mid,.85,b.from[1]+.5+dz*mid);g.rotation.y=dx?Math.PI/2:0;g.children.forEach(m=>m.scale.z=len)}
 function puzzleTick(dt,time){
   let n=0;beamCells=[];const[hx,hz]=heroCell(),p=hero.position;
-  for(const R of PZ_ROOMS){const done=!!S[R.id];
+  for(const R of PZ_ROOMS){const done=!!S[R.id];let fed=false;
     R.statues.forEach((st,i)=>{if(done)st.d=R.solvedD[i];const want=-st.d*Math.PI/2,k=Math.min(1,dt*12);
       st.a+=Math.atan2(Math.sin(want-st.a),Math.cos(want-st.a))*k;if(st.pivot)st.pivot.rotation.y=st.a;st.turning=Math.abs(Math.atan2(Math.sin(want-st.a),Math.cos(want-st.a)))>.12;
       if(done||st.turning)return;
@@ -3140,21 +3181,30 @@ function puzzleTick(dt,time){
       for(const[x,z]of b.cells)if(x!==R.rune[0]||z!==R.rune[1])beamCells.push({x,z,d:b.d});
       if(atRune>=0&&onRune()===R&&S.guard>.6){const r=beamTrace(R,R.rune,faceDir());beamDraw(n++,r);
         for(const[x,z]of r.cells)beamCells.push({x,z,d:r.d,aimed:true});
-        R.hold=r.end[0]===R.crystal[0]&&r.end[1]===R.crystal[1]?(R.hold||0)+dt:0;
-        if(R.hold>.5){S[R.id]=true;S.dirty=true;R.hold=0;const cx=DX+R.crystal[0]+.5,cz=R.crystal[1]+.5;jingle();sfx('portal',.6);flash('#fff3c4');burst(cx,cz,0x7dffc0,26);burst(DX+19,13.9,0xffd66b,24);banner('The crystal wakes!');hud()}}
-      else R.hold=0})}
+        if(r.end[0]===R.crystal[0]&&r.end[1]===R.crystal[1])fed=true}})
+    /* held on the crystal for half a second (counted once a room, however many statues it has) */
+    R.hold=fed?(R.hold||0)+dt:0;
+    if(R.hold>.5){S[R.id]=true;S.dirty=true;R.hold=0;const cx=DX+R.crystal[0]+.5,cz=R.crystal[1]+.5;jingle();sfx('portal',.6);flash('#fff3c4');burst(cx,cz,0x7dffc0,26);if(R.id==='rr1')burst(DX+19,13.9,0xffd66b,24);else{const g=R.id==='rr2'?gateR2:gateC;burst(g.position.x,g.position.z,0x7dffc0,24);sfx('door',.8)}if(R.id==='rr3')S.r3logs=R3.s;banner('The crystal wakes!');hud()}}
   for(let i=n;i<beams.length;i++)beams[i].visible=false;
   beamMat.opacity=.5+.12*Math.sin(time*11);barrier.visible=!S.rr1&&!S.doorD;barrier.material.opacity=.34+.1*Math.sin(time*5);
+  stuckTick(dt);
+  /* rooms 2 and 3 open their gates */
+  gm[9][14]=S.rr2?'.':'D';for(const[g,open]of[[gateR2,S.rr2],[gateC,S.rr3]])g.position.y+=((open?-1.9:0)-g.position.y)*Math.min(1,dt*3);
+  if(R3.roll){logTick(dt,[R3]);if(!R3.roll&&S.rr3){S.r3logs=R3.s;S.dirty=true}}
   /* touching a beam burns and throws Pip back to where he stood safely */
-  const hit=beamCells.some(c=>!c.aimed&&c.x===hx&&c.z===hz&&Math.abs(c.d%2?p.x-DX-c.x-.5:p.z-c.z-.5)<.36);
+  const hit=burns(p.x,p.z);
+  /* a statue turned onto him: there is no safe spot behind, so he is thrown to clear ground beside the beam */
+  if(hit&&burns(safeSpot.x,safeSpot.z))for(const[dx,dz]of BDIR){const x=DX+hx+dx+.5,z=hz+dz+.5;if(!burns(x,z)&&!dunBlocked(x,z,.28)){safeSpot.set(x,0,z);break}}
   if(S.cut||S.room||!$('talk').hidden)return;
   if(!hit){if(S.jump<=0)safeSpot.copy(p)}
   else if(S.jump<=0&&!S.leap&&!(S.inv>0)){const hp=S.hp,g=S.guard;S.guard=0;hurt({x:p.x,z:p.z});S.guard=g;if(S.hp===hp-1)p.set(safeSpot.x,p.y,safeSpot.z)}
   else if(S.jump<=0&&!S.leap){p.set(safeSpot.x,p.y,safeSpot.z)}
-  if(!pzHint&&!S.rr1&&Math.hypot(p.x-DX-18.5,p.z-16.5)<3.6){pzHint=true;say('Flicker [shock]: Careful, that light burns! Your sword can turn the statue. And that gold mark on the floor looks made for a shield...')}}
+  if(!pzHint&&!S.rr1&&Math.hypot(p.x-DX-18.5,p.z-16.5)<3.6){pzHint=true;say('Flicker [shock]: Careful, that light burns! Your sword can turn the statue. And that gold mark on the floor looks made for a shield...')}
+  else if(!pzHint2&&!S.rr2&&hx>=15&&hx<22&&hz>=11&&hz<13){pzHint2=true;say('Flicker [calm]: The floor is split. Face a crack and Jump, and you will clear it. Same goes for a single beam.')}
+  else if(!pzHint3&&!S.rr3&&hx<10&&hz===11){pzHint3=true;say('Flicker [calm]: Look at those fallen logs. One swing would set one rolling... and wood that lands in water stays there.')}}
 /* a jump toward a beam (or a crack) with firm ground past it lands exactly two tiles on */
 function puzzleLeap(){const[x,z]=heroCell(),[dx,dz]=BDIR[faceDir()],ax=x+dx,az=z+dz,bx=x+dx*2,bz=z+dz*2,lit=(a,b)=>beamCells.some(c=>!c.aimed&&c.x===a&&c.z===b);
-  if(!(lit(ax,az)||gm[az]&&gm[az][ax]==='~')||lit(bx,bz)||dunBlocked(DX+bx+.5,bz+.5,.28))return;
+  if(!(lit(ax,az)||gm[az]&&gm[az][ax]==='=')||lit(bx,bz)||dunBlocked(DX+bx+.5,bz+.5,.28))return;
   S.leap={x:hero.position.x,z:hero.position.z,tx:DX+bx+.5,tz:bz+.5}}
 /* while leaping, or aiming from the rune, the stick doesn't walk him (on the rune it turns him) */
 function puzzleHold(x,z){const L=S.leap;
@@ -3163,9 +3213,9 @@ function puzzleHold(x,z){const L=S.leap;
   hero.position.x+=(DX+R.rune[0]+.5-hero.position.x)*.25;hero.position.z+=(R.rune[1]+.5-hero.position.z)*.25;
   if(Math.hypot(x,z)>.35)S.face=Math.abs(x)>Math.abs(z)?Math.sign(x)*Math.PI/2:(z>0?0:Math.PI);
   return true}
-function puzzleStrike(hit){for(const R of PZ_ROOMS){if(S[R.id])continue;for(const st of R.statues){if(st.turning||!hit(DX+st.c[0]+.5,st.c[1]+.5,.35))continue;
+function puzzleStrike(hit){r3Roll();for(const R of PZ_ROOMS){if(S[R.id])continue;for(const st of R.statues){if(st.turning||!hit(DX+st.c[0]+.5,st.c[1]+.5,.35))continue;
   st.d=(st.d+1)%4;st.turning=true;sfx('clang',.45);sfx('door',.35);spark(DX+st.c[0]+.5,st.c[1]+.5,0xffd66b)}}}
-function puzzleReset(R){R.statues.forEach(st=>st.d=st.d0);sfx('door',.6);banner('The statues turn back')}
+function puzzleReset(R,quiet){R.statues.forEach(st=>st.d=st.d0);if(R.id==='rr3')r3Place(R3.p.state);if(quiet)return;sfx('door',.6);banner(R.id==='rr3'?'The hall resets':'The statues turn back')}
 const leverNear=near=>PZ_ROOMS.find(R=>!S[R.id]&&near(DX+R.lever[0]+.8,R.lever[1]+.65,1.3));
 
 /* ---------- the baked ruins (models/whisperwood_ruins.glb): lit in Blender, so the walls and floor are drawn exactly as rendered ---------- */
@@ -3182,13 +3232,14 @@ function ruinsInstall(gltf){const root=gltf.scene,done=new Map(),an=Math.min(GPU
   root.position.set(DX,0,0);dun.add(root);root.updateMatrixWorld(true);
   const get=n=>root.getObjectByName(n);
   /* gates: the doors keep their handles (position.y sinks them), now wearing the model's ironwork */
-  for(const[g,n]of[[doorD,'WW_Gate_Iron'],[doorB,'WW_Gate_Boss']]){const o=get(n);if(!o)continue;g.clear();g.rotation.y=0;o.position.x+=DX-g.position.x;o.position.z-=g.position.z;g.add(o)}
-  for(const n of['WW_Gate_R2','WW_Gate_Chest']){const o=get(n);if(o)o.visible=false} /* open until their rooms' puzzles are in */
+  for(const[g,n]of[[doorD,'WW_Gate_Iron'],[doorB,'WW_Gate_Boss'],[gateR2,'WW_Gate_R2'],[gateC,'WW_Gate_Chest']]){const o=get(n);if(!o)continue;g.clear();g.rotation.y=0;g.scale.x=1;o.position.x+=DX-g.position.x;o.position.z-=g.position.z;g.add(o)}
   for(const[c,n]of[[c1,'WW_Chest_SmallKey'],[c2,'WW_Chest_BossKey']]){const base=get(n),lid=get(n+'_Lid');if(!base||!lid)continue;
     const box=new T.Box3().setFromObject(lid),hinge=new T.Group();hinge.position.set((box.min.x+box.max.x)/2,box.min.y,box.min.z);dun.add(hinge);dun.updateMatrixWorld(true);hinge.attach(lid);
     hinge.rotation.x=c.lid.rotation.x;c.lid=hinge;c.g.visible=false}
-  for(const[x,z]of planks)for(let i=-1;i<=1;i++)part(dun,'box',i?0x7a5232:0x8a5f3a,DX+x+.5+i*.31,.03,z+.5,.29,.07,1.12);
   for(const R of PZ_ROOMS)for(const st of R.statues){const o=get(st.node);if(!o)continue;const v=new T.Group();v.position.set(DX+st.c[0]+.5,0,st.c[1]+.5);dun.add(v);dun.updateMatrixWorld(true);v.attach(o);st.pivot=v;v.rotation.y=st.a}
+  for(const id in R3.logs){const o=get('WW_Log_R3_'+id),v=R3.logs[id];if(!o)continue;v.spin.clear();dun.updateMatrixWorld(true);
+    /* the model's log sits where the puzzle starts; hang it on its own roller there */
+    const home=v.home,was=[v.g.position.clone(),v.spin.rotation.clone(),v.g.visible];v.g.position.set(home[0],0,home[1]);v.spin.rotation.set(0,0,0);dun.updateMatrixWorld(true);v.spin.attach(o);v.g.position.copy(was[0]);v.spin.rotation.copy(was[1])}
   crypt.visible=false;for(const f of flames)f.m.visible=false}
 if(T.GLTFLoader)loadGLB('models/whisperwood_ruins.glb',g=>{try{ruinsInstall(g)}catch(e){console.warn('models/whisperwood_ruins.glb not used:',e)}});
 [[6,17],[9,19],[5,20]].forEach(p=>dEnemy(p[0],p[1],'blob'));
@@ -3256,6 +3307,7 @@ async function lampScene(){
   await say('Pip [shock]: Elen?! Mira’s mother? But you—','Elen [calm]: The light keeps what the sea cannot. Listen, there is little time. Veyra’s Hollow Hand holds the old Lightkeepers’ crypt, deep under the Whisperwood. The seal broke when the lamp woke.','Elen [sad]: Go there. And Pip... be gentle with Garrick. He is braver than he knows.');
   banner('Whisperwood Ruins');uiCut(false);S.cut=false;camTo(null);S.goalText='';hud();playTheme(null)}
 async function enterDun(){S.cut=true;fade(1);await wait(.5);
+  for(const R of PZ_ROOMS)if(!S[R.id])puzzleReset(R,true);S.leap=null;
   S.dun=1;dun.visible=true;mood('dungeon');hero.position.set(DX+7.5,0,21.2);S.face=Math.PI;camAt.set(DX+7.5,0,19);lampLight.color.set(0xffc38a);lampLight.intensity=1.1;
   playTheme(null);fade(0);banner('Whisperwood Ruins');hud();await wait(.7);S.cut=false}
 async function exitDun(){S.cut=true;fade(1);await wait(.5);
@@ -3285,13 +3337,13 @@ async function bossDefeated(){const b=boss,v=b.v,p=v.g.position;b.st='dead';clea
   await say('Pip [angry]: Beneath the village. All this time, right under our feet.','Pip [calm]: Hold on, Mira. I’m coming.');
   await act2Start()}
 
-function dunGoal(){return boss.st==='dead'?'':boss.started?'Defeat Captain Vorn.':!S.key1?'Defeat the guardians of the first chamber and open the chest.':!S.rr1?'Turn the statue with your sword, then stand on the gold rune and hold Guard to aim its beam into the crystal.':!S.doorD?(S.keys>0?'Use the small key on the iron door in the hall (stand close and press Swing).':''):!S.bossKey?'Cross the old halls to the flooded tree hall and open the chest.':!S.doorB?'Open the boss door on the east side of the hall.':'Enter the boss chamber.'}
+function dunGoal(){return boss.st==='dead'?'':boss.started?'Defeat Captain Vorn.':!S.key1?'Defeat the guardians of the first chamber and open the chest.':!S.rr1?'Turn the statue with your sword, then stand on the gold rune and hold Guard to aim its beam into the crystal.':!S.doorD?(S.keys>0?'Use the small key on the iron door in the hall (stand close and press Swing).':''):!S.bossKey?!S.rr2?'Solve the light puzzle in the north chamber. Face a crack or a beam and Jump to clear it.':!S.rr3?'Go west to the flooded hall. Roll logs into the water, then wake its crystal.':'Open the chest in the flooded hall.':!S.doorB?'Open the boss door on the east side of the hall.':'Enter the boss chamber.'}
 function dunAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[DX+c.gx+.5,c.gz+.5];
   if(!c1.open&&near(...cp(c1))){if(aliveIn(2,12,14,23)){say('The chest will not budge. The guardians of this chamber still stand.');return true}
     c1.open=true;gm[c1.gz][c1.gx]='C';tween(.5,k=>{c1.lid.rotation.x=-1.9*k});S.keys++;S.key1=true;jingle();hud();say('You found a Small Key!');return true}
   const lv=leverNear(near);if(lv){puzzleReset(lv);return true}
   if(!S.doorD&&near(DX+19,14.2,2.3)){if(!S.rr1){say('A wall of golden light seals the iron door. Something in this hall must be able to undo it.')}else if(S.keys>0){S.keys--;S.doorD=true;openDoor(doorD,[[18,13],[19,13]]);hud();say('The iron door grinds open.')}else say('Locked. It needs a small key.');return true}
-  if(!c2.open&&near(...cp(c2))){
+  if(!c2.open&&near(...cp(c2))){if(!S.rr3){say('A green gate bars the chest. The crystal in this hall must wake first.');return true}
     c2.open=true;tween(.5,k=>{c2.lid.rotation.x=-1.9*k});S.bossKey=true;jingle();hud();say('You found the Boss Key!');return true}
   if(!S.doorB&&near(DX+24.5,18,2.6)){if(S.bossKey){S.doorB=true;openDoor(doorB,[[24,17],[24,18]]);hud();say('The great door swings open.')}else say('A huge door marked with the Hollow Hand sigil. It needs the Boss Key.');return true}
   return false}
@@ -4400,7 +4452,7 @@ const LOGW=LOG_LAYOUTS.map((rows,i)=>{const p=logParse(rows),[px,pz]=LOGAT[i],Q=
     Q.logs[l.id]={g,spin,across:l.across}}
   return Q});
 /* solid[][] is what blocked() reads, so Pip can neither walk nor jump through */
-function logSolid(Q,extra){for(let c=0;c<Q.p.w*Q.p.h;c++){const[x,z]=Q.at(c);solid[z][x]=!logFloor(Q.p,Q.s,c)||!!(extra&&extra.has(c))}}
+function logSolid(Q,extra){if(Q.sync)return Q.sync(extra);for(let c=0;c<Q.p.w*Q.p.h;c++){const[x,z]=Q.at(c);solid[z][x]=!logFloor(Q.p,Q.s,c)||!!(extra&&extra.has(c))}}
 LOGW.forEach(Q=>logSolid(Q));
 /* a swing moves only the log on the tile directly in front of Pip */
 function logStrike(){if(S.echo||S.inside||S.room||LOGW.some(Q=>Q.roll))return;
@@ -4412,7 +4464,7 @@ function logStrike(){if(S.echo||S.inside||S.room||LOGW.some(Q=>Q.roll))return;
     const v=Q.logs[id];Q.s=r.state;logSolid(Q,new Set(r.path.flat()));sfx('hit',.6);
     const ax=v.across?'x':'z';Q.roll={v,r,dx,dz,t:0,dur:r.path.length*.32,x:v.g.position.x,z:v.g.position.z,ax,a0:v.spin.rotation[ax],turn:(v.across?dz:-dx)/.38,step:0};return}}
 /* a log gathers speed, rumbles along (turning exactly as far as it travels), then rocks to rest or drops into the water */
-function logTick(dt){for(const Q of LOGW){const a=Q.roll;if(!a)continue;a.t+=dt;const k=Math.min(1,a.t/a.dur),n=a.r.path.length,d=n*k*k*(3-2*k),g=a.v.g;
+function logTick(dt,list=LOGW){for(const Q of list){const a=Q.roll;if(!a)continue;a.t+=dt;const k=Math.min(1,a.t/a.dur),n=a.r.path.length,d=n*k*k*(3-2*k),g=a.v.g;
   g.position.x=a.x+a.dx*d;g.position.z=a.z+a.dz*d;a.v.spin.rotation[a.ax]=a.a0+a.turn*d;
   g.position.y=k<1?Math.abs(Math.sin(d*Math.PI*2))*.025:0;
   /* the ground the log has left opens straight away, so Pip can follow right behind it */
@@ -7434,7 +7486,7 @@ function excl(a){const t=canvasTex(64,96,(x,w,h)=>{x.fillStyle='#ffd23d';x.strok
   const m=new T.Mesh(new T.PlaneGeometry(.35,.52),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));const p=a.g.position;m.position.set(p.x,2.55,p.z);m.quaternion.copy(cam.quaternion);scene.add(m);return m}
 
 const FLAGS=['wch','ww2','duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
-  'key1','rr1','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
+  'key1','rr1','rr2','rr3','r3logs','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
 let SAVE_DATA=null;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===SAVE_VER&&d.S&&d.S.prologueDone)SAVE_DATA=d}}catch(_){SAVE_DATA=null}
 let savedFade=0;
 function bossActive(){return vy.ph>0||[boss,ward,ori,grl,mg,kr].some(b=>b.st!=='off'&&b.st!=='dead')}
@@ -7471,6 +7523,8 @@ function restoreWorld(d){const w=d.world||{};
   if(w.c1){c1.open=true;c1.lid.rotation.x=-1.9}
   if(S.doorD){S.rr1=true;gm[13][18]=gm[13][19]='.';doorD.position.y=-2.5}
   if(w.c2){c2.open=true;c2.lid.rotation.x=-1.9}
+  if(S.bossKey)S.rr1=S.rr2=S.rr3=true;
+  if(S.rr3){const p=R3.p,sunk=[28,29,32,33];r3Place(S.r3logs||{logs:p.state.logs.filter(l=>l.id==='A'),filled:sunk})}
   if(S.doorB){gm[17][24]=gm[18][24]='.';doorB.position.y=-2.5}
   if(S.act2){boss.st='dead';boss.started=true;boss.v.g.visible=false;swordTier('tide')}
   /* Sunken Cellar */
@@ -7520,7 +7574,7 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeIt
 /* chapters: start any act from a clean, consistent state (the current save is backed up first) */
 {const QX_=QX,base={prologueDone:true,said:true,sword:true,flicker:true,eqA:'sword',eqB:'shield',motes:40,hp:5,maxhp:5,pieces:0};
   const a1=Object.assign({},base);
-  const a2=Object.assign({},a1,{shield:true,wch:true,lit:true,act2:true,key1:true,rr1:true,doorD:true,braz:3,bossKey:true,doorB:true,dmgMul:2,shards:1,hp:6,maxhp:6,treeDown:true,tendrilsCut:6,metBram:true,fk1:true,motes:80});
+  const a2=Object.assign({},a1,{shield:true,wch:true,lit:true,act2:true,key1:true,rr1:true,rr2:true,rr3:true,doorD:true,braz:3,bossKey:true,doorB:true,dmgMul:2,shards:1,hp:6,maxhp:6,treeDown:true,tendrilsCut:6,metBram:true,fk1:true,motes:80});
   const a3=Object.assign({},a2,{cellDone:true,lantern:true,celDoorN:true,bossKeyC:true,celDoorK:true,pendant:true,hp:7,maxhp:7,motes:120});
   const a4=Object.assign({},a3,{act3:true,bombs:10,roll:true,thrust:true,coralDone:true,fins:true,hook:true,tideLow:true,bossKeyK:true,corDoorB:true,webOn:false,wallOn:false,pageT:true,shards:2,hp:8,maxhp:8,slideOn:false,ilse:true,maela1:true,eqB:'hook',motes:160});
   const a5=Object.assign({},a4,{act4:true,bow:true,gateUp:true,wallF:true,armory:true,eyeL:true,eyeR:true,fortDone:true,fk4:true,shards:3,hp:9,maxhp:9,eqB:'bow',motes:200});
