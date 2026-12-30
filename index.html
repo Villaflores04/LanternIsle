@@ -530,6 +530,13 @@ function many(parent,geo,list,cast=true){const im=new T.InstancedMesh(geo,new T.
 function prism(w,h,d){const sh=new T.Shape();sh.moveTo(-d/2,0);sh.lineTo(d/2,0);sh.lineTo(0,h);sh.closePath();
   const g=new T.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false});g.translate(0,0,-w/2);g.rotateY(Math.PI/2);return g}
 const glow=new T.MeshStandardMaterial({color:0xffd98a,emissive:0xd98a22,emissiveIntensity:.55,roughness:.15});
+/* lantern glass: dark by day, lit from dusk through the night */
+const LANTERNS=[],lampOff=new T.Color(0x7f8b96);let lampNow=-1;
+function lanternMat(src){const m=src.clone();m.name='lantern_glass';LANTERNS.push({m,c:m.color.clone(),e:m.emissiveIntensity});lampNow=-1;return m}
+function lanternTick(dt){const to=S.moodN==='night'||S.moodN==='mist6'||S.moodN==='dusk'?1:0;if(lampNow===to)return;
+  lampNow=lampNow<0?to:to>lampNow?Math.min(to,lampNow+dt*1.5):Math.max(to,lampNow-dt*1.5);
+  for(const l of LANTERNS){l.m.emissiveIntensity=l.e*lampNow;l.m.color.copy(lampOff).lerp(l.c,lampNow)}}
+const lampGlow=lanternMat(glow);
 const smoke=[],puffMat=new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.55,roughness:1,depthWrite:false});
 function arch(w,h,d){const sh=new T.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h-w/2);sh.absarc(0,h-w/2,w/2,0,Math.PI,false);sh.closePath();
   return new T.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelSize:.015,bevelThickness:.015,bevelSegments:2,curveSegments:20})}
@@ -568,7 +575,7 @@ function house(x,z,roof){for(let i=-1;i<=1;i++)for(let j=0;j<=1;j++)solid[z+j][x
   for(const dx of[-.09,.09])part(g,'box',0x7a4425,dx,.42,D/2+.095,.016,.7,.012);
   part(g,'ball',0xffc83d,.15,.45,D/2+.12,.07,.07,.07);
   part(g,'box',0xb3afa8,0,.05,D/2+.2,.78,.1,.3);
-  part(g,'box',0x2c3440,.46,.98,D/2+.09,.05,.04,.16);const lan=mesh(g,G.box,glow,.46,.87,D/2+.15);lan.scale.set(.11,.15,.11);part(g,'cone',0x2c3440,.46,.99,D/2+.15,.19,.09,.19);
+  part(g,'box',0x2c3440,.46,.98,D/2+.09,.05,.04,.16);const lan=mesh(g,G.box,lampGlow,.46,.87,D/2+.15);lan.scale.set(.11,.15,.11);part(g,'cone',0x2c3440,.46,.99,D/2+.15,.19,.09,.19);
   for(const sx of[-.83,.83])windowAt(g,sx,.72,D/2+.02,roof);
   /* brick chimney */
   const br=[];for(let r=0;r<9;r++)for(let i=0;i<2;i++)for(let j=0;j<2;j++)br.push([.64+i*.17+(r%2)*.02,1.55+r*.12,-.5+j*.15,.16,.11,.14,0,0,0,gr()<.5?0xb5533f:0xc56a50]);
@@ -660,6 +667,7 @@ terrain(GX-14,GX+48,-14,34,(c,x,z)=>{const lx=x-GX;c.copy(P.g1).lerp(P.g2,smooth
 forest(GX-12,GX+48,-12,34,(x,z)=>(x>GX+3.2&&x<GX+35&&z>1.8&&z<27)||(Math.abs(x-GX-17)<2.2&&z>25),['pine','pine2','oakB']);
 for(let z=3;z<=10;z++)for(let x=GX+4;x<=GX+34;x++)solid[z][x]=true;
 const tealGlow=new T.MeshStandardMaterial({color:0xbff6ff,emissive:0x2fb8c9,emissiveIntensity:.9,roughness:.2});
+const lampTeal=lanternMat(tealGlow);
 const flowerC=[0xff86ad,0xffd23d,0xb99cff,0xffffff,0xef5b4c];
 function upper(x0,x1,z0,z1){UPPER.push([GX+x0,GX+x1,z0,z1])}
 /* the rock shelf: a raised hill with a winding, natural edge. Grass and soil are painted per-vertex so the top reads as one living meadow, and the cliff shows dark topsoil, packed earth and rock */
@@ -700,7 +708,7 @@ const segD=(x,z,a)=>{const dx=a[2]-a[0],dz=a[3]-a[1],t=Math.max(0,Math.min(1,((x
 function rockStair(x0,x1){const g=group(GX,0),n=9,cs=[0x9a9286,0x8a8276,0xa49c8e];for(let i=0;i<n;i++){const z=14.6-(i+.5)*(3.2/n),h=GHT*(i+1)/n;part(g,'box',0x6e5238,(x0+x1)/2,h/2-.03,z,x1-x0,h-.06,3.2/n+.02);
     const sl=part(g,'box',cs[i%3],(x0+x1)/2+Math.sin(i*2.1)*.06,h-.03,z,x1-x0-.12-(i%2)*.1,.08,3.2/n-.04);sl.rotation.y=Math.sin(i*1.3)*.04}
   for(const x of[x0-.3,x1+.3])for(let k=0;k<4;k++){const z=14.2-k*.95,hh=GHT*(1-(z-11.4)/3.2)+.25;const r=part(g,'lo',[0x7a6a58,0x857563,0x6c5e4e][k%3],x,hh/2,z,.62,hh,.9);r.rotation.y=k*.7;part(g,'ball',0x5e9a44,x,hh+.03,z,.4,.14,.45)}
-  part(g,'cyl',0x2c3440,x0-.3,GHT+.9,11.3,.08,1.4,.08);const l=mesh(g,G.box,tealGlow,x0-.3,GHT+1.55,11.3);l.scale.set(.18,.24,.18)}
+  part(g,'cyl',0x2c3440,x0-.3,GHT+.9,11.3,.08,1.4,.08);const l=mesh(g,G.box,lampTeal,x0-.3,GHT+1.55,11.3);l.scale.set(.18,.24,.18)}
 rockStair(11,12.8);rockStair(26,27.8);
 /* townhouses: grey stone with pale corner quoins, teal shutters, flower boxes, timber balcony, steep slate roof with a dormer */
 function townhouse(cx,cz,roof,y=0,sign){if(y)upper(cx-1.5,cx+1.5,cz-.4,cz+1.4);else for(let i=-1;i<=1;i++)for(let j=0;j<=1;j++)solid[Math.round(cz)+j][Math.round(GX+cx+i)]=true;
@@ -716,7 +724,7 @@ function townhouse(cx,cz,roof,y=0,sign){if(y)upper(cx-1.5,cx+1.5,cz-.4,cz+1.4);e
     for(const s of[-1,1])part(g,'box',0x2f8a9a,sx+s*.32,2.08,D/2+.05,.2,.54,.04);part(g,'box',0x7d5034,sx,1.78,D/2+.13,.52,.12,.18);for(let k=0;k<4;k++)part(g,'ball',flowerC[k],sx-.18+k*.12,1.88,D/2+.16,.1,.1,.1)}
   for(const sx of[-.95,.95]){const w=mesh(g,G.box,glow,sx,.85,D/2+.02);w.scale.set(.36,.42,.04);part(g,'box',0x2c3440,sx,.85,D/2+.04,.42,.05,.03)}
   mesh(g,arch(.62,1.05,.06),0x3a3f50,0,.24,D/2);mesh(g,arch(.5,.95,.06),0x5a3a22,0,.24,D/2+.03);part(g,'ball',0xffc83d,.16,.65,D/2+.1,.06,.06,.06);part(g,'box',0xb3afa8,0,.06,D/2+.25,.9,.12,.4);
-  part(g,'box',0x2c3440,.48,1.05,D/2+.1,.05,.05,.2);const l=mesh(g,G.box,tealGlow,.48,.9,D/2+.2);l.scale.set(.14,.2,.14);
+  part(g,'box',0x2c3440,.48,1.05,D/2+.1,.05,.05,.2);const l=mesh(g,G.box,lampTeal,.48,.9,D/2+.2);l.scale.set(.14,.2,.14);
   part(g,'box',0x8a8e93,W2/2-.35,H2+1.3,-.3,.4,1.0,.4);part(g,'cyl',0xb5533f,W2/2-.35,H2+1.88,-.3,.14,.18,.14);
   if(sign)sign(g,D);return g}
 function hut(cx,cz,y){upper(cx-1.4,cx+1.4,cz-.6,cz+.6);const g=group(GX+cx,cz,y);part(g,'box',0x8a8e93,0,.55,0,2.6,1.1,1.0);
@@ -731,7 +739,7 @@ hut(7,5,GHT);hut(10.6,5,GHT);townhouse(22.8,4,0x4a5466,GHT);
   part(g,'box',0x8a8e93,1.6,3.6,-.4,1.0,3.0,1.0);part(g,'cone',0x2c3a48,1.6,5.6,-.4,1.3,1.0,1.3);const lt=mesh(g,G.box,tealGlow,1.6,4.6,.12);lt.scale.set(.5,.6,.04);
   mesh(g,arch(1.2,1.9,.08),0x3a3f50,0,.0,1.4);mesh(g,arch(1.0,1.8,.08),0x4a3020,0,.0,1.44);for(const[y,r]of[[.6,.3],[1.1,-.25],[1.5,.15]]){const p=part(g,'box',0x8a6a40,0,y,1.52,1.3,.14,.06);p.rotation.z=r}
   for(const sx of[-1.7,1.7]){const w=mesh(g,G.box,glow,sx,1.9,1.41);w.scale.set(.4,.6,.04);part(g,'box',0x2f8a9a,sx,1.9,1.43,.5,.08,.03)}
-  for(const sx of[-2.1,2.1]){part(g,'cyl',0x2c3440,sx,.9,1.6,.08,1.8,.08);const l=mesh(g,G.box,tealGlow,sx,1.9,1.6);l.scale.set(.2,.26,.2)}
+  for(const sx of[-2.1,2.1]){part(g,'cyl',0x2c3440,sx,.9,1.6,.08,1.8,.08);const l=mesh(g,G.box,lampTeal,sx,1.9,1.6);l.scale.set(.2,.26,.2)}
   part(g,'box',0xfff1d2,0,2.55,1.42,1.8,.3,.04);for(let k=-1;k<=1;k++)part(g,'box',0x2fa7b8,k*.5,2.55,1.45,.1,.18,.02)}
 {upper(27,32.4,3.2,9.2);const g=group(GX+29.7,6.2,GHT);part(g,'box',0x7d8186,-2.6,.25,0,.3,.5,5.6);part(g,'box',0x7d8186,2.6,.25,0,.3,.5,5.6);part(g,'box',0x7d8186,0,.25,-2.8,5.2,.5,.3);part(g,'box',0x7d8186,1.6,.25,2.8,2.0,.5,.3);
   for(let r=0;r<3;r++)for(let k=0;k<3;k++){part(g,'box',[0xb3afa8,0x9f9a90][(r+k)%2],-1.4+k*1.4,.35,-1.6+r*1.5,.5,.7,.16);part(g,'ball',flowerC[(r+k)%5],-1.4+k*1.4,.06,-1.3+r*1.5,.14,.08,.14)}
@@ -743,7 +751,7 @@ hut(7,5,GHT);hut(10.6,5,GHT);townhouse(22.8,4,0x4a5466,GHT);
   part(g,'ball',0xc9c3b5,0,2.05,0,.36,.4,.36);part(g,'box',0xc9c3b5,.32,1.55,.12,.1,.7,.1);const flame=mesh(g,G.ball,tealGlow,.32,2.0,.12);flame.scale.set(.14,.2,.14);part(g,'box',0xfff1d2,0,.7,.46,.6,.18,.02);
   for(let i=0;i<10;i++){const a=i*.63;part(g,'ball',flowerC[i%5],Math.cos(a)*1.05,.52,Math.sin(a)*1.05,.18,.16,.18)}}
 {const g=group(GX,0);for(const[x,z,r]of[[13.6,19.8,0],[20.4,19.8,0],[13.6,23.2,Math.PI],[20.4,23.2,Math.PI]]){const b=new T.Group();b.position.set(x,0,z);b.rotation.y=r;g.add(b);part(b,'box',0x8a5a36,0,.38,0,1.3,.08,.42);part(b,'box',0x8a5a36,0,.66,-.2,1.3,.4,.06);for(const s of[-.55,.55])part(b,'box',0x3a3f50,s,.2,0,.08,.4,.4)}
-  for(const[x,z]of[[3.9+.6,14],[33.4,14],[15.2,25],[18.8,25],[9,14.2],[25,14.2]]){part(g,'cyl',0x2c3440,x,1.1,z,.1,2.2,.1);part(g,'box',0x2c3440,x+.2,2.2,z,.45,.05,.05);const l=mesh(g,G.box,tealGlow,x+.38,2.0,z);l.scale.set(.18,.26,.18);part(g,'cone',0x2c3440,x+.38,2.2,z,.3,.14,.3)}
+  for(const[x,z]of[[3.9+.6,14],[33.4,14],[15.2,25],[18.8,25],[9,14.2],[25,14.2]]){part(g,'cyl',0x2c3440,x,1.1,z,.1,2.2,.1);part(g,'box',0x2c3440,x+.2,2.2,z,.45,.05,.05);const l=mesh(g,G.box,lampTeal,x+.38,2.0,z);l.scale.set(.18,.26,.18);part(g,'cone',0x2c3440,x+.38,2.2,z,.3,.14,.3)}
   for(const[x,z]of[[5,16.4],[33,16.4],[5,25.6],[33,25.6]]){part(g,'box',0x7d8186,x,.3,z,1.0,.6,.6);for(let k=0;k<4;k++)part(g,'ball',flowerC[k],x-.33+k*.22,.68,z,.2,.2,.2)}
   part(g,'box',0x8a5a36,22.6,.55,24.4,1.6,.3,.9);for(const s of[-.6,.6])part(g,'cyl',0x5a3a22,22.6+s,.3,24.9,.6,.08,.6).rotation.x=Math.PI/2;for(let k=0;k<5;k++)part(g,'ball',[0xef5b4c,0xffd23d,0x8ad06a][k%3],22.1+k*.25,.82,24.3,.22,.2,.22);
   for(let i=0;i<4;i++){const s=part(g,'box',i%2?0xfff1d2:0x2fa7b8,22.6,1.45,24.0+i*.25,1.8,.05,.25);s.rotation.x=.25}part(g,'cyl',0x6b4430,21.8,.95,23.7,.06,1.3,.06);part(g,'cyl',0x6b4430,23.4,.95,23.7,.06,1.3,.06);
@@ -771,7 +779,7 @@ for(const[x,z]of[[22,24],[23,24],[11,19],[12,19],[27,19]])solid[z][GX+x]=true;
   many(scene,G.box,posts.concat(rails))}
 /* gateways over the only way up (and back down) */
 function gate(x,z){const g=group(x,z);for(const s of[-1.3,1.3]){part(g,'box',0x9f9a90,s,.15,0,.55,.3,.55);part(g,'cyl',0x7d5034,s,1.1,0,.3,1.9,.3);
-    part(g,'box',0x2c3440,s*.78,1.55,0,.05,.2,.05);const l=mesh(g,G.box,glow,s*.78,1.35,0);l.scale.set(.18,.22,.18);part(g,'cone',0x2c3440,s*.78,1.52,0,.3,.13,.3)}
+    part(g,'box',0x2c3440,s*.78,1.55,0,.05,.2,.05);const l=mesh(g,G.box,lampGlow,s*.78,1.35,0);l.scale.set(.18,.22,.18);part(g,'cone',0x2c3440,s*.78,1.52,0,.3,.13,.3)}
   part(g,'box',0x6b4430,0,2.05,0,3.2,.22,.3);part(g,'box',0x8a5a36,0,2.3,0,2.6,.16,.26);part(g,'box',0xfff0d0,0,1.82,0,.9,.28,.1);part(g,'cone',0xffc83d,0,2.55,0,.3,.36,.3);return g}
 gate(SX+3.3,19.5).rotation.y=Math.PI/2;gate(GX+17,26.9);
 
@@ -2076,6 +2084,7 @@ function frame(now){
   atk.stop=Math.max(0,atk.stop-dt);atk.shake=Math.max(0,atk.shake-dt);
   for(let i=CULLED.length;i--;)if(CULLED[i][0].instanceMatrix.version!==CULLED[i][1]){CULLED[i][0].frustumCulled=false;CULLED.splice(i,1)}
   {const k=TOY.uLampK,to=S.moodN==='night'||S.moodN==='mist6'?1:S.moodN==='dusk'?.55:0;k.value+=(to-k.value)*Math.min(1,dt*2)} /* lamps light the ground after dark */
+  lanternTick(dt);
   tickPro(dt,time);saveTick(dt);festTick(dt,time);villageTick(dt,time);woodsTick(dt,time);echoTick(dt,time);dunTick(dt,time);celTick(dt,time);floorTick(dt,time);coralTick(dt,time);fortTick(dt,time);posternTick();cinderTick(dt,time);mineTick(dt,time);volcTick(dt,time);tideTick(dt,time);scorchTick(dt,time);heldBombTick(dt,time);aimTick(dt,time);fuseTick();pipTick(dt,time);
   const run=S.playing&&!S.menu&&!travelling&&$('talk').hidden&&atk.stop<=0&&!S.cut&&!S.itemPose;S.run=run;
   if(atk.m&&(!$('talk').hidden||S.cut||S.itemPose||travelling))cancelSwing();
@@ -6895,6 +6904,18 @@ function villageTufts(root){const cells=new Map(),old=[],v=new T.Vector3();
       im.setColorAt(i,col.setRGB(.9+hash(c.z,c.x)*.25,.92+r*.14,.85))});
     im.receiveShadow=true;scene.add(im)}
   window.__tufts=(window.__tufts||0)+cells.size}
+function villageLanterns(root){let lit=null;const v=new T.Vector3(),all=[];root.traverse(o=>{if(o.isMesh&&o.material.name==='glow')all.push(o)});
+  for(const o of all){lit=lit||lanternMat(o.material);let top=o;while(top.parent&&top.parent!==root)top=top.parent;
+    if(/^(lamp|FestivalLantern)/.test(top.name)){o.material=lit;continue}
+    const g=o.geometry,p=g.attributes.position,I=g.index?Array.from(g.index.array):[...Array(p.count).keys()],up=[],seen=new Map(),at=[];
+    const find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i};
+    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);at.push(v.clone());up.push(i);const k=v.toArray().map(n=>Math.round(n*100)).join();if(seen.has(k))up[find(i)]=find(seen.get(k));else seen.set(k,i)}
+    for(let i=0;i<I.length;i+=3){up[find(I[i+1])]=find(I[i]);up[find(I[i+2])]=find(I[i])}
+    const box=new Map();for(let i=0;i<p.count;i++){const r=find(i);if(!box.has(r))box.set(r,new T.Box3());box.get(r).expandByPoint(at[i])}
+    const lamp=[],rest=[];for(let i=0;i<I.length;i+=3){const d=box.get(find(I[i])).getSize(v);(Math.min(d.x,d.y,d.z)>.08&&Math.max(d.x,d.y,d.z)<.5?lamp:rest).push(I[i],I[i+1],I[i+2])}
+    if(!lamp.length)continue;
+    const a=g.clone();a.setIndex(lamp);const m=new T.Mesh(a,lit);m.position.copy(o.position);m.quaternion.copy(o.quaternion);m.scale.copy(o.scale);m.receiveShadow=true;o.parent.add(m);m.updateMatrixWorld(true);
+    o.geometry=g.clone();o.geometry.setIndex(rest)}}
 function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.getObjectByName(n);
   root.traverse(o=>{const m=o.material;if(!m)return;o.castShadow=o.receiveShadow=true;if(done.has(m))return;done.add(m);
     for(const k of['map','emissiveMap'])if(m[k]){m[k].encoding=T.LinearEncoding;m[k].anisotropy=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy())} /* the game draws in sRGB space */
@@ -6913,6 +6934,7 @@ function villageInstall(gltf){const root=gltf.scene,done=new Set(),get=n=>root.g
   if(get('CellarHatch')){hatch.clear();take('CellarHatch',hatch,zero)}
   const bell=get('BellTower_Bell');if(bell){const g=new T.Group();bell.getWorldPosition(g.position);scene.add(g);take('BellTower_Bell',g,zero);BELL.g=g}
   root.updateMatrixWorld(true);
+  villageLanterns(root);
   villageTufts(root);
   const by=new Map();root.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
   for(const[mt,list]of by){const g=villageMerge(list);for(const piece of mt.transparent?[g]:villageChunks(g)){const mesh_=new T.Mesh(piece,mt);mesh_.castShadow=!mt.transparent&&!/ground|forest/i.test(mt.name);mesh_.receiveShadow=true;mesh_.matrixAutoUpdate=false;scene.add(mesh_)}}
@@ -6954,6 +6976,7 @@ function woodsInstall(gltf){const root=gltf.scene,done=new Set();
         'vec2 ww=vUv+vec2(sin(uWW*1.3+vUv.y*23.0)*.006,sin(uWW*1.7+vUv.x*41.0)*.012);diffuseColor*=texture2D(map,clamp(ww,0.0,1.0));')};m.customProgramCacheKey=()=>'wwwater'}
     m.color.convertLinearToSRGB();if(m.emissive)m.emissive.convertLinearToSRGB();m.metalness=Math.min(m.metalness||0,.35);
     if(/^g_(root|mid|tip|sun)/.test(m.name))m.name='blade_'+m.name;m.needsUpdate=true});
+  {const swap=new Map();root.traverse(o=>{const m=o.material;if(m&&/^glow(\.|$)/.test(m.name)){if(!swap.has(m))swap.set(m,lanternMat(m));o.material=swap.get(m)}})}
   for(const o of[...root.children])if(/^ResetStone/.test(o.name))root.remove(o);
   root.position.set(104,0,62);root.updateMatrixWorld(true);
   const all=re=>root.children.filter(o=>re.test(o.name)),v=new T.Vector3(),
