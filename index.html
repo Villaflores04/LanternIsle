@@ -126,14 +126,14 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   <div id="stick"><div id="knob"></div></div>
   <button class="act" id="atk">Swing</button>
   <button class="act" id="jmp">Jump</button>
-  <button class="act" id="grd" hidden>Guard</button>
+  <button class="act" id="grd" hidden>Shield</button>
   <div id="talk" hidden><canvas id="face" width="96" height="96"></canvas><div id="tb"><b id="who"></b><span id="t1"></span><span id="t2"></span><small id="hint">Space or tap to continue</small><div id="choice" hidden><button id="cy">Buy</button><button id="cn">Not now</button></div></div></div>
   <div class="bar" id="barT"></div><div class="bar" id="barB"></div><button id="skip" hidden>Skip scene</button><div id="bossbar" hidden><i id="bossfill"></i></div><div id="bossname" hidden></div>
   <div id="echoV" hidden></div><div id="echobar" hidden><i id="echofill"></i></div><div id="banner" aria-live="polite"></div><div id="saved" aria-live="polite">Saved</div><div id="fade"></div>
   <div class="screen" id="screen">
     <h1 id="st">Lantern Isle</h1>
     <p id="sp">A witch has taken Mira, and black mist is rolling in from the sea. You have no sword, no shield, and one night of courage.</p>
-    <p>Move with WASD or arrows. Space swings your sword and talks. Tap three times for a spin attack. Shift or K jumps. Hold L to guard once you have a shield. On a phone, use the on-screen controls.</p>
+    <p>Move with WASD or arrows. Space swings your sword and talks. Tap three times for a spin attack. Shift or K jumps. Hold L to raise your shield once you have one. On a phone, use the on-screen controls.</p>
     <div class="row" id="fsrow">
       <button class="fs" id="fsP"><i class="ico tall" aria-hidden="true"></i>Full screen portrait</button>
       <button class="fs" id="fsL"><i class="ico wide" aria-hidden="true"></i>Full screen landscape</button>
@@ -3010,8 +3010,8 @@ async function training(c){
     await moveTo(G_,21.6,21.9,3);await wait(.6);
     await moveTo(G_,hero.position.x+1.5,hero.position.z+.2,3);look(G_,hero.position.x,hero.position.z);look(HP,G_.g.position.x,G_.g.position.z);
     S.shield=true;shieldG.visible=true;$('grd').hidden=false;itemGet('shield','Garrick’s Shield');
-    await say('You received a wooden shield! Hold Guard (L, or the Guard button) to raise it. Face an attacker and it will turn the blow.');
-    S.blocks=0;S.goalText='Training: hold Guard and block Garrick’s attack (0/3)';hud();
+    await say('You received a wooden shield! Hold Shield (L, or the Shield button) to raise it. Face an attacker and it will turn the blow.');
+    S.blocks=0;S.goalText='Training: hold Shield and block Garrick’s attack (0/3)';hud();
     await say('Garrick [angry]: Now I swing at you. Raise it BEFORE I strike. Do not flinch!');
     while(S.blocks<3&&!S.skipTrain){
       let dx=G_.g.position.x-hero.position.x,dz=G_.g.position.z-hero.position.z;const dd=Math.hypot(dx,dz)||1;
@@ -3022,7 +3022,7 @@ async function training(c){
       G_.rig.arms[1].rotation.x=-.2;sfx('slash0',.6);
       const ok=S.guard>.6;
       if(ok){S.blocks++;sfx('clang',.8);spark(hero.position.x+dx*.5,hero.position.z+dz*.5,0xffe9a6);atk.shake=.1;S.goalText='Training: block Garrick’s attack ('+S.blocks+'/3)';hud();if(S.blocks<3)banner('Blocked!')}
-      else{sfx('hit',.5);atk.shake=.08;for(let i=0;i<4;i++)slide(hero.position,-dx/dd*.15,-dz/dd*.15,.28);banner('Too slow! Hold Guard first')}
+      else{sfx('hit',.5);atk.shake=.08;for(let i=0;i<4;i++)slide(hero.position,-dx/dd*.15,-dz/dd*.15,.28);banner('Too slow! Hold Shield first')}
       await wait(.5);G_.rig.arms[1].rotation.x=0}}
   if(!S.shield){S.shield=true;shieldG.visible=true;$('grd').hidden=false}
   S.skipTrain=false;$('skip').hidden=true;
@@ -3150,20 +3150,6 @@ const safeSpot=new T.Vector3();let beamCells=[],pzHint=false,pzHint2=false,pzHin
 const heroCell=()=>[Math.floor(hero.position.x-DX),Math.floor(hero.position.z)];
 const onRune=()=>{const[x,z]=heroCell();return PZ_ROOMS.find(r=>!S[r.id]&&r.rune[0]===x&&r.rune[1]===z)};
 const faceDir=()=>{const x=Math.sin(S.face),z=Math.cos(S.face);return Math.abs(x)>Math.abs(z)?(x>0?0:2):(z>0?1:3)};
-/* some mistakes leave no way back to a room's lever: can Pip still walk or leap there from where he stands? */
-function leverReach(R){const lit=(x,z)=>beamCells.some(c=>!c.aimed&&c.x===x&&c.z===z),floor=(x,z)=>gm[z]&&gm[z][x]==='.'&&!lit(x,z),
-    q=[heroCell()],seen=new Set([q[0].join()]);
-  for(const[x,z]of q){if(x===R.lever[0]&&z===R.lever[1])return true;
-    for(const[dx,dz]of BDIR){let nx=x+dx,nz=z+dz;if(!floor(nx,nz)){if(!(lit(nx,nz)||gm[nz]&&gm[nz][nx]==='='))continue;nx+=dx;nz+=dz;if(!floor(nx,nz))continue}
-      const k=nx+','+nz;if(!seen.has(k)){seen.add(k);q.push([nx,nz])}}}
-  return false}
-let stuckT=0,stuckAsked='';
-function stuckTick(dt){const[x,z]=heroCell(),R=PZ_ROOMS.find(r=>!S[r.id]&&x>=r.box[0]&&x<r.box[1]&&z>=r.box[2]&&z<r.box[3]);
-  if(!R||R3.roll||S.leap||S.jump>0||S.cut||!$('talk').hidden||leverReach(R)){stuckT=0;return}
-  const state=R.id+x+','+z+R.statues.map(t=>t.d)+JSON.stringify(R3.s);stuckT+=dt;
-  if(stuckT<4||state===stuckAsked)return;stuckT=0;stuckAsked=state;
-  ask('Flicker','We’re boxed in, and the lever is out of reach. Shall I set this room back the way it was?','Reset it','Not yet').then(y=>{if(!y||S.dun!==1||S[R.id])return;
-    stuckAsked='';puzzleReset(R);hero.position.set(DX+R.lever[0]+.5,0,R.lever[1]+.5);safeSpot.copy(hero.position);S.leap=null})}
 /* follows one beam until something solid, or the edge of its room */
 function beamTrace(R,from,d){const cells=[],[dx,dz]=BDIR[d];let x=from[0],z=from[1];
   for(;;){x+=dx;z+=dz;if(x<R.box[0]||x>=R.box[1]||z<R.box[2]||z>=R.box[3]||'#SFLC'.includes(gm[z][x]))break;cells.push([x,z])}
@@ -3187,7 +3173,6 @@ function puzzleTick(dt,time){
     if(R.hold>.5){S[R.id]=true;S.dirty=true;R.hold=0;const cx=DX+R.crystal[0]+.5,cz=R.crystal[1]+.5;jingle();sfx('portal',.6);flash('#fff3c4');burst(cx,cz,0x7dffc0,26);if(R.id==='rr1')burst(DX+19,13.9,0xffd66b,24);else{const g=R.id==='rr2'?gateR2:gateC;burst(g.position.x,g.position.z,0x7dffc0,24);sfx('door',.8)}if(R.id==='rr3')S.r3logs=R3.s;banner('The crystal wakes!');hud()}}
   for(let i=n;i<beams.length;i++)beams[i].visible=false;
   beamMat.opacity=.5+.12*Math.sin(time*11);barrier.visible=!S.rr1&&!S.doorD;barrier.material.opacity=.34+.1*Math.sin(time*5);
-  stuckTick(dt);
   /* rooms 2 and 3 open their gates */
   gm[9][14]=S.rr2?'.':'D';for(const[g,open]of[[gateR2,S.rr2],[gateC,S.rr3]])g.position.y+=((open?-1.9:0)-g.position.y)*Math.min(1,dt*3);
   if(R3.roll){logTick(dt,[R3]);if(!R3.roll&&S.rr3){S.r3logs=R3.s;S.dirty=true}}
@@ -3250,7 +3235,7 @@ const openDoor=(d,cells)=>{cells.forEach(([x,z])=>gm[z][x]='.');tween(.9,k=>{d.p
 const WCHEST=(()=>{const x=OX+19,z=6,g=group(x,z);g.scale.setScalar(1.25);part(g,'box',0x9a5b2d,0,.28,0,.8,.5,.6);part(g,'box',0x6b3f2a,0,.05,0,.86,.1,.66);const lid=new T.Group();lid.position.set(0,.55,-.3);g.add(lid);part(lid,'box',0xb97335,0,.08,.3,.84,.22,.64);part(g,'box',0xffc83d,0,.36,.31,.16,.2,.05);dressChest(g,lid);solid[z][x]=true;return{g,lid,x,z}})();
 async function openShieldChest(){S.shield=true;S.wch=true;S.eqB='shield';S.grdL=null;S.dirty=true;shieldG.visible=true;$('grd').hidden=false;S.cut=true;sfx('door',.6);
   await tween(.5,k=>{WCHEST.lid.rotation.x=-1.9*k});S.cut=false;itemGet('shield','Garrick’s Shield');hud();
-  say('You found a wooden shield! Hold Guard (L, or the Guard button) to raise it. Face an attacker and it will turn the blow.')}
+  say('You found a wooden shield! Hold Shield (L, or the Shield button) to raise it. Face an attacker and it will turn the blow.')}
 
 /* ---------- the ruins' gate in Whisperwood ---------- */
 const seal=new T.Group();scene.add(seal); /* holds the model's RuinSeal */
@@ -3337,7 +3322,7 @@ async function bossDefeated(){const b=boss,v=b.v,p=v.g.position;b.st='dead';clea
   await say('Pip [angry]: Beneath the village. All this time, right under our feet.','Pip [calm]: Hold on, Mira. I’m coming.');
   await act2Start()}
 
-function dunGoal(){return boss.st==='dead'?'':boss.started?'Defeat Captain Vorn.':!S.key1?'Defeat the guardians of the first chamber and open the chest.':!S.rr1?'Turn the statue with your sword, then stand on the gold rune and hold Guard to aim its beam into the crystal.':!S.doorD?(S.keys>0?'Use the small key on the iron door in the hall (stand close and press Swing).':''):!S.bossKey?!S.rr2?'Solve the light puzzle in the north chamber. Face a crack or a beam and Jump to clear it.':!S.rr3?'Go west to the flooded hall. Roll logs into the water, then wake its crystal.':'Open the chest in the flooded hall.':!S.doorB?'Open the boss door on the east side of the hall.':'Enter the boss chamber.'}
+function dunGoal(){return boss.st==='dead'?'':boss.started?'Defeat Captain Vorn.':!S.key1?'Defeat the guardians of the first chamber and open the chest.':!S.rr1?'Turn the statue with your sword, then stand on the gold rune and hold Shield to aim its beam into the crystal.':!S.doorD?(S.keys>0?'Use the small key on the iron door in the hall (stand close and press Swing).':''):!S.bossKey?!S.rr2?'Solve the light puzzle in the north chamber. Face a crack or a beam and Jump to clear it.':!S.rr3?'Go west to the flooded hall. Roll logs into the water, then wake its crystal.':'Open the chest in the flooded hall.':!S.doorB?'Open the boss door on the east side of the hall.':'Enter the boss chamber.'}
 function dunAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[DX+c.gx+.5,c.gz+.5];
   if(!c1.open&&near(...cp(c1))){if(aliveIn(2,12,14,23)){say('The chest will not budge. The guardians of this chamber still stand.');return true}
     c1.open=true;gm[c1.gz][c1.gx]='C';tween(.5,k=>{c1.lid.rotation.x=-1.9*k});S.keys++;S.key1=true;jingle();hud();say('You found a Small Key!');return true}
@@ -4030,7 +4015,7 @@ async function ceremony(F){const{mira,garrick:G_,marn,dov,pell,jug}=F;
   playTheme(null);await say('Grell [smirk]: Oi, festival boy! Want the girl back? Get through Grell first!','Pip [angry]: Then move!');
   uiCut(false);S.cut=false;camTo(null);S.hp=S.maxhp;hud();
   const g={a:gr,hp:6,max:6,st:'idle',t:1.4,inv:0};S.grell=g;bossShow('Grell of the Hollow Hand');$('bossfill').style.width='100%';banner('Grell of the Hollow Hand');playTheme('train');
-  S.goalText='Beat Grell! Guard when he raises his club, then strike.';hud();
+  S.goalText='Beat Grell! Raise your shield when he lifts his club, then strike.';hud();
   await until(()=>g.st==='down'||S.skip);S.grell=null;bossHide();S.goalText='';hud();
   S.cut=true;uiCut(true);playTheme('dread');camTo(17.2,21.8,true);
   await say('Grell [shock]: The festival brat can actually swing?!','Veyra [calm]: Enough, Grell. Get up.');
