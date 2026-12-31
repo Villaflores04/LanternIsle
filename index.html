@@ -626,19 +626,20 @@ const lampRibs=new T.MeshStandardMaterial({color:0xc4d8e6,emissive:0x000000,roug
   for(const s of[-1,1]){add(new T.CylinderGeometry(.62,.62,.07,32),brass,0,s*.505,0);ring(.62,.02,brass,s*.47)}
   add(new T.CylinderGeometry(.3,.4,.12,16),brass,0,-.6,0);add(new T.ConeGeometry(.42,.2,32),brass,0,.64,0)}
 const lampHalo=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
-  g.addColorStop(0,'rgba(255,252,230,1)');g.addColorStop(.18,'rgba(255,224,140,.6)');g.addColorStop(.5,'rgba(255,184,80,.18)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,128,128);
-  const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false}));s.userData.keep=1;s.visible=false;lamp.add(s);return s})();
+  g.addColorStop(0,'rgba(255,252,230,1)');g.addColorStop(.16,'rgba(255,240,180,.85)');g.addColorStop(.45,'rgba(255,214,110,.34)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,128,128);
+  const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,depthTest:false,fog:false}));s.userData.keep=1;s.visible=false;s.renderOrder=10;lamp.add(s);return s})();
 const lampBeams=new T.Group();lampBeams.visible=false;lampBeams.userData.keep=1;lamp.add(lampBeams);
-{const u={a:{value:.5}},m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
-    vertexShader:'varying float t;varying vec3 n,e;void main(){t=position.x/15.0;vec4 p=modelViewMatrix*vec4(position,1.0);n=normalize(normalMatrix*normal);e=-p.xyz;gl_Position=projectionMatrix*p;}',
-    fragmentShader:'uniform float a;varying float t;varying vec3 n,e;void main(){float soft=pow(abs(dot(normalize(n),normalize(e))),2.0);float f=a*soft*pow(1.0-clamp(t,0.0,1.0),1.6)*smoothstep(0.0,.14,t);gl_FragColor=vec4(vec3(1.0,.87,.55)*f,1.0);}'});
-  const geo=new T.CylinderGeometry(1.5,.22,15,28,8,true);geo.rotateZ(-Math.PI/2);geo.translate(7.5,0,0);
+{const u={a:{value:.5}},m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:'varying float t;varying vec3 n,e;void main(){t=position.x/26.0;vec4 p=modelViewMatrix*vec4(position,1.0);n=normalize(normalMatrix*normal);e=-p.xyz;gl_Position=projectionMatrix*p;}',
+    fragmentShader:'uniform float a;varying float t;varying vec3 n,e;void main(){float soft=pow(abs(dot(normalize(n),normalize(e))),2.0);float f=a*soft*pow(1.0-clamp(t,0.0,1.0),1.6)*smoothstep(0.0,.14,t);gl_FragColor=vec4(1.0,.93,.68,f);}'});
+  const geo=new T.CylinderGeometry(2.8,.34,26,28,10,true);geo.rotateZ(-Math.PI/2);geo.translate(13,0,0);
   for(let i=0;i<2;i++){const b=new T.Mesh(geo,m);b.rotation.y=i*Math.PI;b.userData.keep=1;b.frustumCulled=false;lampBeams.add(b)}
   lampBeams.userData.u=u}
 /* follows the lamp: lit or dark is whatever the game has set on the glass. Beams only in the story camera, so they never sweep over play */
-function lensTick(dt,time){const on=lamp.material.emissive.r>0,k=S.moodN==='night'?1:S.moodN==='dusk'?.8:.5;
+function lensTick(dt,time){const on=lamp.material.emissive.r>0,k=S.moodN==='night'?1:S.moodN==='dusk'?.9:.8;
   lampHeart.material.color.setHex(on?0xfffbe0:0x9fb4c4);lampRibs.emissive.setHex(on?0xc98a20:0);lampRibs.color.setHex(on?0xfff0b0:0xc4d8e6);lampHalo.visible=on;lampBeams.visible=on&&!!S.filming;if(!on)return;
-  lampHalo.scale.setScalar((2.6+1.6*k)*(1+.05*Math.sin(time*3.3)));lampHalo.material.opacity=.45+.45*k;lampBeams.userData.u.a.value=.38*k;lampBeams.rotation.y+=dt*.8}
+  lampHalo.scale.setScalar((4+3*k)*(1+.05*Math.sin(time*3.3)));lampHalo.material.opacity=(.55+.45*k)*Math.min(1,Math.max(.3,(Math.hypot(cam.position.x-LH.x,cam.position.y-6.4,cam.position.z-LH.z)-4)/16)); /* gentler up close */lampBeams.userData.u.a.value=.62*k;lampBeams.rotation.y+=dt*.8;
+  lampHalo.updateMatrix();lampBeams.updateMatrix() /* the lighthouse is frozen for speed: these two still change */}
 const sockets=[];for(const[x,z]of[[-1.02,.46],[-.77,.8],[-.42,1.04],[0,1.12],[.42,1.04],[.77,.8],[1.02,.46]]){const m=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshStandardMaterial({color:0x2a3a4a,emissive:0x000000,roughness:.4}));m.position.set(x,3.41,z+.02);m.scale.setScalar(.14);m.userData.keep=1;lh.add(m);sockets.push(m)}
 function lightSockets(n){sockets.forEach((m,i)=>{const on=i<n;m.material.emissive.setHex(on?0xffb030:0);m.material.color.setHex(on?0xffd98a:0x2a3a4a)})}
 const lampLight=new T.PointLight(0xffd65a,0,18);lampLight.position.set(LH.x,6.4,LH.z);scene.add(lampLight);
@@ -3953,10 +3954,10 @@ function filmEnd(cut){film.on=false;if(cut){film.k=0;vista.visible=false;S.filmi
 /* the first sight of the island: in from the sea, past the lighthouse, over the roofs to Pip's door */
 async function openingFlight(){S.cut=true;uiCut(true);mood('dawn');S.room=false;room.visible=false;
   const fly=shot([[30,7,66, 17,4,41.5],[37,9,47, 17,4.5,40],[25,10,34, 15,1,23],[13,6,30, 10,1,21.6],[9.7,3.4,27, 9.7,1.2,21]],11);
-  camAt.set(17,0,41.5);fade(0);banner('Lantern Isle');await Promise.race([fly,until(()=>S.skip)]);
-  if(!S.skip){fade(1);await wait(.7)}filmEnd(true);S.skip=false}
+  camAt.set(17,0,41.5);lighthouseGlow(true);fade(0);banner('Lantern Isle');await Promise.race([fly,until(()=>S.skip)]);
+  if(!S.skip){fade(1);await wait(.7)}filmEnd(true);lighthouseGlow(!!S.lit);S.skip=false}
 
-function lighthouseGlow(on){lamp.material.color.set(on?0xfff2a8:0x7d93a8);lamp.material.emissive.set(on?0xffc83d:0);lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=on?2.2:0}
+function lighthouseGlow(on){lamp.material.color.set(on?0xfff2a8:0x7d93a8);lamp.material.emissive.set(on?0xffc83d:0);lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=on?3.2:0}
 async function shatterLens(){const top=new T.Vector3(LH.x,6.4,LH.z),defs=[[0x7dff8a,[16.5,8,-12]],[0x5fd0ff,[22,6,44]],[0xffffff,[44,10,-8]],[0xff6a3a,[-14,10,-6]]];
   const ms=defs.map(([c])=>{const m=new T.Mesh(new T.OctahedronGeometry(.35,0),basic(c));m.position.copy(top);scene.add(m);return m});lighthouseGlow(false);
   await tween(1.9,k=>{ms.forEach((m,i)=>{const e=defs[i][1];m.position.set(top.x+(e[0]-top.x)*k,top.y+(e[1]-top.y)*k+Math.sin(k*Math.PI)*4,top.z+(e[2]-top.z)*k);m.rotation.set(k*9,k*7,0)})});
