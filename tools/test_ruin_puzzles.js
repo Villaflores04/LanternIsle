@@ -6,7 +6,8 @@ const L = new Function(cut('/* LOG-PUZZLE-LOGIC:start', 'LOG-PUZZLE-LOGIC:end */
 const GW = 40, GH = 26;
 const base = new Function('GW', 'GH', cut('const gm=Array.from', "gm[3][7]='C';") + 'return gm')(GW, GH);
 const ROOMS = new Function(cut('const PZ_ROOMS=', 'solvedD:[3]}];') + 'return PZ_ROOMS')();
-const R3 = L.logParse(new Function('return ' + cut("['#.#E.B.'", "'...#...']"))());
+const R3 = L.logParse(new Function('return ' + cut("['#.#....'", "'...#...']"))());
+const NOJUMP = process.argv.includes('--nojump');
 const D = [[1, 0], [0, 1], [-1, 0], [0, -1]], START = { rr1: [18, 21], rr2: [18, 12], rr3: [9, 11] };
 let bad = 0;
 for (const R of ROOMS) {
@@ -42,8 +43,9 @@ for (const R of ROOMS) {
     D.forEach(([dx, dz], d) => {
       const ax = q.x + dx, az = q.z + dz, bx = ax + dx, bz = az + dz;
       if (floor(ax, az)) go({ x: ax, z: az });
-      if ((lit.has(ax + ',' + az) || g[az][ax] === '=') && floor(bx, bz)) go({ x: bx, z: bz }, 'jump ' + 'ESWN'[d]);
-      R.statues.forEach((t, n) => { if (!q.done && t.c[0] === ax && t.c[1] === az) go({ d: q.d.map((v, m) => m === n ? (v + 1) % 4 : v) }, 'turn statue ' + (n + 1)); });
+      if (!(NOJUMP && logsOn) && (lit.has(ax + ',' + az) || g[az][ax] === '=') && floor(bx, bz)) go({ x: bx, z: bz }, 'jump ' + 'ESWN'[d]);
+      R.statues.forEach((t, n) => { const nd = q.d.map((v, m) => m === n ? (v + 1) % 4 : v), hurts = logsOn && trace(g, t.c, nd[n]).cells.includes(q.x + ',' + q.z); // Room 3: Pip never has to stand in the beam
+        if (!q.done && !hurts && t.c[0] === ax && t.c[1] === az) go({ d: q.d.map((v, m) => m === n ? (v + 1) % 4 : v) }, 'turn statue ' + (n + 1)); });
       if (logsOn && g[az][ax] === 'L') {
         const at = (q.z - 4) * R3.w + q.x - 3, n = q.logs.logs.findIndex(l => l.cells.includes(L.logStep(R3, at, dx, dz)));
         const r = n >= 0 && L.logRoll(R3, q.logs, n, dx, dz, at);
