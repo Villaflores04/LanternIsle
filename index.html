@@ -3598,7 +3598,10 @@ function cellarInstall(gltf){const root=gltf.scene,done=new Map(),an=Math.min(GP
     else v=celShade(new T.MeshLambertMaterial({map:tex(m.map),color:m.map?0xffffff:m.color,emissive:m.emissive,side:T.DoubleSide}),.03);
     done.set(m,v);return v};
   const junk=root.getObjectByName('Cube');if(junk)junk.parent.remove(junk); /* Blender's default cube came along in the export */
+  root.traverse(o=>{if(o.isMesh&&o.material.name==='SC_Rune'){const g=o.geometry,p=g.attributes.position,ix=g.index;if(ix){const keep=[];
+        for(let i=0;i<ix.count;i+=3){const a=ix.getX(i);if(!(p.getX(a)>36&&p.getZ(a)>25.5&&p.getZ(a)<26.8))keep.push(a,ix.getX(i+1),ix.getX(i+2))}g.setIndex(keep)}}});
   root.traverse(o=>{if(o.isMesh){o.material=flat(o.material);o.castShadow=o.receiveShadow=false}});
+  {const slab=new T.Mesh(new T.PlaneGeometry(4.5,2.4),celShade(new T.MeshBasicMaterial({color:0x0a1028,fog:false,toneMapped:false}),.02));slab.position.set(39.5,1.45,26.42);root.add(slab)} /* the picture is painted into the wall's texture too: cover it */
   /* stairs and rafts start sunk until the puzzles raise them */
   for(const[n,d]of[['Stair_1',3],['Stair_2',3],['Stair_3',3],['Raft_EW',2.4],['Raft_WN',2.4]]){const o=root.getObjectByName(n);if(o){o.userData.up=o.position.y;o.position.y-=d}}
   const door=root.getObjectByName('Web_Door');if(door){const m=celShade(new T.MeshBasicMaterial({color:0xc4c9d6,transparent:true,side:T.DoubleSide,fog:false}),.06);door.traverse(o=>{if(o.isMesh)o.material=m});celWeb={o:door,m}}
@@ -3647,6 +3650,29 @@ function shadeTurn(i){if(shRoom.busy>0||S.sealShadow)return;shRoom.busy=.75;for(
   const list=LINK[i].map(k=>[celRoot&&celRoot.getObjectByName('Statue_'+(k+1)),(shRoom.turns[k]-1)*-Math.PI/2]);
   tween(.6,t=>{for(const[o,a]of list)if(o)o.rotation.y=a-Math.PI/2*ease(t)});shRoom.due=true}
 function shadeTick(dt){if(shRoom.busy>0&&(shRoom.busy-=dt)<=0&&shRoom.due){shRoom.due=false;shadeDraw();shadeCheck()}}
+/* Star Room: walk the star path tile by tile. The only picture of it is on the balcony, mirrored left to right */
+const STARS=[[3,6],[3,5],[4,5],[5,5],[5,4],[5,3],[4,3],[3,3],[2,3],[2,2],[2,1],[1,1],[1,0]];
+const star={i:0,at:'',area:false,lit:[],board:null,mat:null};
+function starLight(c,r,on){const o=celRoot&&celRoot.getObjectByName('StarTile_'+c+'_'+r);if(!o)return;
+  o.traverse(m=>{if(!m.isMesh)return;if(!m.userData.plain)m.userData.plain=m.material;
+    if(on&&!star.mat)star.mat=celShade(new T.MeshBasicMaterial({color:0x8fe8ff,fog:false,toneMapped:false}),.6);m.material=on?star.mat:m.userData.plain})}
+function starClear(){for(const[c,r]of STARS)starLight(c,r,false);star.i=0}
+if(NEWCEL){const map=shadeTex(x=>{x.fillStyle='#1b2440';x.fillRect(0,0,384,448);x.strokeStyle='#7fe3ff';x.lineWidth=6;x.strokeRect(4,4,376,440);
+    const P=([c,r])=>[36+(6-c)*52,40+r*52]; /* left for right, as in a glass */
+    x.strokeStyle='#33406a';x.lineWidth=2;for(let c=0;c<7;c++)for(let r=0;r<7;r++){const[px,py]=P([c,r]);x.strokeRect(px-24,py-24,48,48)}
+    x.strokeStyle='#ffd27a';x.lineWidth=10;x.lineJoin='round';x.beginPath();STARS.forEach((t,i)=>{const[px,py]=P(t);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+    let[px,py]=P(STARS[0]);x.fillStyle='#55ff9a';x.beginPath();x.arc(px,py,15,0,7);x.fill();[px,py]=P(STARS[12]);x.fillStyle='#fff';x.font='44px Georgia';x.textAlign='center';x.textBaseline='middle';x.fillText('\u2605',px,py);
+    x.fillStyle='#cfe9ff';x.font='italic 22px Georgia';x.fillText('Read the stars in a glass, left for right.',192,420)},384,448);
+  const b=new T.Mesh(new T.PlaneGeometry(3,3.5),new T.MeshBasicMaterial({map,fog:false,toneMapped:false}));b.position.set(CX+42.3,3.1,28.3);b.rotation.x=-.85;b.visible=false;celN.add(b);star.board=b}
+function starTick(){const lx=hero.position.x-CX,z=hero.position.z;
+  if(star.board)star.board.visible=S.fy>.85&&lx>42.6&&z>25.8&&z<34;
+  if(S.sealStar){if(star.i<13&&celRoot){for(const[c,r]of STARS)starLight(c,r,true);star.i=13}return}
+  if(S.cut||S.jump>0||S.fy>.1||lx<36||lx>=43||z<27||z>=34){star.at='';return}
+  const c=Math.floor(lx-36),r=Math.floor(z-27);if(Math.abs(lx-36.5-c)>.33||Math.abs(z-27.5-r)>.33)return; /* only a foot well inside a tile counts */
+  const key=c+','+r;if(key===star.at)return;star.at=key;
+  if(STARS.slice(0,star.i).some(t=>t[0]===c&&t[1]===r))return;
+  if(STARS[star.i][0]===c&&STARS[star.i][1]===r){starLight(c,r,true);star.i++;sfx('hit',.35,0,1+star.i*.08);if(star.i===13)winSeal('sealStar','Seal of Stars')}
+  else{const had=star.i;starClear();star.at='';hero.position.set(CX+39.5,0,34.5);S.face=Math.PI;flash('#6fdcff');sfx('portal',.5,0,.7);if(had)banner('The stars go dark')}}
 /* each solved room gives a seal, and each seal raises the next section of the stair, whichever order they're won in */
 const seals=()=>(S.sealFlood?1:0)+(S.sealShadow?1:0)+(S.sealStar?1:0);
 async function winSeal(key,name){S[key]=true;S.cut=true;jingle();banner(name);hud();camTo(CX+23.5,22);await wait(.9);sfx('boom',.5);atk.shake=.25;await wait(1.6);camTo(null);S.cut=false}
@@ -3782,6 +3808,7 @@ async function wardDefeated(){const b=ward,v=b.v,p=v.g.position;b.st='dead';if(b
 function elenSlab(){say('A slab of weathered stone, names scratched in a long column. The last one is fresher than the rest.','Elen, Keeper of the Light. “The light keeps those the sea cannot.”','Pip [sad]: Mira\u2019s mother. So this is where Garrick laid her.','Flicker [sad]: Elen... I know that name. Why do I know that name?')}
 function celGoal(){if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
   if(NEWCEL&&shRoom.area&&!S.sealShadow)return 'Shadow Room · Send Flicker to a lamp, then turn the statues until their shadows match the wall.';
+  if(NEWCEL&&star.area&&!S.sealStar)return 'Star Room · Walk the star path in order. A wrong star sends you back. Look from the balcony.';
   if(NEWCEL&&seals())return 'Seals won: '+seals()+' of 3.';
   return NEWCEL?'The reworked cellar (preview): explore the new rooms. Puzzles come in the next steps.':ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
@@ -3808,9 +3835,10 @@ function celTick(dt,time){
   if(S.dun!==2)return;
   if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
     lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
-    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);floodTick(dt);stairTick(dt);shadeTick(dt);
+    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);floodTick(dt);stairTick(dt);shadeTick(dt);if(idle)starTick();
     {const lx=hero.position.x-CX,inF=lx<13&&hero.position.z>12;if(inF!==flood.area){flood.area=inF;hud()}
       const inS=lx>33&&hero.position.z>12&&hero.position.z<24;if(inS!==shRoom.area){shRoom.area=inS;hud()}
+      const inT=lx>33&&hero.position.z>25.5;if(inT!==star.area){star.area=inT;hud()}
       if(idle&&!S.sealFlood&&inB(lx,hero.position.z,5,8,27,30))winSeal('sealFlood','Seal of the Flood');}if(S.webBurnt&&gc[12][22]==='#')celOpenWeb();
     if(idle&&hero.position.z>34.3&&Math.abs(hero.position.x-(CX+23))<3.6)exitCel();return}
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.6)+Math.sin(time*9)*.08;
