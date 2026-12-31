@@ -6,7 +6,7 @@ const L = new Function(cut('/* LOG-PUZZLE-LOGIC:start', 'LOG-PUZZLE-LOGIC:end */
 const GW = 40, GH = 26;
 const base = new Function('GW', 'GH', cut('const gm=Array.from', "gm[3][7]='C';") + 'return gm')(GW, GH);
 const ROOMS = new Function(cut('const PZ_ROOMS=', 'solvedD:[3]}];') + 'return PZ_ROOMS')();
-const R3 = L.logParse(new Function('return ' + cut("['#.#....'", "'...#...']"))());
+const R3 = L.logParse(new Function('return ' + s.match(/const R3=\(\(\)=>\{const p=logParse\((\[[^\]]*\])/)[1])());
 const NOJUMP = process.argv.includes('--nojump');
 const D = [[1, 0], [0, 1], [-1, 0], [0, -1]], START = { rr1: [18, 21], rr2: [18, 12], rr3: [9, 11] };
 let bad = 0;
