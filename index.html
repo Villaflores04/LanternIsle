@@ -3167,7 +3167,7 @@ function dunMap(){return S.dun===6?[twq,TWX]:S.dun===5?[mq,MX]:S.dun===4?[fq,FX]
 function arrowBlocked(x,z){if(S.inside||S.room)return blocked(x,z,.05);
   if(S.dun){const[M,OO]=dunMap(),gx=Math.floor(x-OO),gz=Math.floor(z),c=M[gz]&&M[gz][gx];return c===undefined||!(c==='.'||c==='~'||c==='d'||c==='p')}
   const gx=Math.floor(x),gz=Math.floor(z);if(gz<0||gz>=H||gx<0||gx>=W)return true;if(!land[gz][gx])return false;if(x>=SH-10&&SHL.has(Math.round(shM(x)-SH)+','+Math.round(z)))return false;return blocked(x,z,.05)}
-function dunBlocked(x,z,r){if(S.dun===5&&mDyn(x,z,r))return true;if(S.dun===6&&twDyn(x,z,r))return true;const M=S.dun===6?twq:S.dun===5?mq:S.dun===4?fq:S.dun===3?gk:S.dun===2?gc:gm,OO=S.dun===6?TWX:S.dun===5?MX:S.dun===4?FX:S.dun===3?CK:S.dun===2?CX:DX,q=r*.7;for(const[i,j]of[[0,0],[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]]){const gx=Math.floor(x+i-OO),gz=Math.floor(z+j);if(gx<0||gz<0||gx>=M[0].length||gz>=M.length||M[gz][gx]!=='.')return true}return false}
+function dunBlocked(x,z,r){if(NEWCEL&&S.dun===2&&celBlk(x,z,r))return true;if(S.dun===5&&mDyn(x,z,r))return true;if(S.dun===6&&twDyn(x,z,r))return true;const M=S.dun===6?twq:S.dun===5?mq:S.dun===4?fq:S.dun===3?gk:S.dun===2?gc:gm,OO=S.dun===6?TWX:S.dun===5?MX:S.dun===4?FX:S.dun===3?CK:S.dun===2?CX:DX,q=r*.7;for(const[i,j]of[[0,0],[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]]){const gx=Math.floor(x+i-OO),gz=Math.floor(z+j);if(gx<0||gz<0||gx>=M[0].length||gz>=M.length||M[gz][gx]!=='.')return true}return false}
 const flames=[];
 function flame(x,y,z,s=1){const m=new T.Mesh(G.ball,basic(0xffb347));m.position.set(x,y,z);m.scale.set(.16*s,.28*s,.16*s);dun.add(m);flames.push({m,s,o:Math.random()*6});return m}
 const crypt=new T.Group();dun.add(crypt);
@@ -3519,6 +3519,9 @@ function dunTick(dt,time){
 const CX=700,CW=46,CHH=36;
 MOODS.cellar=[0x6f8fd0,.1,0x4a6a9a,0x10121a,.38,0x020308];
 S.lantern=false;S.sconce=0;
+/* the reworked cellar is built in steps: play it with ?newcellar (add &torch for the wide light) until it can be finished */
+const NEWCEL=/[?&]newcellar\b/.test(location.search),celN=new T.Group();celN.visible=false;scene.add(celN);
+const celDark={pip:{value:new T.Vector2()},r:{value:4}},celProps=[];
 const cel=new T.Group();cel.visible=false;scene.add(cel);
 const gc=Array.from({length:CHH},()=>Array(CW).fill('#')),cfl=[];
 const ccarve=(x0,x1,z0,z1)=>{for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++)gc[z][x]='.';cfl.push([x0,x1,z0,z1])};
@@ -3556,10 +3559,39 @@ const doorN=cDoor(CX+32.5,23,Math.PI/2,0x7fe3ff),doorK=cDoor(CX+39,16.5,0,0xef5b
 const sconces=[];
 for(const x of[9.5,18,26.5]){const g=new T.Group();g.position.set(CX+x,0,19.4);cel.add(g);part(g,'cyl',0x2a3040,0,.5,0,.2,1.0,.2);part(g,'cyl',0x3a4258,0,1.05,0,.5,.14,.5);const f=cflame(CX+x,1.35,19.4,1.5,0x9fefff);f.visible=false;sconces.push({x:CX+x,z:19.4,f,lit:false})}
 if(globalBake)globalBake(cel);
+if(NEWCEL){for(const row of gc)row.fill('#');
+  /* x0,x1,z0,z1: entry, its passage, the hall around the pit, west passage, flood landing E, east passage, shadow room, star passage, star room */
+  for(const r of[[19,27,28,35],[22,24,26,28],[15,31,14,16],[15,31,24,26],[15,18,16,24],[28,31,16,24],[13,15,19,21],[10,13,16,23],[31,33,19,21],[33,45,12,24],[29,31,26,31],[31,33,29,31],[33,45,26,35]])
+    for(let z=r[2];z<r[3];z++)for(let x=r[0];x<r[1];x++)gc[z][x]='.';
+  /* braziers, pillars, statues, wheel A and Elen's slab: x, z, radius */
+  celProps.push([15.75,17.8,.45],[30.2,17.8,.45],[15.7,14.7,.5],[30.3,14.7,.5],[15.7,25.2,.5],[30.3,25.2,.5],[37,15,.6],[41,15,.6],[39,19,.6],[33.5,12.8,.55],[44.2,12.8,.55],[44.2,23.2,.55],[12.2,17.35,.35],[16.6,15.25,.45],[17.4,15.25,.45])}
+/* floor height: the star room's balcony and the little stair up to it */
+const celH=(x,z)=>x>=43&&x<=45&&z>=26&&z<34?Math.min(1,34-z):0;
+function celBlk(x,z,r){const lx=x-CX;if(Math.abs(celH(lx,z)-celH(hero.position.x-CX,hero.position.z))>.6)return true;return celProps.some(p=>Math.hypot(lx-p[0],z-p[1])<p[2]+r*.8)}
+/* darkness: everything in the new model fades to black away from Pip. min is what stays visible, so flames and carved clues still glow */
+function celShade(m,min){const u={value:min};m.onBeforeCompile=sh=>{sh.uniforms.uPip=celDark.pip;sh.uniforms.uR=celDark.r;sh.uniforms.uMin=u;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCel;').replace('#include <project_vertex>','#include <project_vertex>\nvCel=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCel;uniform vec2 uPip;uniform float uR,uMin;').replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(uMin,1.0,1.0-smoothstep(uR*.45,uR,distance(vCel.xz,uPip)));')};
+  m.customProgramCacheKey=()=>'celdark';return m}
+function cellarInstall(gltf){const root=gltf.scene,done=new Map(),an=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());
+  const tex=t=>{if(t){t.encoding=T.LinearEncoding;t.anisotropy=an;t.needsUpdate=true}return t};
+  const flat=m=>{let v=done.get(m);if(v)return v;const n=m.name,glow=c=>new T.MeshBasicMaterial({color:c,fog:false,toneMapped:false,side:T.DoubleSide});
+    if(/^SC_Baked/i.test(n))v=celShade(new T.MeshBasicMaterial({map:tex(m.map||m.emissiveMap),side:T.DoubleSide,fog:false,toneMapped:false}),.02);
+    else if(n==='SC_Fire')v=celShade(glow(0xffb347),.4);
+    else if(n==='SC_Rune')v=celShade(glow(0x6fdcff),.45);
+    else if(n==='SC_Water')v=celShade(new T.MeshBasicMaterial({color:0x14454f,transparent:true,opacity:.75,depthWrite:false}),.05);
+    else v=celShade(new T.MeshLambertMaterial({map:tex(m.map),color:m.map?0xffffff:m.color,emissive:m.emissive,side:T.DoubleSide}),.03);
+    done.set(m,v);return v};
+  const junk=root.getObjectByName('Cube');if(junk)junk.parent.remove(junk); /* Blender's default cube came along in the export */
+  root.traverse(o=>{if(o.isMesh){o.material=flat(o.material);o.castShadow=o.receiveShadow=false}});
+  /* stairs and rafts start sunk until the puzzles raise them */
+  for(const[n,d]of[['Stair_1',3],['Stair_2',3],['Stair_3',3],['Raft_EW',2.4],['Raft_WN',2.4]]){const o=root.getObjectByName(n);if(o){o.userData.up=o.position.y;o.position.y-=d}}
+  root.position.set(CX,0,0);celN.add(root);root.updateMatrixWorld(true)}
+if(NEWCEL&&T.GLTFLoader)loadGLB('models/sunken_cellar.glb',g=>{try{cellarInstall(g)}catch(e){console.warn('models/sunken_cellar.glb not used:',e)}});
 const celEn=[];
 function cEnemy(gx,gz,type){enemy(CX+gx+.5,gz+.5,type);const e=enemies[enemies.length-1];if(globalBake)globalBake(e.g);celEn.push(e);return e}
-[[12,23,'crab'],[24,23,'crab'],[8,21,'blob'],[18,25,'blob'],[28,21,'blob'],[14,20,'blob']].forEach(a=>cEnemy(a[0],a[1],a[2]));
-[[36,22,'crab'],[41,20,'crab'],[37,26,'blob'],[43,24,'blob']].forEach(a=>cEnemy(a[0],a[1],a[2]));
+if(!NEWCEL)[[12,23,'crab'],[24,23,'crab'],[8,21,'blob'],[18,25,'blob'],[28,21,'blob'],[14,20,'blob']].forEach(a=>cEnemy(a[0],a[1],a[2]));
+if(!NEWCEL)[[36,22,'crab'],[41,20,'crab'],[37,26,'blob'],[43,24,'blob']].forEach(a=>cEnemy(a[0],a[1],a[2]));
 const cAlive=(x0,x1,z0,z1)=>celEn.some(e=>!e.dead&&e.home[0]-CX>=x0&&e.home[0]-CX<x1&&e.home[1]>=z0&&e.home[1]<z1);
 const cOpen=(d,cells)=>{cells.forEach(([x,z])=>gc[z][x]='.');tween(.9,k=>{d.position.y=-2.5*ease(k)});sfx('door',.8)};
 /* hero lantern, hung at the belt */
@@ -3626,7 +3658,7 @@ async function act2Start(){
   hatch.visible=true;S.act2=true;uiCut(false);S.cut=false;camTo(null);S.goalText='';hud();banner('The hatch is open');
   moveTo(G_,22.8,22.4,1).then(()=>{});S.garrickA2=G_}
 async function enterCel(){S.cut=true;fade(1);await wait(.5);
-  S.dun=2;cel.visible=true;mood('cellar');hero.position.set(CX+21.5,0,33.3);S.face=Math.PI;camAt.set(CX+21.5,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
+  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){S.lantern=true;lanternG.visible=true;lampLight.distance=13}}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
 async function exitCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=0;cel.visible=false;mood('grey');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(19.5,0,21.7);S.face=0;camAt.copy(hero.position);playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
 async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CX+37.5,7,true);
@@ -3663,8 +3695,11 @@ async function wardDefeated(){const b=ward,v=b.v,p=v.g.position;b.st='dead';if(b
   await say('Pip [angry]: Forgive me, she said. Not “I’m sorry.” Forgive me.','Pip [calm]: The Hollow Hand Fortress. I’ll find it.');
   uiCut(false);
   endAct('Act II complete','The Lantern lit the dark, the Drowned Keeper fell, and Veyra has taken Mira to the Hollow Hand Fortress. Her last word was an apology. Next: the Brine Tunnels, the Tide Hook, and the road to the Fortress.','Continue',act3Start)}
-function celGoal(){return ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
+function elenSlab(){say('A slab of weathered stone, names scratched in a long column. The last one is fresher than the rest.','Elen, Keeper of the Light. “The light keeps those the sea cannot.”','Pip [sad]: Mira\u2019s mother. So this is where Garrick laid her.','Flicker [sad]: Elen... I know that name. Why do I know that name?')}
+function celGoal(){return NEWCEL?'The reworked cellar (preview): explore the new rooms. Puzzles come in the next steps.':ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
+  if(NEWCEL){if(near(CX+17,15.3,1.8)){elenSlab();return true}
+    if(near(CX+23,14,1.6)){say('Thick web. A blade only sticks to it.');return true}return false}
   if(!k1.open&&near(CX+k1.gx+.5,k1.gz+.5)){k1.open=true;tween(.5,k=>{k1.lid.rotation.x=-1.9*k});S.lantern=true;lanternG.visible=true;lampLight.distance=13;itemGet('lantern','Lantern');hud();say('You found the Lantern! Its warm light pushes the dark back, and it can wake the old sconces. Stand beside one and press Swing.');return true}
   for(const s of sconces){if(s.lit||!near(s.x,s.z,1.6))continue;
     if(!S.lantern){say('Cold iron, long unlit. You would need a flame.');return true}
@@ -3673,13 +3708,18 @@ function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>
   if(!S.celDoorN&&near(CX+32.5,23,2.4)){say('A rune-carved door. Three sconces in the hall mirror its glyphs.');return true}
   if(!k2.open&&near(CX+k2.gx+.5,k2.gz+.5)){if(cAlive(33,45,17,28)){say('The chest will not budge. Something in this vault still watches over it.');return true}
     k2.open=true;tween(.5,k=>{k2.lid.rotation.x=-1.9*k});S.bossKeyC=true;jingle();hud();say('You found the Boss Key!');return true}
-  if(near(CX+34.5,20.4,1.6)){say('A slab of weathered stone, names scratched in a long column. The last one is fresher than the rest.','Elen, Keeper of the Light. “The light keeps those the sea cannot.”','Pip [sad]: Mira\u2019s mother. So this is where Garrick laid her.','Flicker [sad]: Elen... I know that name. Why do I know that name?');return true}
+  if(near(CX+34.5,20.4,1.6)){elenSlab();return true}
   if(!S.celDoorK&&near(CX+39,17.2,2.4)){if(S.bossKeyC){S.celDoorK=true;cOpen(doorK,[[38,16],[39,16]]);hud();say('The great door swings open.')}else say('A huge door marked with a drowned crown. It needs the Boss Key.');return true}
   return false}
 function celTick(dt,time){
   const idle=S.playing&&!S.cut&&!S.room&&$('talk').hidden;
   hatch.visible=!!S.act2;
+  celN.visible=NEWCEL&&S.dun===2;
   if(S.dun!==2)return;
+  if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
+    lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
+    if(S.lantern)lgl.scale.setScalar(.1+Math.sin(time*7)*.01);
+    if(idle&&hero.position.z>34.3&&Math.abs(hero.position.x-(CX+23))<3.6)exitCel();return}
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.6)+Math.sin(time*9)*.08;
   for(const f of cflames){if(!f.m.visible)continue;f.m.scale.set(.16*f.s*(1+.12*Math.sin(time*13+f.o)),.28*f.s*(1+.28*Math.sin(time*11+f.o*2)),.16*f.s)}
   if(S.lantern)lgl.scale.setScalar(.1+Math.sin(time*7)*.01);
@@ -3754,6 +3794,7 @@ for(const s of[-.1,.1]){const b=mesh(heartP,G.ball,0xef5b4c,s,.06,0);b.scale.set
  const ring=mesh(heartP,new T.TorusGeometry(.3,.02,6,24),0xffd98a,0,0,0);ring.rotation.x=Math.PI/2;ring.userData.keep=1}
 heartP.userData.got=false;
 function floorTick(dt,time){
+  if(NEWCEL&&S.dun===2){S.floor=0;S.onStair=false;FADE.value=0;S.fy+=(celH(hero.position.x-CX,hero.position.z)-S.fy)*Math.min(1,dt*14);S.camY+=(S.fy-S.camY)*(1-Math.pow(.01,dt));if(!(S.jump>0))hero.position.y=S.fy;return}
   if(S.room||S.dun||S.inside){S.floor=0;S.fy=0;S.onStair=false;FADE.value=0;S.camY+=(0-S.camY)*.2;return}
   const px=hero.position.x,pz=hero.position.z,s=stairAt(px,pz);S.onStair=!!s;
   if(s){const t=stT(s,px,pz);S.fy=s.h0+(s.h1-s.h0)*t;if(S.floor===0&&t>.93)S.floor=1;else if(S.floor===1&&t<.07)S.floor=0}
@@ -4516,7 +4557,7 @@ function resetControls(){S.cut=false;S.menu=false;S.skip=false;S.hookBusy=false;
   if(D.choice)endChoice(false);closeTalk();uiCut(false);camTo(null);$('bag').hidden=true;$('bagBack').hidden=true;$('menu').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.z=0;stick.id=null;$('knob').style.transform='';S.atkL=null}
 function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[c.g.position.x,c.g.position.z],shut=c=>!c.open&&c.g.visible!==false;
   if(S.dun===1){if(shut(c1)&&near(...cp(c1)))return 'Open';if(shut(c2)&&near(...cp(c2)))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
-  if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
+  if(S.dun===2&&NEWCEL){if(near(CX+17,15.3))return 'Read';if(near(CX+23,14))return 'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
@@ -7810,9 +7851,9 @@ function restoreWorld(d){const w=d.world||{};
   if(w.k1){k1.open=true;k1.lid.rotation.x=-1.9}
   if(S.lantern){lanternG.visible=true}
   (w.sconces||[]).forEach((lit,i)=>{if(lit&&sconces[i]){sconces[i].lit=true;sconces[i].f.visible=true}});
-  if(S.celDoorN){gc[22][32]=gc[23][32]='.';doorN.position.y=-2.5}
+  if(S.celDoorN&&!NEWCEL){gc[22][32]=gc[23][32]='.';doorN.position.y=-2.5}
   if(w.k2){k2.open=true;k2.lid.rotation.x=-1.9}
-  if(S.celDoorK){gc[16][38]=gc[16][39]='.';doorK.position.y=-2.5}
+  if(S.celDoorK&&!NEWCEL){gc[16][38]=gc[16][39]='.';doorK.position.y=-2.5}
   if(S.cellDone){ward.st='dead';ward.started=true;ward.v.g.visible=false}
   /* the shore and the Brine Tunnels */
   S.webOn=false;webG.visible=false; /* older saves still remember the web */
