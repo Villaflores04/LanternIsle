@@ -1897,7 +1897,7 @@ function sfx(name,volume=.5,delay=0,rate=1){if(muted||!bus||!buffers[name])retur
 const S={eqA:'sword',eqB:'shield',fy:0,floor:0,camY:0,pieces:0,hp:5,shells:0,motes:0,playing:false,won:false,face:Math.PI,swing:0,jump:0,inv:0,said:false,guard:0,goalText:''};
 function hud(){S.dirty=true;$('hp').textContent='♥'.repeat(Math.max(0,S.hp))+'♡'.repeat(Math.max(0,S.maxhp-Math.max(0,S.hp)));
   lightSockets(sealCount());
-  $('inv').textContent=S.dun===6?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.twK?' · Lamp Key':'')):S.dun===5?('Motes '+S.motes+(S.gaunt?' · Ember Gauntlets':'')+(S.mKey?' · Magma Key':'')):S.dun===4?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.bow?' · Keeper’s Bow':'')):S.dun===3?('Tide Hook '+(S.hook?'ready':'not found')+' · Motes '+S.motes+(S.bossKeyK?' · Boss Key':'')):S.dun===2?(S.lantern?'Lantern · ':'')+'Motes '+S.motes+(S.bossKeyC?' · Boss Key':''):S.dun?'Keys '+S.keys+(S.bossKey?' · Boss Key':'')+' · Motes '+S.motes:'Shards '+(S.shards||0)+'/4 · Motes '+S.motes;
+  $('inv').textContent=S.dun===6?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.twK?' · Lamp Key':'')):S.dun===5?('Motes '+S.motes+(S.gaunt?' · Ember Gauntlets':'')+(S.mKey?' · Magma Key':'')):S.dun===4?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.bow?' · Keeper’s Bow':'')):S.dun===3?('Tide Hook '+(S.hook?'ready':'not found')+' · Motes '+S.motes+(S.bossKeyK?' · Boss Key':'')):S.dun===2?(S.lantern?(NEWCEL?'Lamp Torch':'Lantern')+' · ':'')+'Motes '+S.motes+(S.bossKeyC?' · Boss Key':''):S.dun?'Keys '+S.keys+(S.bossKey?' · Boss Key':'')+' · Motes '+S.motes:'Shards '+(S.shards||0)+'/4 · Motes '+S.motes;
   if(S.potion&&!S.dun)$('inv').textContent+=' · Potion';
   $('goal').textContent=S.dun===6?twGoal():S.dun===5?mineGoal():S.dun===4?fortGoal():S.dun===3?coralGoal():S.dun===2?celGoal():S.dun?dunGoal():S.goalText?S.goalText:overworldGoal()}
 function overworldGoal(){const x=hero.position.x,shore=x>=SX-14,woods=x>60&&x<150;
@@ -3518,7 +3518,7 @@ function dunTick(dt,time){
 /* ================= ACT 2: the Sunken Cellar, the Lantern, the Drowned Keeper ================= */
 const CX=700,CW=46,CHH=36;
 MOODS.cellar=[0x6f8fd0,.1,0x4a6a9a,0x10121a,.38,0x020308];
-S.lantern=false;S.sconce=0;
+S.lantern=false;S.sconce=0;S.webBurnt=false;
 /* the reworked cellar is built in steps: play it with ?newcellar (add &torch for the wide light) until it can be finished */
 const NEWCEL=/[?&]newcellar\b/.test(location.search),celN=new T.Group();celN.visible=false;scene.add(celN);
 const celDark={pip:{value:new T.Vector2()},r:{value:4}},celProps=[];
@@ -3561,8 +3561,10 @@ for(const x of[9.5,18,26.5]){const g=new T.Group();g.position.set(CX+x,0,19.4);c
 if(globalBake)globalBake(cel);
 if(NEWCEL){for(const row of gc)row.fill('#');
   /* x0,x1,z0,z1: entry, its passage, the hall around the pit, west passage, flood landing E, east passage, shadow room, star passage, star room */
-  for(const r of[[19,27,28,35],[22,24,26,28],[15,31,14,16],[15,31,24,26],[15,18,16,24],[28,31,16,24],[13,15,19,21],[10,13,16,23],[31,33,19,21],[33,45,12,24],[29,31,26,31],[31,33,29,31],[33,45,26,35]])
+  for(const r of[[19,27,28,35],[22,24,26,28],[15,31,14,16],[15,31,24,26],[15,18,16,24],[28,31,16,24],[13,15,19,21],[10,13,16,23],[31,33,19,21],[33,45,12,24],[29,31,26,31],[31,33,29,31],[33,45,26,35],[14,34,1,12]])
     for(let z=r[2];z<r[3];z++)for(let x=r[0];x<r[1];x++)gc[z][x]='.';
+  for(const r of[[14,18,1,5],[30,34,1,5],[21,27,1,3]])for(let z=r[2];z<r[3];z++)for(let x=r[0];x<r[1];x++)gc[z][x]='#'; /* web ledges */
+  celProps.push([15.5,6.5,.4],[30.5,6.5,.4],[19,10.5,.4],[27,10.5,.4],[17.5,8,.5],[28.5,8,.5],[15,9,.6],[31,9.5,.6]);
   /* braziers, pillars, statues, wheel A and Elen's slab: x, z, radius */
   celProps.push([15.75,17.8,.45],[30.2,17.8,.45],[15.7,14.7,.5],[30.3,14.7,.5],[15.7,25.2,.5],[30.3,25.2,.5],[37,15,.6],[41,15,.6],[39,19,.6],[33.5,12.8,.55],[44.2,12.8,.55],[44.2,23.2,.55],[12.2,17.35,.35],[16.6,15.25,.45],[17.4,15.25,.45])}
 /* floor height: the star room's balcony and the little stair up to it */
@@ -3586,7 +3588,29 @@ function cellarInstall(gltf){const root=gltf.scene,done=new Map(),an=Math.min(GP
   root.traverse(o=>{if(o.isMesh){o.material=flat(o.material);o.castShadow=o.receiveShadow=false}});
   /* stairs and rafts start sunk until the puzzles raise them */
   for(const[n,d]of[['Stair_1',3],['Stair_2',3],['Stair_3',3],['Raft_EW',2.4],['Raft_WN',2.4]]){const o=root.getObjectByName(n);if(o){o.userData.up=o.position.y;o.position.y-=d}}
+  const door=root.getObjectByName('Web_Door');if(door){const m=celShade(new T.MeshBasicMaterial({color:0xc4c9d6,transparent:true,side:T.DoubleSide,fog:false}),.06);door.traverse(o=>{if(o.isMesh)o.material=m});celWeb={o:door,m}}
   root.position.set(CX,0,0);celN.add(root);root.updateMatrixWorld(true)}
+let celWeb=null,torch=null;
+function celOpenWeb(){for(let z=12;z<14;z++)gc[z][22]=gc[z][23]='.';if(celWeb)celWeb.o.visible=false}
+async function burnWeb(){S.cut=true;S.face=Math.PI;camTo(CX+23,13.2);useStart('lantern',1.6);if(torch)torch.play('BurnWeb');sfx('portal',.6,0,.6);
+  if(celWeb){const c=new T.Color(0xc4c9d6),hot=new T.Color(0xff8a20);let last=0;
+    await tween(1.6,k=>{celWeb.m.color.copy(c).lerp(hot,Math.min(1,k*2.2));celWeb.m.opacity=1-Math.max(0,(k-.45)/.55);celWeb.o.scale.y=1-.7*Math.max(0,(k-.45)/.55);
+      if(k-last>.09){last=k;burst(CX+22.3+Math.random()*1.4,13.6,Math.random()<.5?0xffb347:0xff5a1f,5)}})}
+  S.webBurnt=true;celOpenWeb();banner('The web burns away');camTo(null);S.cut=false;hud()}
+/* the Lamp Torch: it takes over the lantern's place in Pip's left hand */
+function torchInstall(g){const root=g.scene,flame=(c,o)=>new T.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o>=1,fog:false,toneMapped:false,skinning:true});
+  const looks={LT_FlameOuter:flame(0xff6a14,.7),LT_FlameMid:flame(0xffa326,.85),LT_FlameCore:flame(0xfff0b0,1),LT_Ember:flame(0xffc060,1)};
+  root.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.material=looks[o.material.name]||o.material}});
+  const hold=new T.Group();root.scale.setScalar(.21);hold.add(root);lanternM.clear();lanternM.add(hold);lanternM.position.set(0,0,0);lanternM.scale.setScalar(1);
+  const mixer=new T.AnimationMixer(root),act=n=>{const c=g.animations.find(a=>a.name==='Torch_'+n);return c&&mixer.clipAction(c)},idle=act('Idle');if(idle)idle.play();let once=null;
+  torch={hold,mixer,play(n){const a=act(n);if(!a)return;once=a;a.reset().setLoop(T.LoopOnce,1).play();if(idle)idle.weight=0},
+    tick(dt){mixer.update(dt);if(once&&!once.isRunning()){once.stop();once=null;if(idle)idle.weight=1}
+      /* keep it upright, leaning a little forward, whatever the wrist is doing */
+      lanternM.updateWorldMatrix(true,false);const q=lanternM.getWorldQuaternion(new T.Quaternion()).invert();hold.quaternion.copy(q.multiply(new T.Quaternion().setFromEuler(new T.Euler(.2,S.face,-.3,'YXZ'))));
+      hold.position.set(Math.cos(S.face)*.16,.04,-Math.sin(S.face)*.16).applyQuaternion(lanternM.getWorldQuaternion(new T.Quaternion()).invert())}};
+  /* and a plain one for when it rides on his back */
+  if(STOW){rig.body.remove(STOW.lantern)}const b=new T.Group();part(b,'cyl',0x3a2a1c,0,0,0,.07,.5,.07);part(b,'cyl',0x3a3f50,0,.3,0,.16,.1,.16);part(b,'ball',0xffa326,0,.4,0,.13,.18,.13);b.position.set(.2,.55,-.34);b.rotation.z=-.5;b.visible=false;rig.body.add(b);torch.stow=b;if(STOW)STOW.lantern=b}
+if(NEWCEL&&T.GLTFLoader)loadGLB('models/lamp_torch.glb',g=>{try{torchInstall(g)}catch(e){console.warn('models/lamp_torch.glb not used:',e)}});
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/sunken_cellar.glb',g=>{try{cellarInstall(g)}catch(e){console.warn('models/sunken_cellar.glb not used:',e)}});
 const celEn=[];
 function cEnemy(gx,gz,type){enemy(CX+gx+.5,gz+.5,type);const e=enemies[enemies.length-1];if(globalBake)globalBake(e.g);celEn.push(e);return e}
@@ -3658,7 +3682,7 @@ async function act2Start(){
   hatch.visible=true;S.act2=true;uiCut(false);S.cut=false;camTo(null);S.goalText='';hud();banner('The hatch is open');
   moveTo(G_,22.8,22.4,1).then(()=>{});S.garrickA2=G_}
 async function enterCel(){S.cut=true;fade(1);await wait(.5);
-  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){S.lantern=true;lanternG.visible=true;lampLight.distance=13}}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
+  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;if(S.webBurnt)celOpenWeb()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
 async function exitCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=0;cel.visible=false;mood('grey');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(19.5,0,21.7);S.face=0;camAt.copy(hero.position);playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
 async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CX+37.5,7,true);
@@ -3699,7 +3723,7 @@ function elenSlab(){say('A slab of weathered stone, names scratched in a long co
 function celGoal(){return NEWCEL?'The reworked cellar (preview): explore the new rooms. Puzzles come in the next steps.':ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
   if(NEWCEL){if(near(CX+17,15.3,1.8)){elenSlab();return true}
-    if(near(CX+23,14,1.6)){say('Thick web. A blade only sticks to it.');return true}return false}
+    if(!S.webBurnt&&near(CX+23,14,1.6)){if(S.lantern)burnWeb();else say('Thick web. A blade only sticks to it.');return true}return false}
   if(!k1.open&&near(CX+k1.gx+.5,k1.gz+.5)){k1.open=true;tween(.5,k=>{k1.lid.rotation.x=-1.9*k});S.lantern=true;lanternG.visible=true;lampLight.distance=13;itemGet('lantern','Lantern');hud();say('You found the Lantern! Its warm light pushes the dark back, and it can wake the old sconces. Stand beside one and press Swing.');return true}
   for(const s of sconces){if(s.lit||!near(s.x,s.z,1.6))continue;
     if(!S.lantern){say('Cold iron, long unlit. You would need a flame.');return true}
@@ -3718,7 +3742,7 @@ function celTick(dt,time){
   if(S.dun!==2)return;
   if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
     lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
-    if(S.lantern)lgl.scale.setScalar(.1+Math.sin(time*7)*.01);
+    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);if(S.webBurnt&&gc[12][22]==='#')celOpenWeb();
     if(idle&&hero.position.z>34.3&&Math.abs(hero.position.x-(CX+23))<3.6)exitCel();return}
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.6)+Math.sin(time*9)*.08;
   for(const f of cflames){if(!f.m.visible)continue;f.m.scale.set(.16*f.s*(1+.12*Math.sin(time*13+f.o)),.28*f.s*(1+.28*Math.sin(time*11+f.o*2)),.16*f.s)}
@@ -4557,7 +4581,7 @@ function resetControls(){S.cut=false;S.menu=false;S.skip=false;S.hookBusy=false;
   if(D.choice)endChoice(false);closeTalk();uiCut(false);camTo(null);$('bag').hidden=true;$('bagBack').hidden=true;$('menu').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.z=0;stick.id=null;$('knob').style.transform='';S.atkL=null}
 function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[c.g.position.x,c.g.position.z],shut=c=>!c.open&&c.g.visible!==false;
   if(S.dun===1){if(shut(c1)&&near(...cp(c1)))return 'Open';if(shut(c2)&&near(...cp(c2)))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
-  if(S.dun===2&&NEWCEL){if(near(CX+17,15.3))return 'Read';if(near(CX+23,14))return 'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
+  if(S.dun===2&&NEWCEL){if(near(CX+17,15.3))return 'Read';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
@@ -4581,7 +4605,7 @@ const ICON={water:'<path d="M3 9h10l2-2h3v6h-3l-2-2H9v4H6v-4H3z"/><path d="M20 8
   bombs:'<circle cx="11" cy="14" r="7"/><path d="M14.5 7.5l3-3 2 2-3 3z"/>',hook:'<path d="M11 2h2v10.5a5 5 0 1 1-8.5-3.5l1.4 1.4A3 3 0 1 0 11 12.5z"/><path d="M4 7l3.5 1.5L6 12z"/>'};
 const ITEMS={sword:{name:()=>S.ember?'Ember Sword':S.dmgMul>=2?'Tide Sword':'Sword',info:'Swing. Three quick presses make a spin attack.',has:()=>S.sword},
   shield:{name:()=>'Shield',info:'Hold to guard. Blocks hits and orbs from the front.',has:()=>S.shield},
-  lantern:{name:()=>'Lantern',info:'A burst of light: stings mist creatures, lights sconces, burns webs.',has:()=>S.lantern},
+  lantern:{name:()=>NEWCEL?'Lamp Torch':'Lantern',info:'A burst of light: stings mist creatures, lights sconces, burns webs.',has:()=>S.lantern},
   bombs:{name:()=>'Bombs '+(S.bombs||0),info:'Places a bomb in front of you. Breaks cracked rock. Mind the blast!',has:()=>S.act3},
   hook:{name:()=>'Tide Hook',info:'Fires straight ahead. Latches onto ringed posts and pulls small enemies.',has:()=>S.hook},
   water:{name:()=>'Water Gun',info:'Blasts a jet of seawater straight ahead. Cools anything hot.',has:()=>S.water},
@@ -6793,13 +6817,13 @@ function heldApply(pose,dt){const U=S.useK;if(U){U.t+=dt;if(U.t>=U.d)S.useK=null
   else if(kind==='push'){pose.r=[-.14,.6,.5];pose.l=[.14,.6,.5];busyR=busyL=true}
   const EQ=id=>(S.eqA===id||S.eqB===id),rIdle=EQ('sword')&&S.sword?'sword':EQ('water')&&S.water?'water':EQ('hook')&&S.hook?'hook':null,lIdle=EQ('lantern')&&S.lantern?'lantern':EQ('bow')&&S.bow?'bow':null;
   if(!busyR&&!m_atk()&&(rIdle==='water'||rIdle==='hook')){pose.r=[-.2,.47,.3];pose.d=[0,-.2,1]}
-  if(!busyL&&lIdle&&!(S.guard>0)){pose.l=lIdle==='bow'?[.3,.47,.16]:[.32,.42,.1];pose.ld=[0,0,1]}
+  if(!busyL&&lIdle&&!(S.guard>0)){pose.l=lIdle==='bow'?[.3,.47,.16]:torch&&lIdle==='lantern'?[.5,.66,.16]:[.32,.42,.1]; /* the torch is held out, clear of his hat */pose.ld=[0,0,1]}
   if(S.guard>0&&!busyL){pose.l=L3(pose.l,[.02,.56,.41],S.guard);pose.ld=[0,0,1]}
   return{busyR,busyL,kind,carrying,bomb,rIdle,lIdle,EQ}}
 const m_atk=()=>!!atk.m;
 function stowOf(src,x,y,z,rx,ry,rz,sc){const c=src.clone(true);c.visible=false;c.position.set(x,y,z);c.rotation.set(rx,ry,rz);c.scale.setScalar(sc);rig.body.add(c);return c}
 let STOW=null;
-function heldVis(H){if(!STOW)STOW={bow:stowOf(bowM,-.1,.62,-.36,0,Math.PI,.55,1.1),hook:stowOf(hookM,.27,.36,.04,Math.PI/2,0,0,1.1),water:stowOf(heldGun,-.2,.6,-.36,-.6,Math.PI,0,.8),lantern:stowOf(lanternM,.26,.4,.13,0,0,0,1.2)};
+function heldVis(H){if(!STOW)STOW={bow:stowOf(bowM,-.1,.62,-.36,0,Math.PI,.55,1.1),hook:stowOf(hookM,.27,.36,.04,Math.PI/2,0,0,1.1),water:stowOf(heldGun,-.2,.6,-.36,-.6,Math.PI,0,.8),lantern:torch?torch.stow:stowOf(lanternM,.26,.4,.13,0,0,0,1.2)};
   const E=H.EQ,swordOut=armed&&!H.busyR;sword.visible=swordOut;sheath.visible=armed&&!swordOut;
   const rHand=H.busyR?(H.kind==='hook'||H.kind==='water'?H.kind:null):(armed?'sword':H.rIdle),lHand=H.busyL?(H.kind==='bow'||H.kind==='lantern'?H.kind:null):(S.guard>0?null:H.lIdle);
   bowM.visible=lHand==='bow';lanternM.visible=lHand==='lantern';hookM.visible=rHand==='hook';heldGun.visible=rHand==='water'||(jetT>0&&H.kind==='water');if(H.kind!=='bow')nock.visible=false;
@@ -7805,7 +7829,7 @@ function excl(a){const t=canvasTex(64,96,(x,w,h)=>{x.fillStyle='#ffd23d';x.strok
   const m=new T.Mesh(new T.PlaneGeometry(.35,.52),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));const p=a.g.position;m.position.set(p.x,2.55,p.z);m.quaternion.copy(cam.quaternion);scene.add(m);return m}
 
 const FLAGS=['wch','ww2','duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
-  'key1','rr1','rr2','rr3','r3logs','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
+  'key1','rr1','rr2','rr3','r3logs','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','webBurnt','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
 let SAVE_DATA=null;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===SAVE_VER&&d.S&&d.S.prologueDone)SAVE_DATA=d}}catch(_){SAVE_DATA=null}
 let savedFade=0;
 function bossActive(){return vy.ph>0||[boss,ward,ori,grl,mg,kr].some(b=>b.st!=='off'&&b.st!=='dead')}
