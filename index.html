@@ -2940,7 +2940,7 @@ async function chapter1(){
   fadeEl.style.transition='none';fade(1);void fadeEl.offsetWidth;fadeEl.style.transition='';
   S.cut=true;S.room=true;room.visible=true;uiCut(true);mood('night');
   lampLight.position.set(RX-1.5,1.15,RZ-2.9);lampLight.color.set(0xffb35a);lampLight.intensity=1.4;
-  hero.position.set(RX-3.2,.92,RZ-1.72);S.face=0;S.lieX=-Math.PI/2;S.lie=()=>{rig.body.rotation.x=S.lieX};rig.hat.visible=false;eyesShut(true);armed=false;
+  hero.position.set(RX-3.2,.92,RZ-1.44);S.face=0;S.lieX=-Math.PI/2;S.lie=()=>{rig.body.rotation.x=S.lieX};rig.hat.visible=false;eyesShut(true);armed=false;
   camAt.set(RX-1,0,RZ+.4);camTo(RX-.8,RZ+.2);S.goalText='';hud();
   fade(1);playTheme('night');await wait(.4);fade(0);banner('Prologue');await wait(3.6);
   sfx('scream',.5,0,.92);await wait(1.2);
@@ -4077,15 +4077,15 @@ function bedQuiltSkin(g){const M=ROOMX.mats;if(!M)return;g.traverse(o=>{if(!o.is
 function bedQuilt(){if(!bedQ){const g=new T.Group(),M=c=>new T.MeshStandardMaterial({color:c,roughness:.9,side:T.DoubleSide}),half=(c,r,len,z)=>{const geo=new T.CylinderGeometry(r,r,len,20,1,false,Math.PI/2,Math.PI);geo.rotateX(Math.PI/2);const m=new T.Mesh(geo,M(c));m.userData.cloth=c===0xfff1d2?'fff1d2':'35508a';m.position.z=z;m.castShadow=m.receiveShadow=true;g.add(m);return m};
     half(0x4565a8,1,1,0);half(0xfff1d2,1.035,.13,-.5);for(const[x,z,c]of[[-.45,-.15,0xef8a6a],[.1,.18,0xffd23d],[.5,-.22,0x6c85c2]]){const q=new T.Mesh(new T.BoxGeometry(.34,.04,.3),M(c));q.position.set(x*.8,Math.sqrt(1-x*x*.64),z);q.rotation.z=-Math.asin(x*.8);q.userData.cloth=c.toString(16);g.add(q)}
     room.add(g);bedQ=g;bedQuiltSkin(g)}
-  const g=bedQ;g.visible=true;return{g,set(k){const a=Math.min(1,k),b=Math.max(0,k-1);g.position.set(-3.2-.1*b,.76,-1.62+.62*a+.25*b);g.scale.set(.74,.5-.3*a-.06*b,1.3-.55*a-.2*b)}}}
+  const g=bedQ;g.visible=true;return{g,set(k){const a=Math.min(1,k),b=Math.max(0,k-1);g.position.set(-3.2-.1*b,.76,-1.4+.4*a+.25*b);g.scale.set(.74,.5-.3*a-.06*b,1.3-.55*a-.2*b)}}}
 async function wakeV2(){
   fadeEl.style.transition='none';fade(1);void fadeEl.offsetWidth;fadeEl.style.transition='';
   await openingFlight();
   S.cut=true;S.room=true;room.visible=true;uiCut(true);mood('dawn');
   lampLight.position.set(RX-1.5,1.15,RZ-2.9);lampLight.color.set(0xffd2a0);lampLight.intensity=.9;
-  hero.position.set(RX-3.2,.92,RZ-1.72);S.face=0;S.lieX=-Math.PI/2;S.lie=()=>{rig.body.rotation.x=S.lieX};rig.hat.visible=false;eyesShut(true);armed=false;if(ROOMX.cap)ROOMX.cap.visible=true;
+  hero.position.set(RX-3.2,.92,RZ-1.44);S.face=0;S.lieX=-Math.PI/2;S.lie=()=>{rig.body.rotation.x=S.lieX};rig.hat.visible=false;eyesShut(true);armed=false;if(ROOMX.cap)ROOMX.cap.visible=true;
   /* he pivots about his hips, not his feet: (hx,hz) is where they rest on the mattress */
-  const hip=.45,hx=RX-3.2,hz=RZ-1.72-hip,sit=(ang,y=.92)=>{S.lieX=ang;hero.position.set(hx,y-hip*Math.cos(ang),hz-hip*Math.sin(ang))};sit(-Math.PI/2);S.knee=0;
+  const hip=.45,hx=RX-3.2,hz=RZ-1.44-hip,sit=(ang,y=.92)=>{S.lieX=ang;hero.position.set(hx,y-hip*Math.cos(ang),hz-hip*Math.sin(ang))};sit(-Math.PI/2);S.knee=0;
   const Q=bedQuilt();Q.set(0);S.near=true;S.nearK=1;
   /* one pose for the whole scene, its numbers eased toward each new one */
   const now={ax:.2,ay:.45,az:.12,hx:.05,hz:.22,leg:0},to=Object.assign({},now),pose=o=>Object.assign(to,o);
@@ -7927,15 +7927,20 @@ function pipCrownHair(){const C=new T.Vector3(0,1.14,-.043),R=new T.Vector3(.373
   const dir=(pol,az)=>new T.Vector3(Math.sin(pol)*Math.sin(az),Math.cos(pol),Math.sin(pol)*Math.cos(az)), /* az 0 = face */
     on=(d,lift)=>d.clone().multiply(R).multiplyScalar(lift).add(C),whorl=dir(.36,Math.PI);
   /* one lock: from near the whorl to (pol, az), bending a little sideways, widest early and ending in a point */
-  const lock=(pol,az,wide,rise,bend,from=0)=>{const end=dir(pol,az),base=V.length/3,at=t=>{const d=whorl.clone().lerp(end,t).normalize(),
+  const lock=(pol,az,wide,rise,bend,from=0,out=0)=>{const end=dir(pol,az),base=V.length/3,at=t=>{const d=whorl.clone().lerp(end,t).normalize(),
       side=new T.Vector3().crossVectors(end.clone().sub(whorl),d).normalize();return d.addScaledVector(side,Math.sin(t*Math.PI)*bend).normalize()};
     for(let i=0;i<=N;i++){const k=i/N,t=from+(1-from)*k,d=at(t),side=new T.Vector3().crossVectors(at(Math.min(1,t+.04)).sub(at(Math.max(0,t-.04))),d).normalize(),
         w=wide*Math.pow(Math.sin(Math.PI*(.1+.9*k)),.75),lift=1.012+rise*Math.sin(Math.PI*(.12+.76*k))+(k>.8?(k-.8)*.12:0);
-      for(const[s,h]of[[-1,1.004],[-.45,lift],[0,lift+rise*.45],[.45,lift],[1,1.004]]){const v=on(d.clone().addScaledVector(side,s*w).normalize(),h);V.push(v.x,v.y,v.z)}}
+      for(const[s,h]of[[-1,1.004],[-.45,lift],[0,lift+rise*.45],[.45,lift],[1,1.004]]){const v=on(d.clone().addScaledVector(side,s*w).normalize(),h+out*Math.min(1,t*1.5));V.push(v.x,v.y,v.z)}}
     for(let i=0;i<N;i++)for(let j=0;j<4;j++){const a=base+i*5+j,b=a+5;I.push(a,a+1,b,a+1,b+1,b)}};
   /* [how far down, which way round]: longer over the back and sides, shorter toward the fringe */
   for(let n=0;n<13;n++){const az=n/13*Math.PI*2+.1,front=Math.max(0,Math.cos(az));lock(1.3-.38*front,az,.25,.045+(n%3)*.012,.13)}
   for(let n=0;n<9;n++){const az=n/9*Math.PI*2+.36;lock(.72+.12*(n%2),az,.2,.085+(n%2)*.02,.2)}
+  /* a solid scalp under it all, and a fringe: without them one can see through above the brows, as from the foot of his bed */
+  {const M=40,K=12,base=V.length/3;for(let i=0;i<=M;i++){const az=i/M*Math.PI*2,f=Math.max(0,Math.cos(az)),low=1.52-.3*f*f;
+      for(let k=0;k<=K;k++){const pol=low*k/K,v=on(dir(pol,az),1+.075*f*Math.min(1,pol/.9));V.push(v.x,v.y,v.z)}}
+    for(let i=0;i<M;i++)for(let k=0;k<K;k++){const a=base+i*(K+1)+k,b=a+K+1;I.push(a,a+1,b,a+1,b+1,b)}}
+  for(const[az,pol,w]of[[-.66,1.24,.18],[-.38,1.18,.19],[-.1,1.24,.19],[.18,1.15,.19],[.46,1.21,.18],[.72,1.26,.18]])lock(pol,az,w,.05,.14,.3,.09);
   const g=new T.BufferGeometry(),col=new T.Color(.0103,.0423,.0685).convertLinearToSRGB().multiplyScalar(1.08),cols=[];for(let i=0;i<V.length/3;i++)cols.push(col.r,col.g,col.b);
   g.setAttribute('position',new T.Float32BufferAttribute(V,3));g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.setIndex(I);g.computeVertexNormals();
   const m=new T.Mesh(g,pipLit(new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.02,side:T.DoubleSide})));m.castShadow=m.receiveShadow=false;return m}
