@@ -3566,7 +3566,7 @@ if(NEWCEL){for(const row of gc)row.fill('#');
   for(const r of[[14,18,1,5],[30,34,1,5],[21,27,1,3]])for(let z=r[2];z<r[3];z++)for(let x=r[0];x<r[1];x++)gc[z][x]='#'; /* web ledges */
   celProps.push([15.5,6.5,.4],[30.5,6.5,.4],[19,10.5,.4],[27,10.5,.4],[17.5,8,.5],[28.5,8,.5],[15,9,.6],[31,9.5,.6]);
   /* braziers, pillars, statues, wheel A and Elen's slab: x, z, radius */
-  celProps.push([15.75,17.8,.45],[30.2,17.8,.45],[15.7,14.7,.5],[30.3,14.7,.5],[15.7,25.2,.5],[30.3,25.2,.5],[37,15,.6],[41,15,.6],[39,19,.6],[33.5,12.8,.55],[44.2,12.8,.55],[44.2,23.2,.55],[12.2,17.35,.35],[1.8,21.9,.35],[8,13.15,.35],[10.5,22.5,.25],[16.6,15.25,.45],[17.4,15.25,.45])}
+  celProps.push([15.75,17.8,.45],[30.2,17.8,.45],[15.7,14.7,.5],[30.3,14.7,.5],[15.7,25.2,.5],[30.3,25.2,.5],[37,15,.6],[41,15,.6],[39,19,.6],[33.5,12.8,.55],[44.2,12.8,.55],[44.2,23.2,.55],[12.2,17.35,.35],[1.8,21.9,.35],[8,13.15,.35],[10.5,22.5,.25],[35,17,.35],[39,13.2,.3],[39,22,.35],[16.6,15.25,.45],[17.4,15.25,.45])}
 /* Flood Room: a wheel lifts the water one level (Low, Middle, High) and flips gates; rafts float into place when the water and gate allow */
 const flood={w:0,g:[true,true,false],busy:0,spin:null,area:false};
 const inB=(x,z,x0,x1,z0,z1)=>x>=x0&&x<=x1&&z>=z0&&z<=z1;
@@ -3617,6 +3617,36 @@ function floodTick(dt){flood.busy=Math.max(0,flood.busy-dt);const root=celRoot;i
   [['Raft_EW',0],['Raft_WN',1]].forEach(([n,i])=>{const o=get(n);if(o)go(o,o.userData.up-(raftUp(i)?0:2.4),3.2)});
   [[0,-1.55],[1.0,-.55],[0,-1.55]].forEach(([shut,open],i)=>{go(get('Gate_'+(i+1)),flood.g[i]?open:shut,2);if(flood.lamps&&flood.lamps[i])flood.lamps[i].color.setHex(flood.g[i]?0x55ff9a:0xff4a3a)});
   if(flood.spin){const o=get(flood.spin.name);if(o)o.rotation.z-=dt*3.5;if((flood.spin.t-=dt)<=0)flood.spin=null}}
+/* Shadow Room: Flicker lights the statues from one of three perches; each statue's shadow shape depends on which way it faces and where she is */
+const PERCH=[['W',35,17,1.5,1.35],['N',39,13.2,.95,1.0],['S',39,22,.95,1.0]],STAT=[[37,15],[41,15],[39,19]],LINK=[[0,1],[1,2],[2,0]];
+const shRoom={perch:null,turns:[0,0,0],busy:0,area:false,decals:[]};
+/* 0 sword, 1 bird, 2 crown, 3 key */
+function shadeShape(x,n){x.fillStyle='#05060a';x.beginPath();
+  if(n===0){x.moveTo(64,6);x.lineTo(76,24);x.lineTo(72,80);x.lineTo(96,80);x.lineTo(96,92);x.lineTo(71,92);x.lineTo(71,116);x.lineTo(57,116);x.lineTo(57,92);x.lineTo(32,92);x.lineTo(32,80);x.lineTo(56,80);x.lineTo(52,24)}
+  else if(n===1){x.moveTo(64,38);x.quadraticCurveTo(70,20,82,30);x.lineTo(92,34);x.lineTo(80,40);x.lineTo(76,58);x.quadraticCurveTo(100,28,124,40);x.quadraticCurveTo(108,62,82,76);x.lineTo(92,108);x.lineTo(64,90);x.lineTo(36,108);x.lineTo(46,76);x.quadraticCurveTo(20,62,4,40);x.quadraticCurveTo(28,28,52,58)}
+  else if(n===2){x.moveTo(14,104);x.lineTo(8,30);x.lineTo(38,62);x.lineTo(64,14);x.lineTo(90,62);x.lineTo(120,30);x.lineTo(114,104)}
+  else{x.arc(64,34,28,Math.PI*.63,Math.PI*2.37);x.lineTo(72,78);x.lineTo(96,78);x.lineTo(96,90);x.lineTo(72,90);x.lineTo(72,102);x.lineTo(90,102);x.lineTo(90,116);x.lineTo(56,116);x.lineTo(56,62)}
+  x.closePath();x.fill();if(n===3){x.fillStyle='#e9b96a';x.beginPath();x.arc(64,34,11,0,7);x.fill()}}
+function shadeTex(draw,w=128,h=128){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.anisotropy=4;return t}
+if(NEWCEL){const tex=[0,1,2,3].map(n=>shadeTex(x=>{const g=x.createRadialGradient(64,64,8,64,64,64);g.addColorStop(0,'rgba(255,214,140,.95)');g.addColorStop(.72,'rgba(230,150,80,.6)');g.addColorStop(1,'rgba(200,120,60,0)');x.fillStyle=g;x.fillRect(0,0,128,128);x.translate(64,64);x.scale(.76,.76);x.translate(-64,-64);shadeShape(x,n)}));
+  const flat=(map,w,h,px,py,pz,up)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,fog:false,toneMapped:false}));if(up)m.rotation.x=-Math.PI/2;m.position.set(px,py,pz);celN.add(m);return m};
+  shRoom.tex=tex;STAT.forEach(([x,z],i)=>{const d=flat(tex[0],1,1,CX+x,.035,z,true);d.visible=false;shRoom.decals.push(d);
+    flat(shadeTex(c=>{c.fillStyle='#7fe3ff';c.font='bold 70px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText('I'.repeat(i+1),64,66)}),.6,.6,CX+x,.05,z+.82,true)});
+  /* the mural on the north wall: the long shadows the statues must cast, in the order I, II, III */
+  flat(shadeTex(x=>{x.fillStyle='#2b3350';x.fillRect(0,0,512,160);x.strokeStyle='#7fe3ff';x.lineWidth=6;x.strokeRect(3,3,506,154);
+    [2,0,3].forEach((n,i)=>{const X=16+i*166;x.fillStyle='#d9b27a';x.fillRect(X,10,148,112);x.save();x.translate(X+26,12);x.scale(.75,.86);shadeShape(x,n);x.restore();x.fillStyle='#7fe3ff';x.font='bold 30px Georgia';x.textAlign='center';x.fillText('I'.repeat(i+1),X+74,150)})},512,160),4.6,1.44,CX+39,1.55,12.32,false)}
+const faceOf=i=>shRoom.turns[i]%4;
+/* which way the light travels from perch to statue: 0 N, 1 E, 2 S, 3 W (x wins a tie) */
+const lightDir=(p,i)=>{const dx=STAT[i][0]-p[1],dz=STAT[i][1]-p[2];return Math.abs(dx)>=Math.abs(dz)?(dx>0?1:3):(dz>0?2:0)};
+const shapeOf=i=>(faceOf(i)-lightDir(shRoom.perch,i)+4)%4;
+function shadeDraw(){const p=shRoom.perch;shRoom.decals.forEach((d,i)=>{d.visible=!!p;if(!p)return;const dir=lightDir(p,i),len=p[3],off=p[4];
+  d.material.map=shRoom.tex[shapeOf(i)];d.scale.set(len,len,1);d.position.set(CX+STAT[i][0]+[0,1,0,-1][dir]*off,.035,STAT[i][1]+[-1,0,1,0][dir]*off)})}
+function shadeCheck(){if(!S.sealShadow&&shRoom.perch&&shRoom.perch[0]==='W'&&[2,0,3].every((n,i)=>shapeOf(i)===n))winSeal('sealShadow','Seal of Shadow')}
+function shadePerch(k){if(shRoom.busy>0)return;shRoom.busy=1;shRoom.perch=PERCH[k];sfx('portal',.5,0,2);shadeDraw();hud();shRoom.due=true}
+function shadeTurn(i){if(shRoom.busy>0||S.sealShadow)return;shRoom.busy=.75;for(const k of LINK[i])shRoom.turns[k]++;sfx('door',.45);
+  const list=LINK[i].map(k=>[celRoot&&celRoot.getObjectByName('Statue_'+(k+1)),(shRoom.turns[k]-1)*-Math.PI/2]);
+  tween(.6,t=>{for(const[o,a]of list)if(o)o.rotation.y=a-Math.PI/2*ease(t)});shRoom.due=true}
+function shadeTick(dt){if(shRoom.busy>0&&(shRoom.busy-=dt)<=0&&shRoom.due){shRoom.due=false;shadeDraw();shadeCheck()}}
 /* each solved room gives a seal, and each seal raises the next section of the stair, whichever order they're won in */
 const seals=()=>(S.sealFlood?1:0)+(S.sealShadow?1:0)+(S.sealStar?1:0);
 async function winSeal(key,name){S[key]=true;S.cut=true;jingle();banner(name);hud();camTo(CX+23.5,22);await wait(.9);sfx('boom',.5);atk.shake=.25;await wait(1.6);camTo(null);S.cut=false}
@@ -3751,12 +3781,14 @@ async function wardDefeated(){const b=ward,v=b.v,p=v.g.position;b.st='dead';if(b
   endAct('Act II complete','The Lantern lit the dark, the Drowned Keeper fell, and Veyra has taken Mira to the Hollow Hand Fortress. Her last word was an apology. Next: the Brine Tunnels, the Tide Hook, and the road to the Fortress.','Continue',act3Start)}
 function elenSlab(){say('A slab of weathered stone, names scratched in a long column. The last one is fresher than the rest.','Elen, Keeper of the Light. “The light keeps those the sea cannot.”','Pip [sad]: Mira\u2019s mother. So this is where Garrick laid her.','Flicker [sad]: Elen... I know that name. Why do I know that name?')}
 function celGoal(){if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
+  if(NEWCEL&&shRoom.area&&!S.sealShadow)return 'Shadow Room · Send Flicker to a lamp, then turn the statues until their shadows match the wall.';
   if(NEWCEL&&seals())return 'Seals won: '+seals()+' of 3.';
   return NEWCEL?'The reworked cellar (preview): explore the new rooms. Puzzles come in the next steps.':ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
   if(NEWCEL){if(near(CX+17,15.3,1.8)){elenSlab();return true}
     for(let i=0;i<3;i++)if(near(CX+WHEELS[i][1],WHEELS[i][2],1.4)){floodTurn(i);return true}
     if(near(CX+10.5,22.5,1.3)){floodReset();return true}
+    for(let i=0;i<3;i++){if(near(CX+PERCH[i][1],PERCH[i][2],1.3)){shadePerch(i);return true}if(near(CX+STAT[i][0],STAT[i][1],1.4)){shadeTurn(i);return true}}
     if(!S.webBurnt&&near(CX+23,14,1.6)){if(S.lantern)burnWeb();else say('Thick web. A blade only sticks to it.');return true}return false}
   if(!k1.open&&near(CX+k1.gx+.5,k1.gz+.5)){k1.open=true;tween(.5,k=>{k1.lid.rotation.x=-1.9*k});S.lantern=true;lanternG.visible=true;lampLight.distance=13;itemGet('lantern','Lantern');hud();say('You found the Lantern! Its warm light pushes the dark back, and it can wake the old sconces. Stand beside one and press Swing.');return true}
   for(const s of sconces){if(s.lit||!near(s.x,s.z,1.6))continue;
@@ -3776,8 +3808,9 @@ function celTick(dt,time){
   if(S.dun!==2)return;
   if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
     lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
-    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);floodTick(dt);stairTick(dt);
+    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);floodTick(dt);stairTick(dt);shadeTick(dt);
     {const lx=hero.position.x-CX,inF=lx<13&&hero.position.z>12;if(inF!==flood.area){flood.area=inF;hud()}
+      const inS=lx>33&&hero.position.z>12&&hero.position.z<24;if(inS!==shRoom.area){shRoom.area=inS;hud()}
       if(idle&&!S.sealFlood&&inB(lx,hero.position.z,5,8,27,30))winSeal('sealFlood','Seal of the Flood');}if(S.webBurnt&&gc[12][22]==='#')celOpenWeb();
     if(idle&&hero.position.z>34.3&&Math.abs(hero.position.x-(CX+23))<3.6)exitCel();return}
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.6)+Math.sin(time*9)*.08;
@@ -4162,7 +4195,8 @@ function grellStrike(hit){const g=S.grell;if(!g||g.st==='down'||g.inv>0)return;c
 /* villagers you can talk to during the festival */
 function festTalk(){if(!S.festNPCs)return false;for(const n of S.festNPCs){const p=n.a.g.position;if(n.a.g.visible&&Math.hypot(hero.position.x-p.x,hero.position.z-p.z)<1.7){look(n.a,hero.position.x,hero.position.z);say(...(typeof n.lines==='function'?n.lines():n.lines));return true}}return false}
 function festTick(dt,time){grellTick(dt,time);
-  if(S.flicker&&!S.room){flk.visible=true;const tx=hero.position.x-Math.sin(S.face+1.1)*.55,tz=hero.position.z-Math.cos(S.face+1.1)*.55,ty=hero.position.y+1.6+Math.sin(time*3)*.08;
+  const perched=NEWCEL&&S.dun===2&&shRoom.perch;
+  if((S.flicker||perched)&&!S.room){flk.visible=true;const tx=perched?CX+perched[1]:hero.position.x-Math.sin(S.face+1.1)*.55,tz=perched?perched[2]:hero.position.z-Math.cos(S.face+1.1)*.55,ty=(perched?1.25:hero.position.y+1.6)+Math.sin(time*3)*.08;
     flk.position.x+=(tx-flk.position.x)*Math.min(1,dt*4);flk.position.z+=(tz-flk.position.z)*Math.min(1,dt*4);flk.position.y+=(ty-flk.position.y)*Math.min(1,dt*6);
     flk.userData.halo.scale.setScalar(.42+Math.sin(time*7)*.04);if(flk.userData.mixer)flk.userData.mixer.update(dt);flk.rotation.y=Math.atan2(cam.position.x-flk.position.x,cam.position.z-flk.position.z)}
   else if(!S.flickerScene)flk.visible=false;
@@ -4617,7 +4651,7 @@ function resetControls(){S.cut=false;S.menu=false;S.skip=false;S.hookBusy=false;
   if(D.choice)endChoice(false);closeTalk();uiCut(false);camTo(null);$('bag').hidden=true;$('bagBack').hidden=true;$('menu').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.z=0;stick.id=null;$('knob').style.transform='';S.atkL=null}
 function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[c.g.position.x,c.g.position.z],shut=c=>!c.open&&c.g.visible!==false;
   if(S.dun===1){if(shut(c1)&&near(...cp(c1)))return 'Open';if(shut(c2)&&near(...cp(c2)))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
-  if(S.dun===2&&NEWCEL){if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
+  if(S.dun===2&&NEWCEL){if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
