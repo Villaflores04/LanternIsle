@@ -3153,14 +3153,14 @@ carve(15,22,5,13);carve(3,10,4,12);carve(13,14,9,12);carve(10,13,11,12);carve(14
 const put=(c,cells)=>cells.forEach(([x,z])=>gm[z][x]=c);
 put('#',[[15,14],[18,14],[21,14],[15,15],[16,15],[19,15],[20,16],[20,17],[15,21], /* Room 1 */
   [17,10],[18,10],[19,10],[21,10],[19,11],[17,12],[19,12],[21,12], /* Room 2 */
-  [9,6],[4,7],[5,7],[6,7],[7,7],[6,11]]); /* Room 3 */
+  [9,6],[4,7],[5,7],[6,7],[7,7],[6,9],[6,11]]); /* Room 3 */
 for(let z=14;z<22;z++)gm[z][14]=gm[z][22]='#'; /* the low walls either side of Room 1 */
 put('=',[[15,10],[16,10],[20,10]]);put('~',[3,4,5,6,7,8,9].map(x=>[x,8]));gm[9][14]='D';
 gm[13][18]=gm[13][19]='D';gm[17][24]=gm[18][24]='B';
-put('S',[[3,16],[10,16],[18,16],[17,6],[18,6],[3,11]]);
+put('S',[[3,16],[10,16],[18,16],[17,6],[18,6],[3,7]]);
 put('P',[[28,10],[35,10],[28,19],[35,19],[3,20],[10,20]]);
 put('F',[[17,14],[17,5],[5,4]]); /* crystals */
-put('L',[[7,6],[8,6],[3,9],[4,9],[7,9],[8,9]]); /* logs */
+put('L',[[3,9],[4,9],[6,5],[7,5],[7,9],[8,9],[4,10],[4,11]]); /* logs */
 gm[15][6]='C';gm[3][7]='C';
 function dunMap(){return S.dun===6?[twq,TWX]:S.dun===5?[mq,MX]:S.dun===4?[fq,FX]:S.dun===3?[gk,CK]:S.dun===2?[gc,CX]:[gm,DX]}
 /* arrows fly over water, chasms and lava: only real walls stop them */
@@ -3197,7 +3197,7 @@ function dEnemy(gx,gz,type){enemy(DX+gx+.5,gz+.5,type);const e=enemies[enemies.l
 const BDIR=[[1,0],[0,1],[-1,0],[0,-1]];
 const PZ_ROOMS=[{id:'rr1',box:[15,22,14,22],rune:[17,16],crystal:[17,14],lever:[20,22],statues:[{c:[18,16],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R1_1'}],solvedD:[2]},
   {id:'rr2',box:[15,22,5,13],rune:[18,5],crystal:[17,5],lever:[20,12],statues:[{c:[17,6],model:[20,5],d0:1,d:1,a:-Math.PI/2,pivot:null,node:'WW_Statue_R2_1'},{c:[18,6],d0:1,d:1,a:-Math.PI/2,pivot:null,node:'WW_Statue_R2_2'}],solvedD:[2,3]},
-  {id:'rr3',box:[3,10,4,12],rune:[3,4],crystal:[5,4],lever:[8,11],statues:[{c:[3,11],model:[3,5],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R3_1'}],solvedD:[3]}];
+  {id:'rr3',box:[3,10,4,12],rune:[3,4],crystal:[5,4],lever:[8,11],statues:[{c:[3,7],model:[3,5],d0:0,d:0,a:0,pivot:null,node:'WW_Statue_R3_1'}],solvedD:[3]}];
 /* Room 3's logs use the same rolling rules as Whisperwood's. Its grid starts at (3,4); rune, statue and crystal count as rock to a log */
 /* ---------- soft effects: water splashes, dust puffs, bark logs ---------- */
 const softTex=(()=>canvasTex(64,64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)}))();
@@ -3239,7 +3239,7 @@ function barkLog(len,rad){const g=new T.Group(),side=new T.CylinderGeometry(rad,
   for(const[y,a,l]of[[len*.22,.7,.17],[-len*.28,3.6,.12],[len*.05,5.1,.08]]){const b=new T.Group(),stub=new T.Mesh(new T.CylinderGeometry(.045,.085,l,9,1,true),logMats[0]),tip=new T.Mesh(new T.CircleGeometry(.045,9),logMats[1]);
     stub.position.y=rad+l/2-.04;tip.rotation.x=-Math.PI/2;tip.position.y=rad+l-.04;b.add(stub,tip);b.rotation.set(0,0,0);b.position.y=y;b.rotation.y=a;const tilt=new T.Group();tilt.rotation.z=-Math.PI/2;tilt.add(stub,tip);b.add(tilt);g.add(b)}
   return g}
-const R3=(()=>{const p=logParse(['#.#....','#......','....AA#','.####..','~~~~~~~','BB.#DD.','.......','...#...']),Q={p,s:p.state,logs:{},roll:null,waterY:-.16,
+const R3=(()=>{const p=logParse(['#.#....','#..BB..','......#','#####..','~~~~~~~','AA.#CC.','.D.....','.D.#...']),Q={p,s:p.state,logs:{},roll:null,waterY:-.16,
     at:c=>[DX+3+c%p.w,4+Math.floor(c/p.w)],
     sync(extra){for(let c=0;c<p.w*p.h;c++){if(p.rock[c])continue;const[x,z]=Q.at(c);gm[z][x-DX]=Q.s.logs.some(l=>l.cells.includes(c))||extra&&extra.has(c)?'L':p.water[c]&&!Q.s.filled.includes(c)?'~':'.'}}};
   for(const l of p.state.logs){const g=new T.Group(),spin=new T.Group(),n=l.cells.length,[x,z]=Q.at(l.cells[0]),home=[x+(l.across?n/2:.5),z+(l.across?.5:n/2)];
@@ -3362,8 +3362,8 @@ function puzzleHold(x,z){const L=S.leap;
   return true}
 function puzzleStrike(hit){r3Roll();for(const R of PZ_ROOMS){if(S[R.id])continue;for(const st of R.statues){if(st.turning||!hit(DX+st.c[0]+.5,st.c[1]+.5,.35))continue;
   st.d=(st.d+1)%4;st.turning=true;sfx('clang',.45);sfx('door',.35);spark(DX+st.c[0]+.5,st.c[1]+.5,0xffd66b)}}}
-function puzzleReset(R,quiet){R.statues.forEach(st=>st.d=st.d0);if(R.id==='rr3')r3Place(R3.p.state);if(quiet)return;sfx('door',.6);banner(R.id==='rr3'?'The hall resets':'The statues turn back')}
-const leverNear=near=>PZ_ROOMS.find(R=>!S[R.id]&&near(DX+R.lever[0]+.8,R.lever[1]+.65,1.3));
+function puzzleReset(R,quiet){R.statues.forEach(st=>st.d=st.d0);R.hold=0;if(R.id==='rr3'){S.rr3=false;S.r3logs=null;S.dirty=true;r3Place(R3.p.state)}if(quiet)return;sfx('door',.6);banner(R.id==='rr3'?'The hall resets':'The statues turn back')}
+const leverNear=near=>PZ_ROOMS.find(R=>(!S[R.id]||R.id==='rr3'&&!S.bossKey)&&near(DX+R.lever[0]+.8,R.lever[1]+.65,1.3));
 
 /* ---------- the baked ruins (models/whisperwood_ruins.glb): lit in Blender, so the walls and floor are drawn exactly as rendered ---------- */
 function ruinsInstall(gltf){const root=gltf.scene,done=new Map(),an=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());
@@ -3486,12 +3486,15 @@ async function bossDefeated(){const b=boss,v=b.v,p=v.g.position;b.st='dead';clea
   await act2Start()}
 
 function dunGoal(){return boss.st==='dead'?'':boss.started?'Defeat Captain Vorn.':!S.key1?'Defeat the guardians of the first chamber and open the chest.':!S.rr1?'Turn the statue with your sword, then stand on the gold rune and hold Shield to aim its beam into the crystal.':!S.doorD?(S.keys>0?'Use the small key on the iron door in the hall (stand close and press Swing).':''):!S.bossKey?!S.rr2?'Solve the light puzzle in the north chamber. Face a crack or a beam and Jump to clear it.':!S.rr3?'Go west to the flooded hall. Roll logs into the water, then wake its crystal.':'Open the chest in the flooded hall.':!S.doorB?'Open the boss door on the east side of the hall.':'Enter the boss chamber.'}
-function dunAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[DX+c.gx+.5,c.gz+.5];
-  if(!c1.open&&near(...cp(c1))){if(aliveIn(2,12,14,23)){say('The chest will not budge. The guardians of this chamber still stand.');return true}
+function dunAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[DX+c.gx+.5,c.gz+.5],
+    /* a chest opens only from its front (the south side): Pip must be in the cell before it, facing north */
+    facing=c=>Math.floor(hx-DX)+BDIR[faceDir()][0]===c.gx&&Math.floor(hz)+BDIR[faceDir()][1]===c.gz,sideOn=()=>{say('The chest only opens from the front.');return true};
+  if(!c1.open&&facing(c1)){if(faceDir()!==3)return sideOn();if(aliveIn(2,12,14,23)){say('The chest will not budge. The guardians of this chamber still stand.');return true}
     c1.open=true;gm[c1.gz][c1.gx]='C';tween(.5,k=>{c1.lid.rotation.x=-1.9*k});S.keys++;S.key1=true;jingle();hud();say('You found a Small Key!');return true}
   const lv=leverNear(near);if(lv){puzzleReset(lv);return true}
   if(!S.doorD&&near(DX+19,14.2,2.3)){if(!S.rr1){say('A wall of golden light seals the iron door. Something in this hall must be able to undo it.')}else if(S.keys>0){S.keys--;S.doorD=true;openDoor(doorD,[[18,13],[19,13]]);hud();say('The iron door grinds open.')}else say('Locked. It needs a small key.');return true}
-  if(!c2.open&&near(...cp(c2))){if(!S.rr3){say('A green gate bars the chest. The crystal in this hall must wake first.');return true}
+  if(!c2.open&&facing(c2)){if(!S.rr3){say('A green gate bars the chest. The crystal in this hall must wake first.');return true}
+    if(faceDir()!==3)return sideOn();
     c2.open=true;tween(.5,k=>{c2.lid.rotation.x=-1.9*k});S.bossKey=true;jingle();hud();say('You found the Boss Key!');return true}
   if(!S.doorB&&near(DX+24.5,18,2.6)){if(S.bossKey){S.doorB=true;openDoor(doorB,[[24,17],[24,18]]);hud();say('The great door swings open.')}else say('A huge door marked with the Hollow Hand sigil. It needs the Boss Key.');return true}
   return false}
@@ -4879,7 +4882,7 @@ function ctxLabel(){if(!S.playing||S.cut||S.menu||D.choice||!$('talk').hidden||S
 function resetControls(){S.cut=false;S.menu=false;S.skip=false;S.hookBusy=false;S.holdA=S.holdB=false;S.aim=null;atk.m=null;atk.stop=0;atk.queued=false;travelling=false;
   if(D.choice)endChoice(false);closeTalk();uiCut(false);camTo(null);$('bag').hidden=true;$('bagBack').hidden=true;$('menu').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.z=0;stick.id=null;$('knob').style.transform='';S.atkL=null}
 function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[c.g.position.x,c.g.position.z],shut=c=>!c.open&&c.g.visible!==false;
-  if(S.dun===1){if(shut(c1)&&near(...cp(c1)))return 'Open';if(shut(c2)&&near(...cp(c2)))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
+  if(S.dun===1){if([c1,c2].some(c=>!c.open&&Math.floor(hx-DX)===c.gx&&Math.floor(hz)===c.gz+1&&faceDir()===3))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
   if(S.dun===2&&NEWCEL){{const t=sfTarget();if(t)return t.thrust?'Thrust':t.brazier!==undefined?'Light':'Burn'}if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6))return 'Open';if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
@@ -7826,7 +7829,7 @@ let stepT=0;function stepTick(dt){if(!S.moving||!S.playing||S.cut||hero.position
 
 /* ---------- life: people look at Pip and breathe, chickens and crabs wander, Pip pants when hurt ---------- */
 const CRITTERS=[];
-function mkChicken(x,z){const g=group(x,z);g.scale.setScalar(1.7);part(g,'ball',0xfff8ee,0,.28,0,.34,.3,.42);part(g,'ball',0xfff8ee,0,.5,.15,.2,.22,.2);part(g,'cone',0xffb030,0,.5,.28,.06,.1,.06).rotation.x=Math.PI/2;part(g,'ball',0xef3b3b,0,.63,.15,.06,.08,.12);
+function mkChicken(x,z){const g=group(x,z);g.scale.setScalar(1.19) /* 0.7 of the earlier 1.7 */;part(g,'ball',0xfff8ee,0,.28,0,.34,.3,.42);part(g,'ball',0xfff8ee,0,.5,.15,.2,.22,.2);part(g,'cone',0xffb030,0,.5,.28,.06,.1,.06).rotation.x=Math.PI/2;part(g,'ball',0xef3b3b,0,.63,.15,.06,.08,.12);
   for(const s of[-1,1]){part(g,'ball',0x1a1a1a,s*.07,.54,.23,.03,.03,.03);part(g,'cyl',0xffb030,s*.07,.08,0,.03,.16,.03)}part(g,'cone',0xf2ece0,0,.36,-.22,.16,.2,.1).rotation.x=-.8;const c={g,kind:'hen',home:[x,z],t:0,dx:0,dz:0,hop:0};CRITTERS.push(c);if(MDL.on)henModel(c);return g}
 /* a feathered hen built over the model's skeleton, so its idle, walk, peck and flap still drive it */
 const HENS=[[0xa4531d,0xc97a31,0x83390f,0x2e1b12,0xe39b38],[0xeeeade,0xfffaf0,0xddd5c2,0xcfc6b2,0xf8efd6],[0x55545a,0xb9b8b6,0x3e3d44,0x1f1f26,0xd6d3ca],[0xd4903c,0xeab45c,0xb9742c,0x6e3f1c,0xf2c56a]];
@@ -8167,8 +8170,9 @@ function restoreWorld(d){const w=d.world||{};
   if(S.doorD){S.rr1=true;gm[13][18]=gm[13][19]='.';doorD.position.y=-2.5}
   if(w.c2){c2.open=true;c2.lid.rotation.x=-1.9}
   if(S.bossKey)S.rr1=S.rr2=S.rr3=true;
-  if(S.rr3){const p=R3.p,sunk=[28,29,32,33];const old=S.r3logs&&S.r3logs.logs.some(l=>!p.state.logs.some(f=>f.id===l.id&&f.across===l.across)); /* a save from the earlier layout */
-    r3Place(!old&&S.r3logs||{logs:p.state.logs.filter(l=>l.id==='A'),filled:sunk})}
+  /* Room 3 starts over unless its chest has been opened (the logs' layout may have changed since the save) */
+  if(S.rr3&&!S.bossKey)S.rr3=false;
+  if(S.rr3)r3Place(R3.p.state);
   if(S.doorB){gm[17][24]=gm[18][24]='.';doorB.position.y=-2.5}
   if(S.act2){boss.st='dead';boss.started=true;boss.v.g.visible=false;swordTier('tide')}
   /* Sunken Cellar */
