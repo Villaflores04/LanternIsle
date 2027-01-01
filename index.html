@@ -3522,8 +3522,8 @@ function dunTick(dt,time){
 const CX=700,CW=46,CHH=36;
 MOODS.cellar=[0x6f8fd0,.1,0x4a6a9a,0x10121a,.38,0x020308];
 S.lantern=false;S.sconce=0;S.webBurnt=false;S.sealFlood=S.sealShadow=S.sealStar=false;
-/* the reworked cellar is built in steps: play it with ?newcellar (add &torch for the wide light) until it can be finished */
-const NEWCEL=/[?&]newcellar\b/.test(location.search),celN=new T.Group();celN.visible=false;scene.add(celN);
+/* the reworked cellar (new map, three puzzles, Giant Spider). ?oldcellar plays the old one; ?torch gives the torch for testing */
+const NEWCEL=!/[?&]oldcellar\b/.test(location.search),celN=new T.Group();celN.visible=false;scene.add(celN);
 const celDark={pip:{value:new T.Vector2()},r:{value:4}},celProps=[];
 const cel=new T.Group();cel.visible=false;scene.add(cel);
 const gc=Array.from({length:CHH},()=>Array(CW).fill('#')),cfl=[];
@@ -3713,7 +3713,7 @@ function torchInstall(g){const root=g.scene,flame=(c,o)=>new T.MeshBasicMaterial
   if(STOW){rig.body.remove(STOW.lantern)}const b=new T.Group();part(b,'cyl',0x3a2a1c,0,0,0,.07,.5,.07);part(b,'cyl',0x3a3f50,0,.3,0,.16,.1,.16);part(b,'ball',0xffa326,0,.4,0,.13,.18,.13);b.position.set(.2,.55,-.34);b.rotation.z=-.5;b.visible=false;rig.body.add(b);torch.stow=b;if(STOW)STOW.lantern=b}
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/lamp_torch.glb',g=>{try{torchInstall(g)}catch(e){console.warn('models/lamp_torch.glb not used:',e)}});
 /* the Giant Spider in the nest: model and clips here, the fight comes next.
-   ?newcellar&spider walks through every clip, to look them over */
+   ?spider walks through every clip, to look them over */
 const SPIDEMO=NEWCEL&&/[?&]spider\b/.test(location.search),SPIDER_LOOPS=['Idle','Walk','Hang','Flipped','Stunned'],SPIDER_SHOW=['Idle','Walk','Hang','Fall','Flipped','GetUp','WebSpit','LegStab','Pounce','WebFloor','EggSac','LightsOut','Stunned','Hurt','Death'];
 let spider=null;
 function spiderInstall(gltf){const root=gltf.scene,done=new Map();['Cube','LampTorch_Rig'].forEach(n=>{const o=root.getObjectByName(n);if(o)o.parent.remove(o)});
@@ -3740,7 +3740,7 @@ function spiderDemo(dt){const s=spider;if((s.t-=dt)>0)return;const n=SPIDER_SHOW
   s.t=Math.max(3,s.clips[n]?s.clips[n].duration+1.2:3);banner(n+' · '+((s.n-1)%SPIDER_SHOW.length+1)+' of '+SPIDER_SHOW.length)}
 /* ---------- the fight. Phase 1 "Hanging": she hangs from three ropes over the nest.
    Burn all three and she lands on her back; strike, then she climbs up and the ropes regrow.
-   ?newcellar&boss starts at the nest door */
+   ?boss starts at the nest door */
 const SPIBOSS=NEWCEL&&/[?&]boss[23]?\b/.test(location.search),ROPEX=[19.5,23,26.5],SACS=[[15,9],[31,9.5]];
 const NESTB=[[15.5,6.5],[30.5,6.5],[19,10.5],[27,10.5]],HUNT=['WebSpit','Pounce','LegStab','LightsOut','Pounce','EggSac','LegStab','WebSpit'],
   WILD=['WebFloor','Pounce','WebSpit','LegStab','Pounce','EggSac','WebSpit','WebFloor','LegStab','LightsOut'];
