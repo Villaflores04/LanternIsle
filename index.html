@@ -3772,7 +3772,7 @@ function sfTrap(){sf.dark=false;sfNoWebs();sfDown('trap','Stunned',5,'Trapped in
 function sfClear(){sfUnmark();sfNoWebs();sf.dark=false;sf.braced=false;for(let i=0;i<4;i++)sfFlame(i,true);if(spider)sfStabAct().timeScale=1;for(const b of sf.balls)celN.remove(b.m);for(const k of sf.kids)celN.remove(k.g);sf.balls=[];sf.kids=[];sfDropEgg();sf.atk='';if(sf.fang)sf.fang.visible=false;S.webSlow=0;
   for(let i=0;i<3;i++)sfRopeSet(i,false);for(let i=0;i<2;i++){const o=sfSac(i);if(o)o.visible=true}}
 function sfDoor(shut){if(!shut)return celOpenWeb();for(let z=12;z<14;z++)for(let x=22;x<25;x++)gc[z][x]='#'}
-function sfReset(){if(!spider)return;const was=sf.on;sfClear();sf.on=false;sf.st='off';if(was){bossHide();playTheme(null);sfDoor(false)}
+function sfReset(){if(!spider)return;const was=sf.on;sfClear();spider.g.visible=!S.cellDone;if(S.cellDone){sf.phase=4;sfNoRopes()}sf.on=false;sf.st='off';if(was){bossHide();playTheme(null);sfDoor(false)}
   spider.g.position.set(CX+23.5,0,6);spider.g.rotation.y=0;spider.base=sf.phase===1?'Hang':'Idle';if(sf.phase===4){spider.play('Death',0);return}spider.play(spider.base,0)}
 function sfNoRopes(){for(let i=0;i<3;i++){sf.burnt[i]=true;const o=sfRope(i);if(o)o.visible=false}}
 function sfStart(){sfClear();if(sf.phase>1)sfNoRopes();if(sf.phase===3)sfDouse();sf.on=true;sf.st=sf.phase===1?'hang':'hunt';sf.hp=sf.phase===1?18:sf.phase===2?12:6;sf.t=2;sf.n=0;sf.inv=0;sfDoor(true);bossShow('Giant Spider');$('bossfill').style.width=sf.hp/18*100+'%';banner('The Giant Spider');sfx('boom',.6);hud()}
@@ -3809,8 +3809,8 @@ function sfStrike(hit){if(!sf.on)return;
   if(sf.hp>floor+.001){if(sf.st==='trap')spider.base='Stunned';return}
   if(sf.phase===1){sf.phase=2;for(let i=0;i<3;i++)sfRopeSet(i,true);sf.st='hunt';sf.t=2.6;sf.n=0;sf.atk='';spider.base='Idle';spider.play('GetUp',.15);banner('The dark hunt begins');hud();return}
   if(sf.phase===2){sf.phase=3;sfUnmark();sfDouse();sf.dark=false;sf.st='hunt';sf.t=2.6;sf.n=0;sf.atk='';spider.base='Idle';spider.play('GetUp',.15);banner('She is desperate · light every brazier!');hud();return}
-  /* beaten: the story scene that follows is still to be built */
-  sf.phase=4;sf.hp=0;sfClear();sfNoRopes();sf.on=false;sf.st='off';spider.base='Idle';spider.play('Death',.15);bossHide();playTheme(null);sfDoor(false);banner('The Giant Spider is defeated');jingle();hud()}
+  /* beaten */
+  sf.phase=4;sf.hp=0;sfClear();sfNoRopes();sf.on=false;sf.st='off';spider.base='Idle';spider.play('Death',.15);bossHide();playTheme(null);sfDoor(false);banner('The Giant Spider is defeated');jingle();hud();spiderDefeated()}
 /* phase 2 "Dark hunt": she walks the floor after Pip */
 function sfHunt(dt){const p=spider.g.position,hx=hero.position.x,hz=hero.position.z,dx=hx-p.x,dz=hz-p.z,d=Math.hypot(dx,dz)||1,want=Math.atan2(dx,dz);
   if(sf.atk==='WebSpit'||sf.atk==='EggSac'||sf.atk==='LightsOut'||sf.atk==='WebFloor'){sf.at-=dt;if(sf.at<=0){if(sf.atk==='WebSpit')sfBall();else if(sf.atk==='EggSac')sfEgg();else if(sf.atk==='WebFloor')sfWebFloor();else{sf.dark=true;for(let i=0;i<4;i++)sfFlame(i,false);banner('Lights out! Relight the braziers');hud()}sf.atk=''}return}
@@ -3818,7 +3818,7 @@ function sfHunt(dt){const p=spider.g.position,hx=hero.position.x,hz=hero.positio
   {const r=spider.g.rotation.y,k=want-r;spider.g.rotation.y=r+Math.atan2(Math.sin(k),Math.cos(k))*Math.min(1,dt*4)}
   let walk=d>2.3;
   if(sf.t<=0){const list=sf.phase===3?WILD:HUNT;let a=list[sf.n%list.length];if((a==='LightsOut'&&sf.dark)||(a==='EggSac'&&(sf.egg||sf.kids.length>=2)))a='WebSpit';
-    const lx=p.x+Math.sin(want)*2.6,lz=p.z+Math.cos(want)*2.6,fits=lx-CX>16&&lx-CX<31&&lz>3&&lz<11,late=sf.t<-3;
+    const lx=p.x+Math.sin(want)*2.6,lz=p.z+Math.cos(want)*2.6,fits=lx-CX>16&&lx-CX<31&&lz>5.5&&lz<11,late=sf.t<-3;
     const ready=a==='Pounce'?fits&&d>1.4&&d<4.4:a==='LegStab'?d<3.4:true;
     if(!ready&&late)a='WebSpit';
     if(ready||late){sf.n++;sf.t=(a==='LightsOut'?3.6:2.6)*(sf.phase===3?.8:1);spider.play(a,.15);const dur=spider.clips[a].duration;
@@ -3827,7 +3827,7 @@ function sfHunt(dt){const p=spider.g.position,hx=hero.position.x,hz=hero.positio
       else{sf.atk=a;sf.at=dur*.65}
       return}
     walk=a==='Pounce'?d>2.6||d<1.4:d>2.2}
-  if(walk){const v=(d<1.4?-1.4:sf.phase===3?2.4:1.7)*dt,x=p.x+dx/d*v,z=p.z+dz/d*v;if(x-CX>16.5&&x-CX<30.5)p.x=x;if(z>3&&z<10)p.z=z;if(spider.now!=='Walk')spider.play('Walk',.2)}
+  if(walk){const v=(d<1.4?-1.4:sf.phase===3?2.4:1.7)*dt,x=p.x+dx/d*v,z=p.z+dz/d*v;if(x-CX>16.5&&x-CX<30.5)p.x=x;if((z>6||z>p.z)&&z<10)p.z=z;if(spider.now!=='Walk')spider.play('Walk',.2)}
   else if(spider.now!=='Idle')spider.play('Idle',.2);
   if(d<1.2)slide(hero.position,dx/d*3*dt,dz/d*3*dt,.28)}
 function sfTick(dt,time){if(!sf.on)return;const p=spider.g.position,hx=hero.position.x,hz=hero.position.z,fast=dt*sfRate();
@@ -3862,6 +3862,37 @@ function sfTick(dt,time){if(!sf.on)return;const p=spider.g.position,hx=hero.posi
   else if(sf.st==='down'&&sf.t<=0){sf.st='up';spider.base='Hang';spider.play('GetUp',.15);sf.t=spider.clips.GetUp.duration+.8}
   else if(sf.st==='up'&&sf.t<=0){sf.st='hang';sf.t=1.5;for(let i=0;i<3;i++)sfRopeSet(i,false);banner('The ropes grow back');hud()}
   sf.fang.visible=sf.atk==='WebSpit';if(sf.fang.visible){sf.fang.position.set(p.x+Math.sin(spider.g.rotation.y)*1.6,1.35,p.z+Math.cos(spider.g.rotation.y)*1.6);sf.fang.scale.setScalar(1+.6*Math.abs(Math.sin(time*18)))}}
+/* ---------- the story around the fight: Veyra and Mira wait at the back of the nest ---------- */
+function sfCast(){if(sf.cast)return sf.cast;const vey=mkVeyra(CX+19.6,4),mira=mkMira(CX+27.4,4);look(vey,CX+23.5,10);turn(mira,0,1);
+  const heart=new T.Mesh(new T.CircleGeometry(1.2,36),new T.MeshBasicMaterial({color:0x7fe3ff,transparent:true,opacity:.55,side:T.DoubleSide}));heart.position.set(CX+23.5,1.6,3.2);scene.add(heart);
+  S.ward=vey;S.mira=mira;S.heart=heart;return sf.cast={vey,mira,heart}}
+async function spiderIntro(){S.cut=true;uiCut(true);playTheme(null);sfDoor(true);sfx('door',.8);sfCast();sf.stage=true;spider.g.visible=false;camTo(CX+23.5,5,true);
+  await wait(.8);
+  await say('Veyra [calm]: Right on time, boy. She is nearly done. One more hour and the Heart wakes.','Pip [angry]: Let her go!','Mira [cry]: Pip, don’t! The Heart is drinking my light. It’s burning me out!');
+  await say('Veyra [sad]: ...Mira. Quiet. You will be fine. You must be fine.','Pip [angry]: Look at her! You can see what it’s doing! Why are you doing this?!');
+  await say('Veyra [sad]: When I was nine, the black mist drowned my island, Corrin. Every soul I loved. I washed up on this shore with nothing.','Veyra [sad]: Elen took me in. Mira\u2019s mother. She taught me to light lamps, to read the tides, to be a person again. And then the mist took her too.','Veyra [angry]: The Heart is the only light bright enough to burn the mist from the sea. And to give back what it took.','Mira [shock]: You knew my mother?','Veyra [angry]: I am not conquering, boy. I am saving. I will bring her back, and I will take every shore on this coast to do it, if I have to.');
+  await say('Veyra [calm]: Old mother. Wake. Do not kill the boy. Just keep him from my work.');
+  spider.g.visible=true;spider.play('Hang',0);sfx('boom',.8);await tween(1.1,k=>{spider.g.position.y=7*(1-ease(k))});spider.g.position.y=0;atk.shake=.4;sfx('boom',.9);await wait(.5);
+  await say('The Giant Spider. She has nested under the old Keepers’ vault longer than anyone remembers, and now she answers to a witch’s will.','Pip [shock]: Garrick said the old Keepers left something to protect. No wonder nobody came to take it.');
+  uiCut(false);camTo(null);S.cut=false;sf.stage=false;sfStart()}
+async function spiderDefeated(){S.cut=true;sf.stage=true;uiCut(true);playTheme('sorrow');const p=spider.g.position,{vey,mira,heart}=sfCast();camTo(p.x,p.z,true);
+  await wait(spider.clips.Death.duration+.4);camTo(CX+23.5,4,true);
+  await say('Veyra [angry]: Enough!','Mira [cry]: Pip!');
+  await say('Veyra [sad]: The Heart is not ready. It needs more than one night of her. So we go where the Hollow Hand keeps its strongest wards.','Veyra [calm]: The Fortress, boy. If you have the courage to follow. And if you do... bring a bigger sword.');
+  const portal=makePortal(CX+23.5,3.2);S.portal=portal;sfx('portal',.8);look(vey,CX+23.5,3.2);vey.rig.arms[1].rotation.x=-1.6;
+  await tween(1.2,k=>portal.scale.setScalar(Math.max(.01,ease(k))));
+  heart.visible=false;await moveTo(mira,CX+23.5,3.4,1.8);
+  await say('Mira [cry]: Pip... my pendant... it’s the Lantern’s key... don’t let her have it—');
+  await tween(.4,k=>mira.g.scale.setScalar(Math.max(.001,1-k)));mira.g.visible=false;
+  await moveTo(vey,CX+23.5,3.4,2);
+  await say('Veyra [sad]: ...Forgive me.');
+  await tween(.4,k=>vey.g.scale.setScalar(Math.max(.001,1-k)));vey.g.visible=false;flash('#c9a0ff');
+  await tween(.6,k=>portal.scale.setScalar(Math.max(.01,1-k)));scene.remove(portal);S.portal=null;scene.remove(heart);
+  S.maxhp=7;S.hp=7;S.pendant=true;S.cellDone=true;S.dirty=true;lanternG.visible=true;jingle();hud();banner('Mira’s Pendant');
+  await say('She is gone. On the floor where Mira knelt lies her pendant, its blue stone still warm with pale light. Veyra never noticed it fall.','You received Mira’s Pendant. Your maximum health grew by one heart.');
+  await say('Pip [angry]: Forgive me, she said. Not “I’m sorry.” Forgive me.','Pip [calm]: The Hollow Hand Fortress. I’ll find it.');
+  uiCut(false);sf.stage=false;
+  endAct('Act II complete','The Lamp Torch lit the dark, the Giant Spider fell, and Veyra has taken Mira to the Hollow Hand Fortress. Her last word was an apology. Next: the Brine Tunnels, the Tide Hook, and the road to the Fortress.','Continue',act3Start)}
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/giant_spider.glb',g=>{try{spiderInstall(g)}catch(e){console.warn('models/giant_spider.glb not used:',e)}});
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/sunken_cellar.glb',g=>{try{cellarInstall(g)}catch(e){console.warn('models/sunken_cellar.glb not used:',e)}});
 const celEn=[];
@@ -3933,8 +3964,10 @@ async function act2Start(){
   await say('Garrick [sad]: Pip. Whatever she is, whatever she wants, Veyra is not a thing that kills because she enjoys it. I watched her face when she struck me. That is not a monster’s face. It is a face carrying something too heavy.','Pip [shock]: You’re defending her?','Garrick [sad]: I am telling you what I saw. Bring Mira home. Then decide.');
   hatch.visible=true;S.act2=true;uiCut(false);S.cut=false;camTo(null);S.goalText='';hud();banner('The hatch is open');
   moveTo(G_,22.8,22.4,1).then(()=>{});S.garrickA2=G_}
+let celShown=false;
 async function enterCel(){S.cut=true;fade(1);await wait(.5);
-  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;S.sealFlood=S.sealFlood||/[?&]seals\b/.test(location.search);S.sealShadow=S.sealShadow||/[?&]seals\b/.test(location.search);S.sealStar=S.sealStar||/[?&]seals\b/.test(location.search);if(S.webBurnt)celOpenWeb();sfReset()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);if(SPIDEMO||SPIBOSS){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.webBurnt=true;S.dirty=true;celOpenWeb();lampLight.distance=13;hero.position.set(CX+23.5,0,SPIBOSS?11.3:10.8);camAt.set(CX+23.5,0,8.5)}lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
+  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(!S.cellDone&&S.lantern&&seals()<3){S.lantern=false;lanternG.visible=false;if(S.eqB==='lantern')S.eqB='shield';S.dirty=true}if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;S.sealFlood=S.sealFlood||/[?&]seals\b/.test(location.search);S.sealShadow=S.sealShadow||/[?&]seals\b/.test(location.search);S.sealStar=S.sealStar||/[?&]seals\b/.test(location.search);if(S.webBurnt)celOpenWeb();sfReset()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);if(SPIDEMO||SPIBOSS){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.webBurnt=true;S.dirty=true;celOpenWeb();lampLight.distance=13;hero.position.set(CX+23.5,0,SPIBOSS?11.3:10.8);camAt.set(CX+23.5,0,8.5)}lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);
+  if(NEWCEL&&!S.lantern&&!S.cellDone&&!celShown){celShown=true;celRevealing=true;camTo(CX+23,19);await wait(2);camTo(null);await wait(.6);celRevealing=false}S.cut=false}
 async function exitCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=0;cel.visible=false;mood('grey');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(19.5,0,21.7);S.face=0;camAt.copy(hero.position);playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
 async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CX+37.5,7,true);
@@ -3975,7 +4008,7 @@ function elenSlab(){say('A slab of weathered stone, names scratched in a long co
 function celGoal(){if(NEWCEL&&sf.on&&sf.phase===3)return sf.st==='trap'?'Trapped! Strike now!':'Light all four braziers to trap her · '+sf.lit.filter(Boolean).length+' of 4.';if(NEWCEL&&sf.on&&sf.phase===2)return sf.st==='stun'?'Stunned! Strike now!':sf.dark?'Relight the braziers · '+sf.lit.filter(Boolean).length+' of 4.':'Thrust the torch as she pounces, or slash her stuck leg.';if(NEWCEL&&sf.on)return sf.st==='down'?'Strike her while she is on her back!':'Burn her three ropes · '+sf.burnt.filter(Boolean).length+' of 3.';if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
   if(NEWCEL&&shRoom.area&&!S.sealShadow)return 'Shadow Room · Send Flicker to a lamp, then turn the statues until their shadows match the wall.';
   if(NEWCEL&&star.area&&!S.sealStar)return 'Star Room · Walk the star path in order. A wrong star sends you back. Look from the balcony.';
-  if(NEWCEL)return S.webBurnt?'The way north is open.':S.lantern?'Burn the thick web on the north side.':seals()===3?'The stair is whole. Climb to the glowing chest.':'Win the three seals to raise the stair to the chest · '+seals()+' of 3.';
+  if(NEWCEL)return S.cellDone?'':S.webBurnt?'Find Mira in the nest beyond the web.':S.lantern?'Burn the thick web on the north side.':seals()===3?'The stair is whole. Climb to the glowing chest.':'Win the three seals to raise the stair to the chest · '+seals()+' of 3.';
   return ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
   if(NEWCEL){if(sfBurn())return true;if(near(CX+17,15.3,1.8)){elenSlab();return true}
@@ -4001,9 +4034,9 @@ function celTick(dt,time){
   celN.visible=NEWCEL&&S.dun===2;
   if(S.dun!==2)return;
   if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((sf.dark?3.2+2.4*sf.lit.filter(Boolean).length:sf.on&&sf.phase===3&&sf.st!=='trap'?6+2*sf.lit.filter(Boolean).length:celRevealing?26:S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
-    lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
+    lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;if(sf.stage&&S.cut){lampLight.position.set(CX+23.5,3.4,6);lampLight.intensity=2.4}
     lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);if(spider&&hero.position.z<17){if(SPIDEMO&&idle)spiderDemo(dt);spider.tick(dt*sfRate())}nestCam();
-    if(idle&&spider&&!SPIDEMO&&!S.cellDone&&S.webBurnt&&!sf.on&&sf.phase<4&&hero.position.z<10.5)sfStart();if(idle)sfTick(dt,time);floodTick(dt);stairTick(dt);chestTick(dt,time);shadeTick(dt);if(idle)starTick();
+    if(idle&&spider&&!SPIDEMO&&!S.cellDone&&S.webBurnt&&!sf.on&&sf.phase<4&&hero.position.z<10.5){if(sf.cast||sf.phase>1||SPIBOSS)sfStart();else spiderIntro()}if(idle)sfTick(dt,time);floodTick(dt);stairTick(dt);chestTick(dt,time);shadeTick(dt);if(idle)starTick();
     {const lx=hero.position.x-CX,inF=lx<13&&hero.position.z>12;if(inF!==flood.area){flood.area=inF;hud()}
       const inS=lx>33&&hero.position.z>12&&hero.position.z<24;if(inS!==shRoom.area){shRoom.area=inS;hud()}
       const inT=lx>33&&hero.position.z>25.5;if(inT!==star.area){star.area=inT;hud()}
@@ -7928,7 +7961,7 @@ function drawMap(){const cv=$('jmap'),c=cv.getContext('2d'),B=mapBounds();if(!B)
   c.font='bold 13px Fredoka,system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#17324a';c.strokeText('You',hx,hz-17);c.fillStyle='#fff';c.fillText('You',hx,hz-17)}
 function journalText(){const done=f=>S[f];const L=[];
   L.push('<h4>Now</h4><p>'+($('goal').textContent||'Explore.')+'</p>');
-  const st=[[S.prologueDone,'Prologue: the festival lantern, and Veyra takes Mira.'],[S.act2,'Act I: the Moss Shard in Whisperwood.'],[S.cellDone,'Act II: the Sunken Cellar and the Drowned Keeper.'],[S.coralDone,'Act III: the Brine Tunnels and Oriel.'],[S.fortDone,'Act IV: the Hollow Hand Fortress. Mira is free.'],[S.act5done,'Act V: Tidecrest, the Kraken, and Magmor.'],[S.act6done,'Act VI: the Drowned Lighthouse. The light is gold again.']].filter(q=>q[0]);
+  const st=[[S.prologueDone,'Prologue: the festival lantern, and Veyra takes Mira.'],[S.act2,'Act I: the Moss Shard in Whisperwood.'],[S.cellDone,'Act II: the Sunken Cellar and the '+(NEWCEL?'Giant Spider':'Drowned Keeper')+'.'],[S.coralDone,'Act III: the Brine Tunnels and Oriel.'],[S.fortDone,'Act IV: the Hollow Hand Fortress. Mira is free.'],[S.act5done,'Act V: Tidecrest, the Kraken, and Magmor.'],[S.act6done,'Act VI: the Drowned Lighthouse. The light is gold again.']].filter(q=>q[0]);
   if(st.length)L.push('<h4>Story so far</h4>'+st.map(q=>'<p>• '+q[1]+'</p>').join(''));
   L.push('<h4>Collection</h4><p>Shards: '+(S.shards||0)+'/4 · Hearts: '+(S.maxhp||5)+' · Pieces of Heart: '+((S.hpcs||[]).length)+'/8 · Motes: '+(S.motes||0)+'</p>');
   const side=[];if(S.kiteDone)side.push('✓ Returned Ada’s kite');else if(S.kite)side.push('Bring the kite back to Ada in Lantern Village');else if(S.prologueDone)side.push('Ada’s kite blew away toward Whisperwood…');if(S.act6done)side.push(S.duelWon?'✓ Beat Kaito in the exhibition match':'Kaito wants a rematch in the Tidecrest ring');if(S.catDone)side.push('✓ Found Pell’s cat, Biscuit');else if(S.cat)side.push('Bring Biscuit back to Pell in Lantern Village');else if(S.prologueDone)side.push('Pell’s cat Biscuit is missing. Ask around Whisperwood…');L.push('<h4>Favours</h4>'+side.map(t=>'<p>'+t+'</p>').join(''));
@@ -8186,7 +8219,7 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeIt
 {const QX_=QX,base={prologueDone:true,said:true,sword:true,flicker:true,eqA:'sword',eqB:'shield',motes:40,hp:5,maxhp:5,pieces:0};
   const a1=Object.assign({},base);
   const a2=Object.assign({},a1,{shield:true,wch:true,lit:true,act2:true,key1:true,rr1:true,rr2:true,rr3:true,doorD:true,braz:3,bossKey:true,doorB:true,dmgMul:2,shards:1,hp:6,maxhp:6,treeDown:true,tendrilsCut:6,metBram:true,fk1:true,motes:80});
-  const a3=Object.assign({},a2,{cellDone:true,lantern:true,celDoorN:true,bossKeyC:true,celDoorK:true,pendant:true,hp:7,maxhp:7,motes:120});
+  const a3=Object.assign({},a2,{cellDone:true,lantern:true,celDoorN:true,bossKeyC:true,celDoorK:true,webBurnt:true,sealFlood:true,sealShadow:true,sealStar:true,pendant:true,hp:7,maxhp:7,motes:120});
   const a4=Object.assign({},a3,{act3:true,bombs:10,roll:true,thrust:true,coralDone:true,fins:true,hook:true,tideLow:true,bossKeyK:true,corDoorB:true,webOn:false,wallOn:false,pageT:true,shards:2,hp:8,maxhp:8,slideOn:false,ilse:true,maela1:true,eqB:'hook',motes:160});
   const a5=Object.assign({},a4,{act4:true,bow:true,gateUp:true,wallF:true,armory:true,eyeL:true,eyeR:true,fortDone:true,fk4:true,shards:3,hp:9,maxhp:9,eqB:'bow',motes:200});
   const a5b=Object.assign({},a5,{home5:true,sail5:true});
