@@ -7465,7 +7465,7 @@ let stepT=0;function stepTick(dt){if(!S.moving||!S.playing||S.cut||hero.position
 
 /* ---------- life: people look at Pip and breathe, chickens and crabs wander, Pip pants when hurt ---------- */
 const CRITTERS=[];
-function mkChicken(x,z){const g=group(x,z);g.scale.setScalar(1.7);part(g,'ball',0xfff8ee,0,.28,0,.34,.3,.42);part(g,'ball',0xfff8ee,0,.5,.15,.2,.22,.2);part(g,'cone',0xffb030,0,.5,.28,.06,.1,.06).rotation.x=Math.PI/2;part(g,'ball',0xef3b3b,0,.63,.15,.06,.08,.12);
+function mkChicken(x,z){const g=group(x,z);g.scale.setScalar(1.19) /* 0.7 of the earlier 1.7 */;part(g,'ball',0xfff8ee,0,.28,0,.34,.3,.42);part(g,'ball',0xfff8ee,0,.5,.15,.2,.22,.2);part(g,'cone',0xffb030,0,.5,.28,.06,.1,.06).rotation.x=Math.PI/2;part(g,'ball',0xef3b3b,0,.63,.15,.06,.08,.12);
   for(const s of[-1,1]){part(g,'ball',0x1a1a1a,s*.07,.54,.23,.03,.03,.03);part(g,'cyl',0xffb030,s*.07,.08,0,.03,.16,.03)}part(g,'cone',0xf2ece0,0,.36,-.22,.16,.2,.1).rotation.x=-.8;const c={g,kind:'hen',home:[x,z],t:0,dx:0,dz:0,hop:0};CRITTERS.push(c);if(MDL.on)henModel(c);return g}
 /* a feathered hen built over the model's skeleton, so its idle, walk, peck and flap still drive it */
 const HENS=[[0xa4531d,0xc97a31,0x83390f,0x2e1b12,0xe39b38],[0xeeeade,0xfffaf0,0xddd5c2,0xcfc6b2,0xf8efd6],[0x55545a,0xb9b8b6,0x3e3d44,0x1f1f26,0xd6d3ca],[0xd4903c,0xeab45c,0xb9742c,0x6e3f1c,0xf2c56a]];
