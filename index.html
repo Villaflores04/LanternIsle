@@ -3653,24 +3653,44 @@ function shadeTurn(i){if(shRoom.busy>0||S.sealShadow)return;shRoom.busy=.75;for(
   const list=LINK[i].map(k=>[celRoot&&celRoot.getObjectByName('Statue_'+(k+1)),(shRoom.turns[k]-1)*-Math.PI/2]);
   tween(.6,t=>{for(const[o,a]of list)if(o)o.rotation.y=a-Math.PI/2*ease(t)});shRoom.due=true}
 function shadeTick(dt){if(shRoom.busy>0&&(shRoom.busy-=dt)<=0&&shRoom.due){shRoom.due=false;shadeDraw();shadeCheck()}}
-/* Star Room: walk the star path tile by tile. The only picture of it is on the balcony, mirrored left to right */
+/* Star Room: walk the star path tile by tile. The only picture of it is on the balcony */
 const STARS=[[3,6],[3,5],[4,5],[5,5],[5,4],[5,3],[4,3],[3,3],[2,3],[2,2],[2,1],[1,1],[1,0]];
 const star={i:0,at:'',area:false,lit:[],board:null,mat:null};
 function starLight(c,r,on){const o=celRoot&&celRoot.getObjectByName('StarTile_'+c+'_'+r);if(!o)return;
   o.traverse(m=>{if(!m.isMesh)return;if(!m.userData.plain)m.userData.plain=m.material;
     if(on&&!star.mat)star.mat=celShade(new T.MeshBasicMaterial({color:0x8fe8ff,fog:false,toneMapped:false}),.6);m.material=on?star.mat:m.userData.plain})}
 function starClear(){for(const[c,r]of STARS)starLight(c,r,false);star.i=0}
-if(NEWCEL){const map=shadeTex(x=>{x.fillStyle='#1b2440';x.fillRect(0,0,384,448);x.strokeStyle='#7fe3ff';x.lineWidth=6;x.strokeRect(4,4,376,440);
-    const P=([c,r])=>[36+(6-c)*52,40+r*52]; /* left for right, as in a glass */
-    x.strokeStyle='#33406a';x.lineWidth=2;for(let c=0;c<7;c++)for(let r=0;r<7;r++){const[px,py]=P([c,r]);x.strokeRect(px-24,py-24,48,48)}
-    x.strokeStyle='#ffd27a';x.lineWidth=10;x.lineJoin='round';x.beginPath();STARS.forEach((t,i)=>{const[px,py]=P(t);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
-    let[px,py]=P(STARS[0]);x.fillStyle='#55ff9a';x.beginPath();x.arc(px,py,15,0,7);x.fill();[px,py]=P(STARS[12]);x.fillStyle='#fff';x.font='44px Georgia';x.textAlign='center';x.textBaseline='middle';x.fillText('\u2605',px,py);
-    x.fillStyle='#cfe9ff';x.font='italic 22px Georgia';x.fillText('Read the stars in a glass, left for right.',192,420)},384,448);
-  const b=new T.Mesh(new T.PlaneGeometry(3,3.5),new T.MeshBasicMaterial({map,fog:false,toneMapped:false}));b.position.set(CX+42.3,3.1,28.3);b.rotation.x=-.85;b.visible=false;celN.add(b);star.board=b}
+/* the star chart: a carved stone stand at the far end of the balcony. It shows the path the way it is walked */
+if(NEWCEL){const map=shadeTex(x=>{const g=x.createRadialGradient(256,260,40,256,300,380);g.addColorStop(0,'#27356b');g.addColorStop(1,'#0b1030');x.fillStyle=g;x.fillRect(0,0,512,600);
+    x.fillStyle='#9fc8ff';for(let i=0;i<90;i++){x.globalAlpha=.25+(i%5)*.12;x.beginPath();x.arc((i*197)%500+6,(i*131)%586+7,1+(i%3)*.6,0,7);x.fill()}x.globalAlpha=1;
+    x.strokeStyle='#d9b25f';x.lineWidth=5;x.strokeRect(12,12,488,576);x.lineWidth=2;x.strokeRect(22,22,468,556);
+    x.fillStyle='#ffe3a1';x.font='bold 38px Georgia';x.textAlign='center';x.textBaseline='middle';x.fillText('\u2726 Path of Stars \u2726',256,62);
+    const P=([c,r])=>[64+c*64,132+r*64];
+    for(let c=0;c<7;c++)for(let r=0;r<7;r++){const[px,py]=P([c,r]),on=STARS.some(t=>t[0]===c&&t[1]===r);x.fillStyle=on?'rgba(127,227,255,.35)':'rgba(255,255,255,.07)';x.fillRect(px-29,py-29,58,58);x.strokeStyle=on?'#8fe8ff':'#4a5a94';x.lineWidth=2;x.strokeRect(px-29,py-29,58,58)}
+    const line=(w,col)=>{x.strokeStyle=col;x.lineWidth=w;x.lineJoin=x.lineCap='round';x.beginPath();STARS.forEach((t,i)=>{const[px,py]=P(t);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()};
+    line(18,'rgba(255,200,90,.35)');line(8,'#ffd27a');
+    /* arrows point the way along it */
+    x.fillStyle='#6a3d08';STARS.slice(1).forEach((t,i)=>{const[ax,ay]=P(STARS[i]),[bx,by]=P(t);x.save();x.translate((ax+bx)/2,(ay+by)/2);x.rotate(Math.atan2(by-ay,bx-ax));x.beginPath();x.moveTo(8,0);x.lineTo(-5,-7);x.lineTo(-5,7);x.fill();x.restore()});
+    let[px,py]=P(STARS[0]);x.fillStyle='#55ff9a';x.beginPath();x.arc(px,py,20,0,7);x.fill();x.fillStyle='#06301a';x.font='bold 24px Georgia';x.fillText('1',px,py+1);
+    [px,py]=P(STARS[12]);x.fillStyle='#fff';x.font='52px Georgia';x.fillText('\u2605',px,py);},512,600);
+  const stand=new T.Group(),top=new T.Group();stand.position.set(CX+44,1,26.7);top.position.y=1.5;top.rotation.x=-.75;stand.add(top);celN.add(stand);
+  const stone=0x6d7590,dark=0x3a4058,gold=0xd9a94a;
+  part(stand,'box',dark,0,.08,0,2.3,.16,.8);part(stand,'box',stone,0,.22,0,2,.14,.62);
+  for(const e of[-1,1]){part(stand,'cyl',stone,e*.82,.85,-.05,.26,1.2,.26);part(stand,'box',dark,e*.82,1.48,-.05,.36,.14,.36)}
+  /* the slab, its frame, gold corners and a star on top */
+  part(top,'box',dark,0,0,-.1,2.3,2.64,.16);
+  for(const e of[-1,1]){part(top,'box',stone,e*1.11,0,.01,.18,2.64,.14);part(top,'box',stone,0,e*1.27,.01,2.4,.18,.14);for(const f of[-1,1])part(top,'ball',gold,e*1.11,f*1.27,.09,.2,.2,.14)}
+  const star5=part(top,'box',gold,0,1.52,.02,.3,.3,.1);star5.rotation.z=Math.PI/4;part(top,'box',gold,0,1.52,.02,.3,.3,.1);
+  const gem=new T.Mesh(new T.SphereGeometry(.09,10,8),new T.MeshBasicMaterial({color:0x8fe8ff,fog:false,toneMapped:false}));gem.position.set(0,1.52,.11);top.add(gem);
+  /* the chart itself wakes only when Pip is up on the balcony */
+  const b=new T.Mesh(new T.PlaneGeometry(2.04,2.39),new T.MeshBasicMaterial({map,transparent:true,fog:false,toneMapped:false}));b.position.z=.02;b.visible=false;top.add(b);star.board=b;
+  celProps.push([44,26.7,.7])}
 function starTick(){const lx=hero.position.x-CX,z=hero.position.z;
   if(star.board)star.board.visible=S.fy>.85&&lx>42.6&&z>25.8&&z<34;
   if(S.sealStar){if(star.i<13&&celRoot){for(const[c,r]of STARS)starLight(c,r,true);star.i=13}return}
-  if(S.cut||S.jump>0||S.fy>.1||lx<36||lx>=43||z<27||z>=34){star.at='';return}
+  /* stepping off the star floor puts them all out */
+  if(!S.cut&&(lx<36||lx>=43||z<27||z>=34)){star.at='';if(star.i){starClear();sfx('portal',.35,0,.7);banner('The stars go dark')}return}
+  if(S.cut||S.jump>0||S.fy>.1){star.at='';return}
   const c=Math.floor(lx-36),r=Math.floor(z-27);if(Math.abs(lx-36.5-c)>.33||Math.abs(z-27.5-r)>.33)return; /* only a foot well inside a tile counts */
   const key=c+','+r;if(key===star.at)return;star.at=key;
   if(STARS.slice(0,star.i).some(t=>t[0]===c&&t[1]===r))return;
@@ -4010,7 +4030,7 @@ async function wardDefeated(){const b=ward,v=b.v,p=v.g.position;b.st='dead';if(b
 function elenSlab(){say('A slab of weathered stone, names scratched in a long column. The last one is fresher than the rest.','Elen, Keeper of the Light. “The light keeps those the sea cannot.”','Pip [sad]: Mira\u2019s mother. So this is where Garrick laid her.','Flicker [sad]: Elen... I know that name. Why do I know that name?')}
 function celGoal(){if(NEWCEL&&sf.on&&sf.phase===3)return sf.st==='trap'?'Trapped! Strike now!':'Light all four braziers to trap her · '+sf.lit.filter(Boolean).length+' of 4.';if(NEWCEL&&sf.on&&sf.phase===2)return sf.st==='stun'?'Stunned! Strike now!':sf.dark?'Relight the braziers · '+sf.lit.filter(Boolean).length+' of 4.':'Thrust the torch as she pounces, or slash her stuck leg.';if(NEWCEL&&sf.on)return sf.st==='down'?'Strike her while she is on her back!':'Burn her three ropes · '+sf.burnt.filter(Boolean).length+' of 3.';if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
   if(NEWCEL&&shRoom.area&&!S.sealShadow)return 'Shadow Room · Send Flicker to a lamp, then turn the statues until their shadows match the wall.';
-  if(NEWCEL&&star.area&&!S.sealStar)return 'Star Room · Walk the star path in order. A wrong star sends you back. Look from the balcony.';
+  if(NEWCEL&&star.area&&!S.sealStar)return 'Star Room · Walk the star path in order. A wrong star sends you back, and stepping off puts them out. The chart is on the balcony.';
   if(NEWCEL)return S.cellDone?'':S.webBurnt?'Find Mira in the nest beyond the web.':S.lantern?'Burn the thick web on the north side.':seals()===3?'The stair is whole. Climb to the glowing chest.':'Win the three seals to raise the stair to the chest · '+seals()+' of 3.';
   return ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
