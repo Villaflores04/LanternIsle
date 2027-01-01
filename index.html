@@ -2160,7 +2160,7 @@ function frame(now){
     if(S.dun===1&&puzzleHold(x,z)){x=z=0;S.mvx=S.mvz=0}
     const d=Math.hypot(x,z),moving=d>.15;
     const angTo=(a,b,k)=>{let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*k};
-    {if(moving&&d>1){x/=d;z/=d}const gs_=(S.aim?.4:S.guard>.5?.55:1)*(onLog(hero.position.x,hero.position.z)?.42:1),tx=moving?x*4.4*gs_:0,tz=moving?z*4.4*gs_:0,ka=Math.min(1,dt*(moving?16:22));S.mvx=(S.mvx||0)+(tx-(S.mvx||0))*ka;S.mvz=(S.mvz||0)+(tz-(S.mvz||0))*ka;
+    {if(moving&&d>1){x/=d;z/=d}const gs_=(S.aim?.4:S.guard>.5?.55:1)*(onLog(hero.position.x,hero.position.z)?.42:1)*(S.webSlow>0?.45:1),tx=moving?x*4.4*gs_:0,tz=moving?z*4.4*gs_:0,ka=Math.min(1,dt*(moving?16:22));S.mvx=(S.mvx||0)+(tx-(S.mvx||0))*ka;S.mvz=(S.mvz||0)+(tz-(S.mvz||0))*ka;
       if(Math.abs(S.mvx)+Math.abs(S.mvz)>.02)slide(hero.position,S.mvx*dt,S.mvz*dt,.28);if(S.aim&&S.aim.drag)S.face=angTo(S.face,S.aim.dir,Math.min(1,dt*30));else if(moving&&S.guard<.5)S.face=angTo(S.face,Math.atan2(x,z),Math.min(1,dt*20))}
     hero.rotation.y=S.face;
     const step=moving?Math.sin(time*(S.aim?8:13))*(S.aim?.6:1):0;
@@ -3422,7 +3422,7 @@ function fire(){const b=boss,p=b.v.g.position,a0=Math.atan2(hero.position.x-p.x,
   if(b.p2&&(++b.n)%2===0)for(let i=0;i<10;i++)shoot(p.x,p.z,i*Math.PI/5+.2)}
 function clearOrbs(){orbs.forEach(o=>scene.remove(o.m));orbs.length=0}
 function bossReset(){const b=boss;clearOrbs();b.hp=b.max;b.p2=false;b.st='idle';b.t=1.2;b.v.g.position.set(DX+32,0,13);b.v.g.scale.setScalar(1.5);b.v.g.visible=true;b.adds.forEach(e=>{e.dead=true;e.die=0;e.g.visible=false});b.adds.length=0;$('bossfill').style.width='100%'}
-function respawn(){kdRespawnCheck();if(S.dun===6){twRespawn();return}if(S.dun===5){mineRespawn();camAt.copy(hero.position);return}if(S.dun===4){fortRespawn();camAt.copy(hero.position);return}if(S.dun===3){coralRespawn();return}if(S.dun===2){if(ward.st!=='off'&&ward.st!=='dead'){wardReset();hero.position.set(CX+37.5,0,13.5)}else hero.position.set(CX+21.5,0,33.3)}else if(S.dun){if(boss.st!=='off'&&boss.st!=='dead'){bossReset();hero.position.set(DX+28.5,0,14.5)}else hero.position.set(DX+7.5,0,21.4)}else if(hero.position.x>=TX-10&&hero.position.x<TX+90)tideRespawn();else if(hero.position.x>=SH-10)hero.position.set(shM(SH+6),0,14.8);else if(hero.position.x>=QX-10&&hero.position.x<QX+90)hero.position.set(QX+9.2,0,shore(QX+9.2)-3.2);else hero.position.set(16.5,0,21);camAt.copy(hero.position)}
+function respawn(){kdRespawnCheck();if(S.dun===6){twRespawn();return}if(S.dun===5){mineRespawn();camAt.copy(hero.position);return}if(S.dun===4){fortRespawn();camAt.copy(hero.position);return}if(S.dun===3){coralRespawn();return}if(S.dun===2&&NEWCEL){if(sf.on){sfReset();hero.position.set(CX+23.5,0,11.3)}else hero.position.set(CX+23,0,33.3)}else if(S.dun===2){if(ward.st!=='off'&&ward.st!=='dead'){wardReset();hero.position.set(CX+37.5,0,13.5)}else hero.position.set(CX+21.5,0,33.3)}else if(S.dun){if(boss.st!=='off'&&boss.st!=='dead'){bossReset();hero.position.set(DX+28.5,0,14.5)}else hero.position.set(DX+7.5,0,21.4)}else if(hero.position.x>=TX-10&&hero.position.x<TX+90)tideRespawn();else if(hero.position.x>=SH-10)hero.position.set(shM(SH+6),0,14.8);else if(hero.position.x>=QX-10&&hero.position.x<QX+90)hero.position.set(QX+9.2,0,shore(QX+9.2)-3.2);else hero.position.set(16.5,0,21);camAt.copy(hero.position)}
 function bossStrike(hit){const b=boss;if(b.st==='off'||b.st==='dead'||b.st==='blink'||b.inv>0)return;const p=b.v.g.position;if(!hit(p.x,p.z,.7))return;
   b.hp-=atk.m.dmg*S.dmgMul;b.inv=.5;sfx('hit',.6);spark(p.x,p.z,0xffd23d);burst(p.x,p.z,0xc58bff,10);atk.stop=.07;atk.shake=.18;$('bossfill').style.width=Math.max(0,b.hp/b.max*100)+'%';
   if(b.hp<=0){bossDefeated();return}
@@ -3500,7 +3500,7 @@ function dunStrike(hit){vyStrike(hit);kdStrike(hit);volcStrike(hit);if(!S.dun)kr
   if(S.dun===5){mineStrike(hit);return}
   if(S.dun===4){fortStrike(hit);return}
   if(S.dun===3){oriStrike(hit);return}
-  if(S.dun===2){wardStrike(hit);return}
+  if(S.dun===2){if(NEWCEL)sfStrike(hit);else wardStrike(hit);return}
   puzzleStrike(hit);bossStrike(hit)}
 function dunTick(dt,time){
   if(S.sealCool>0)S.sealCool-=dt;
@@ -3735,6 +3735,67 @@ function nestCam(){if(S.cut)return;const z=hero.position.z,on=!!spider&&z<12;
   if(on){const p=spider.g.position;camTo(CX+Math.max(19,Math.min(28,(hero.position.x+p.x)/2-CX)),Math.max(5,Math.min(9.5,(z+p.z)/2-.5)))}else if(nestLook)camTo(null);nestLook=on}
 function spiderDemo(dt){const s=spider;if((s.t-=dt)>0)return;const n=SPIDER_SHOW[s.n%SPIDER_SHOW.length];s.n++;s.g.position.set(CX+23.5,0,6);s.play(n);
   s.t=Math.max(3,s.clips[n]?s.clips[n].duration+1.2:3);banner(n+' · '+((s.n-1)%SPIDER_SHOW.length+1)+' of '+SPIDER_SHOW.length)}
+/* ---------- the fight. Phase 1 "Hanging": she hangs from three ropes over the nest.
+   Burn all three and she lands on her back; strike, then she climbs up and the ropes regrow.
+   ?newcellar&boss starts at the nest door */
+const SPIBOSS=NEWCEL&&/[?&]boss\b/.test(location.search),ROPEX=[19.5,23,26.5],SACS=[[15,9],[31,9.5]];
+const sf={on:false,hp:18,phase:1,st:'off',t:0,atk:'',at:0,n:0,inv:0,burnt:[false,false,false],egg:null,balls:[],kids:[],fang:null,ropeM:null};
+function sfRope(i){const o=celN.getObjectByName('Rope_'+(i+1));if(o&&!o.userData.own){o.userData.own=celShade(new T.MeshBasicMaterial({color:0xd9dde8,transparent:true,side:T.DoubleSide,fog:false}),.3);o.traverse(c=>{if(c.isMesh)c.material=o.userData.own})}return o}
+function sfRopeSet(i,burnt){sf.burnt[i]=burnt;const o=sfRope(i);if(!o)return;o.visible=true;const m=o.userData.own;
+  if(!burnt){m.color.set(0xd9dde8);m.opacity=1;return}
+  const a=new T.Color(0xd9dde8),b=new T.Color(0xff7a1f);tween(.9,k=>{if(!sf.burnt[i])return;m.color.copy(a).lerp(b,Math.min(1,k*2.5));m.opacity=1-Math.max(0,(k-.4)/.6);o.visible=k<.98})}
+const sfSac=i=>celN.getObjectByName('EggSac_'+(i+1));
+function sfDropEgg(){const e=sf.egg;if(!e)return;const o=sfSac(e.i);if(o){o.scale.setScalar(1);o.updateMatrix()}celN.remove(e.glow);sf.egg=null}
+function sfClear(){for(const b of sf.balls)celN.remove(b.m);for(const k of sf.kids)celN.remove(k.g);sf.balls=[];sf.kids=[];sfDropEgg();sf.atk='';if(sf.fang)sf.fang.visible=false;S.webSlow=0;
+  for(let i=0;i<3;i++)sfRopeSet(i,false);for(let i=0;i<2;i++){const o=sfSac(i);if(o)o.visible=true}}
+function sfDoor(shut){if(!shut)return celOpenWeb();for(let z=12;z<14;z++)for(let x=22;x<25;x++)gc[z][x]='#'}
+function sfReset(){if(!spider)return;const was=sf.on;sfClear();sf.on=false;sf.st='off';if(was){bossHide();playTheme(null);sfDoor(false)}
+  spider.g.position.set(CX+23.5,0,6);spider.g.rotation.y=0;spider.base='Hang';spider.play('Hang',0)}
+function sfStart(){sfClear();sf.on=true;sf.st='hang';sf.hp=18;sf.t=2;sf.n=0;sf.inv=0;sfDoor(true);bossShow('Giant Spider');$('bossfill').style.width='100%';banner('The Giant Spider');sfx('boom',.6);hud()}
+function sfBall(){const p=spider.g.position,m=new T.Mesh(new T.SphereGeometry(.22,10,8),new T.MeshBasicMaterial({color:0xe8ecf6,fog:false,toneMapped:false}));
+  const x=p.x+Math.sin(spider.g.rotation.y)*1.5,z=p.z+Math.cos(spider.g.rotation.y)*1.5,dx=hero.position.x-x,dz=hero.position.z-z,d=Math.hypot(dx,dz)||1;
+  m.position.set(x,1.5,z);celN.add(m);sf.balls.push({m,vx:dx/d*6.5,vz:dz/d*6.5,vy:-(1.5-.6)/Math.max(.25,d/6.5),t:3});sfx('slash0',.6)}
+function sfEgg(){const i=sf.n%2,[x,z]=SACS[i],o=sfSac(i);if(o)o.visible=true;
+  const glow=new T.Mesh(new T.RingGeometry(.7,.95,32),new T.MeshBasicMaterial({color:0xff8a3d,transparent:true,side:T.DoubleSide,depthWrite:false,fog:false,toneMapped:false}));glow.rotation.x=-Math.PI/2;glow.position.set(CX+x,.07,z);celN.add(glow);
+  sf.egg={i,x:CX+x,z,t:8,glow};banner('Egg sac pulsing on the '+(x<23?'left':'right')+' · burn it!')}
+function sfKid(x,z){const g=new T.Group();part(g,'ball',0x3b2130,0,.26,-.08,.4,.32,.46);part(g,'ball',0x2a1822,0,.22,.2,.24,.2,.24);for(const e of[-1,1]){part(g,'ball',0xff3a22,e*.06,.27,.31,.06,.06,.06);for(let i=0;i<3;i++){const l=part(g,'box',0x2a1822,e*.3,.18,-.2+i*.18,.34,.05,.05);l.rotation.z=-e*.55}}
+  g.position.set(x,0,z);celN.add(g);sf.kids.push({g,ph:Math.random()*6,t:.6})}
+function sfTarget(){if(!sf.on)return null;const hx=hero.position.x,hz=hero.position.z;
+  if(sf.egg&&Math.hypot(hx-sf.egg.x,hz-sf.egg.z)<1.7)return{egg:true};
+  if(sf.st==='hang')for(let i=0;i<3;i++)if(!sf.burnt[i]&&Math.hypot(hx-CX-ROPEX[i],hz-6)<1.25)return{rope:i};return null}
+function sfBurnEgg(){const e=sf.egg;burst(e.x,e.z,0xff7a1f,14);const o=sfSac(e.i);sfDropEgg();if(o)o.visible=false;sfx('boom',.4)}
+function sfBurn(){const t=sfTarget();if(!t)return false;if(torch)torch.play('BurnWeb');const x=t.egg?sf.egg.x:CX+ROPEX[t.rope],z=t.egg?sf.egg.z:6;S.face=Math.atan2(x-hero.position.x,z-hero.position.z);
+  if(t.egg){sfBurnEgg();return true}
+  sfRopeSet(t.rope,true);burst(x,z,0xffb347,10);sfx('boom',.35);
+  if(sf.burnt.every(Boolean)){sf.st='down';sf.t=7.5;sf.atk='';sf.fang.visible=false;spider.base='Flipped';spider.play('Fall',.15);atk.shake=.35;sfx('boom',.9);banner('She falls! Strike now!')}
+  hud();return true}
+function sfStrike(hit){if(!sf.on)return;
+  for(const b of sf.balls)if(hit(b.m.position.x,b.m.position.z,.35)){b.t=0;burst(b.m.position.x,b.m.position.z,0xffb347,8)}
+  for(const k of sf.kids)if(!k.dead&&hit(k.g.position.x,k.g.position.z,.4)){k.dead=true;burst(k.g.position.x,k.g.position.z,0xff5a3d,10);sfx('hit',.5)}
+  if(sf.egg&&hit(sf.egg.x,sf.egg.z,.7))sfBurnEgg();
+  const p=spider.g.position;if(sf.st!=='down'||sf.inv>0||!hit(p.x,p.z,1.3))return;
+  sf.hp=Math.max(12,sf.hp-atk.m.dmg*S.dmgMul);sf.inv=.45;sfx('hit',.6);spark(p.x,p.z+.8,0xffd23d);burst(p.x,p.z+.8,0xff5a3d,10);atk.stop=.07;atk.shake=.18;spider.play('Hurt',.1);$('bossfill').style.width=sf.hp/18*100+'%';
+  /* phase 2 is not built yet: the fight ends here for now */
+  if(sf.hp<=12){sf.phase=2;sfClear();sf.on=false;sf.st='off';spider.base='Hang';spider.play('GetUp',.15);bossHide();playTheme(null);sfDoor(false);banner('Phase 1 cleared');hud()}}
+function sfTick(dt,time){if(!sf.on)return;const p=spider.g.position,hx=hero.position.x,hz=hero.position.z;sf.inv=Math.max(0,sf.inv-dt);S.webSlow=Math.max(0,(S.webSlow||0)-dt);
+  if(!sf.fang){sf.fang=new T.Mesh(new T.SphereGeometry(.2,10,8),new T.MeshBasicMaterial({color:0x9dff6a,transparent:true,depthTest:false,blending:T.AdditiveBlending,fog:false,toneMapped:false}));celN.add(sf.fang);sf.fang.visible=false}
+  for(let i=sf.balls.length-1;i>=0;i--){const b=sf.balls[i],q=b.m.position;q.x+=b.vx*dt;q.z+=b.vz*dt;q.y=Math.max(.6,q.y+b.vy*dt);b.t-=dt;
+    if(b.t>0&&Math.hypot(q.x-hx,q.z-hz)<.5){b.t=0;const gx=-b.vx/6.5,gz=-b.vz/6.5;
+      if(S.guard>.6&&gx*Math.sin(S.face)+gz*Math.cos(S.face)>.1){sfx('clang',.8);spark(q.x,q.z,0xffe9a6)}else{S.webSlow=3;burst(hx,hz,0xe8ecf6,10);sfx('hit',.4);banner('Webbed! Pip is slowed')}}
+    if(b.t<=0){celN.remove(b.m);sf.balls.splice(i,1)}}
+  for(let i=sf.kids.length-1;i>=0;i--){const k=sf.kids[i];if(k.dead){celN.remove(k.g);sf.kids.splice(i,1);continue}
+    const q=k.g.position,dx=hx-q.x,dz=hz-q.z,d=Math.hypot(dx,dz)||1;k.ph+=dt*16;k.t-=dt;k.g.rotation.y=Math.atan2(dx,dz);k.g.position.y=Math.abs(Math.sin(k.ph))*.05;
+    if(k.t<=0&&d>.35){const sx=dx/d*2.1*dt,sz=dz/d*2.1*dt;if(!dunBlocked(q.x+sx,q.z,.2))q.x+=sx;if(!dunBlocked(q.x,q.z+sz,.2))q.z+=sz}
+    if(k.t<=0&&d<.5&&hero.position.y<.45){hurt(q);k.t=.9;if(!sf.on)return}}
+  if(sf.egg){const e=sf.egg,o=sfSac(e.i),q=1+.18*Math.abs(Math.sin(time*(e.t<3?12:6)));e.t-=dt;if(o){o.scale.setScalar(q);o.updateMatrix()}e.glow.material.opacity=.45+.4*Math.abs(Math.sin(time*6));e.glow.scale.setScalar(Math.max(.4,e.t/8*1.6));
+    if(e.t<=0){sfDropEgg();if(o)o.visible=false;sfKid(e.x-.4,e.z);sfKid(e.x+.4,e.z);sfx('boom',.35);banner('The eggs hatch!')}}
+  sf.t-=dt;
+  if(sf.st==='hang'){spider.g.rotation.y=Math.max(-.5,Math.min(.5,Math.atan2(hx-p.x,hz-p.z)));
+    if(sf.atk){sf.at-=dt;if(sf.at<=0){if(sf.atk==='WebSpit')sfBall();else sfEgg();sf.atk=''}}
+    else if(sf.t<=0&&spider.now==='Hang'){sf.n++;sf.atk=sf.n%3===0&&!sf.egg&&sf.kids.length<3?'EggSac':'WebSpit';spider.play(sf.atk,.15);sf.at=spider.clips[sf.atk].duration*.65;sf.t=3.4}}
+  else if(sf.st==='down'&&sf.t<=0){sf.st='up';spider.base='Hang';spider.play('GetUp',.15);sf.t=spider.clips.GetUp.duration+.8}
+  else if(sf.st==='up'&&sf.t<=0){sf.st='hang';sf.t=1.5;for(let i=0;i<3;i++)sfRopeSet(i,false);banner('The ropes grow back');hud()}
+  sf.fang.visible=sf.atk==='WebSpit';if(sf.fang.visible){sf.fang.position.set(p.x+Math.sin(spider.g.rotation.y)*1.6,1.35,p.z+Math.cos(spider.g.rotation.y)*1.6);sf.fang.scale.setScalar(1+.6*Math.abs(Math.sin(time*18)))}}
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/giant_spider.glb',g=>{try{spiderInstall(g)}catch(e){console.warn('models/giant_spider.glb not used:',e)}});
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/sunken_cellar.glb',g=>{try{cellarInstall(g)}catch(e){console.warn('models/sunken_cellar.glb not used:',e)}});
 const celEn=[];
@@ -3807,7 +3868,7 @@ async function act2Start(){
   hatch.visible=true;S.act2=true;uiCut(false);S.cut=false;camTo(null);S.goalText='';hud();banner('The hatch is open');
   moveTo(G_,22.8,22.4,1).then(()=>{});S.garrickA2=G_}
 async function enterCel(){S.cut=true;fade(1);await wait(.5);
-  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;S.sealFlood=S.sealFlood||/[?&]seals\b/.test(location.search);S.sealShadow=S.sealShadow||/[?&]seals\b/.test(location.search);S.sealStar=S.sealStar||/[?&]seals\b/.test(location.search);if(S.webBurnt)celOpenWeb()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);if(SPIDEMO){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.webBurnt=true;S.dirty=true;celOpenWeb();lampLight.distance=13;hero.position.set(CX+23.5,0,10.8);camAt.set(CX+23.5,0,8.5)}lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
+  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;S.sealFlood=S.sealFlood||/[?&]seals\b/.test(location.search);S.sealShadow=S.sealShadow||/[?&]seals\b/.test(location.search);S.sealStar=S.sealStar||/[?&]seals\b/.test(location.search);if(S.webBurnt)celOpenWeb();sfReset()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);if(SPIDEMO||SPIBOSS){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.webBurnt=true;S.dirty=true;celOpenWeb();lampLight.distance=13;hero.position.set(CX+23.5,0,SPIBOSS?11.3:10.8);camAt.set(CX+23.5,0,8.5)}lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
 async function exitCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=0;cel.visible=false;mood('grey');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(19.5,0,21.7);S.face=0;camAt.copy(hero.position);playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
 async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CX+37.5,7,true);
@@ -3845,13 +3906,13 @@ async function wardDefeated(){const b=ward,v=b.v,p=v.g.position;b.st='dead';if(b
   uiCut(false);
   endAct('Act II complete','The Lantern lit the dark, the Drowned Keeper fell, and Veyra has taken Mira to the Hollow Hand Fortress. Her last word was an apology. Next: the Brine Tunnels, the Tide Hook, and the road to the Fortress.','Continue',act3Start)}
 function elenSlab(){say('A slab of weathered stone, names scratched in a long column. The last one is fresher than the rest.','Elen, Keeper of the Light. “The light keeps those the sea cannot.”','Pip [sad]: Mira\u2019s mother. So this is where Garrick laid her.','Flicker [sad]: Elen... I know that name. Why do I know that name?')}
-function celGoal(){if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
+function celGoal(){if(NEWCEL&&sf.on)return sf.st==='down'?'Strike her while she is on her back!':'Burn her three ropes · '+sf.burnt.filter(Boolean).length+' of 3.';if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
   if(NEWCEL&&shRoom.area&&!S.sealShadow)return 'Shadow Room · Send Flicker to a lamp, then turn the statues until their shadows match the wall.';
   if(NEWCEL&&star.area&&!S.sealStar)return 'Star Room · Walk the star path in order. A wrong star sends you back. Look from the balcony.';
   if(NEWCEL)return S.webBurnt?'The way north is open.':S.lantern?'Burn the thick web on the north side.':seals()===3?'The stair is whole. Climb to the glowing chest.':'Win the three seals to raise the stair to the chest · '+seals()+' of 3.';
   return ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
-  if(NEWCEL){if(near(CX+17,15.3,1.8)){elenSlab();return true}
+  if(NEWCEL){if(sfBurn())return true;if(near(CX+17,15.3,1.8)){elenSlab();return true}
     if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6,1.7)){openTorchChest();return true}
     for(let i=0;i<3;i++)if(near(CX+WHEELS[i][1],WHEELS[i][2],1.4)){floodTurn(i);return true}
     if(near(CX+10.5,22.5,1.3)){floodReset();return true}
@@ -3875,11 +3936,12 @@ function celTick(dt,time){
   if(S.dun!==2)return;
   if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((celRevealing?26:S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
     lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
-    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);if(spider&&hero.position.z<17){if(SPIDEMO&&idle)spiderDemo(dt);spider.tick(dt)}nestCam();floodTick(dt);stairTick(dt);chestTick(dt,time);shadeTick(dt);if(idle)starTick();
+    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);if(spider&&hero.position.z<17){if(SPIDEMO&&idle)spiderDemo(dt);spider.tick(dt)}nestCam();
+    if(idle&&spider&&!SPIDEMO&&!S.cellDone&&S.webBurnt&&!sf.on&&sf.phase===1&&hero.position.z<10.5)sfStart();if(idle)sfTick(dt,time);floodTick(dt);stairTick(dt);chestTick(dt,time);shadeTick(dt);if(idle)starTick();
     {const lx=hero.position.x-CX,inF=lx<13&&hero.position.z>12;if(inF!==flood.area){flood.area=inF;hud()}
       const inS=lx>33&&hero.position.z>12&&hero.position.z<24;if(inS!==shRoom.area){shRoom.area=inS;hud()}
       const inT=lx>33&&hero.position.z>25.5;if(inT!==star.area){star.area=inT;hud()}
-      if(idle&&!S.sealFlood&&inB(lx,hero.position.z,5,8,27,30))winSeal('sealFlood','Seal of the Flood');}if(S.webBurnt&&gc[12][22]==='#')celOpenWeb();
+      if(idle&&!S.sealFlood&&inB(lx,hero.position.z,5,8,27,30))winSeal('sealFlood','Seal of the Flood');}if(S.webBurnt&&!sf.on&&gc[12][22]==='#')celOpenWeb();
     if(idle&&hero.position.z>34.3&&Math.abs(hero.position.x-(CX+23))<3.6)exitCel();return}
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.6)+Math.sin(time*9)*.08;
   for(const f of cflames){if(!f.m.visible)continue;f.m.scale.set(.16*f.s*(1+.12*Math.sin(time*13+f.o)),.28*f.s*(1+.28*Math.sin(time*11+f.o*2)),.16*f.s)}
@@ -4719,7 +4781,7 @@ function resetControls(){S.cut=false;S.menu=false;S.skip=false;S.hookBusy=false;
   if(D.choice)endChoice(false);closeTalk();uiCut(false);camTo(null);$('bag').hidden=true;$('bagBack').hidden=true;$('menu').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.z=0;stick.id=null;$('knob').style.transform='';S.atkL=null}
 function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[c.g.position.x,c.g.position.z],shut=c=>!c.open&&c.g.visible!==false;
   if(S.dun===1){if(shut(c1)&&near(...cp(c1)))return 'Open';if(shut(c2)&&near(...cp(c2)))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
-  if(S.dun===2&&NEWCEL){if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6))return 'Open';if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
+  if(S.dun===2&&NEWCEL){if(sfTarget())return 'Burn';if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6))return 'Open';if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
