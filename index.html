@@ -3566,7 +3566,7 @@ if(NEWCEL){for(const row of gc)row.fill('#');
   for(const r of[[14,18,1,5],[30,34,1,5],[21,27,1,3]])for(let z=r[2];z<r[3];z++)for(let x=r[0];x<r[1];x++)gc[z][x]='#'; /* web ledges */
   celProps.push([15.5,6.5,.4],[30.5,6.5,.4],[19,10.5,.4],[27,10.5,.4],[17.5,8,.5],[28.5,8,.5],[15,9,.6],[31,9.5,.6]);
   /* braziers, pillars, statues, wheel A and Elen's slab: x, z, radius */
-  celProps.push([15.75,17.8,.45],[30.2,17.8,.45],[15.7,14.7,.5],[30.3,14.7,.5],[15.7,25.2,.5],[30.3,25.2,.5],[37,15,.6],[41,15,.6],[39,19,.6],[33.5,12.8,.55],[44.2,12.8,.55],[44.2,23.2,.55],[12.2,17.35,.35],[1.8,21.9,.35],[8,13.15,.35],[10.5,22.5,.25],[35,17,.35],[39,13.2,.3],[39,22,.35],[16.6,15.25,.45],[17.4,15.25,.45])}
+  celProps.push([15.75,17.8,.45],[30.2,17.8,.45],[15.7,14.7,.5],[30.3,14.7,.5],[15.7,25.2,.5],[30.3,25.2,.5],[37,15,.6],[41,15,.6],[39,19,.6],[33.5,12.8,.55],[44.2,12.8,.55],[44.2,23.2,.55],[12.2,17.35,.35],[1.8,21.9,.35],[8,13.15,.35],[10.5,22.5,.25],[23.5,18.4,.55],[35,17,.35],[39,13.2,.3],[39,22,.35],[16.6,15.25,.45],[17.4,15.25,.45])}
 /* Flood Room: a wheel lifts the water one level (Low, Middle, High) and flips gates; rafts float into place when the water and gate allow */
 const flood={w:0,g:[true,true,false],busy:0,spin:null,area:false};
 const inB=(x,z,x0,x1,z0,z1)=>x>=x0&&x<=x1&&z>=z0&&z<=z1;
@@ -3580,7 +3580,7 @@ function floodH(x,z){if(inB(x,z,10,13,16,23))return 0;if(inB(x,z,1,4,16,23))retu
   if(raftUp(1)){const t=raftWN(x,z);if(t!==null)return 1+t}
   if(flood.w===0&&flood.g[2]){if(inB(x,z,10.7,12.3,23,24))return -.8*(z-23);if(CAUSE.some(c=>inB(x,z,c[0],c[0]+1,c[1],c[1]+1)))return -.8}
   return null}
-const celH=(x,z)=>x<13?(floodH(x,z)||0):x>=43&&x<=45&&z>=26&&z<34?Math.min(1,34-z):0;
+const celH=(x,z)=>x<13?(floodH(x,z)||0):x>=43&&x<=45&&z>=26&&z<34?Math.min(1,34-z):x>=22&&x<=25&&z>=17&&z<24?Math.min(2,(24-z)/2):0; /* the last part is the stair and the chest pillar */
 function celBlk(x,z,r){const lx=x-CX;
   if(lx<13.4)for(const[i,j]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]])if(lx+i<13&&floodH(lx+i,z+j)===null)return true;if(Math.abs(celH(lx,z)-celH(hero.position.x-CX,hero.position.z))>.6)return true;return celProps.some(p=>Math.hypot(lx-p[0],z-p[1])<p[2]+r*.8)}
 /* darkness: everything in the new model fades to black away from Pip. min is what stays visible, so flames and carved clues still glow */
@@ -3673,6 +3673,18 @@ function starTick(){const lx=hero.position.x-CX,z=hero.position.z;
   if(STARS.slice(0,star.i).some(t=>t[0]===c&&t[1]===r))return;
   if(STARS[star.i][0]===c&&STARS[star.i][1]===r){starLight(c,r,true);star.i++;sfx('hit',.35,0,1+star.i*.08);if(star.i===13)winSeal('sealStar','Seal of Stars')}
   else{const had=star.i;starClear();star.at='';hero.position.set(CX+39.5,0,34.5);S.face=Math.PI;flash('#6fdcff');sfx('portal',.5,0,.7);if(had)banner('The stars go dark')}}
+/* the chest on the pillar: it glows from the start, the three stair sections are the only way up, and it holds the Lamp Torch */
+let celChest=null,celRevealing=false;
+async function openTorchChest(){S.cut=true;S.face=Math.PI;sfx('door',.6);const lid=celRoot&&celRoot.getObjectByName('Chest_Lid');
+  if(lid)await tween(.7,k=>{lid.rotation.x=-1.92*ease(k)});
+  S.lantern=true;S.eqB='lantern';S.dirty=true;lampLight.distance=13;hud();await itemGet('lantern','Lamp Torch');
+  celRevealing=true;camTo(CX+23,26);await wait(1.3);camTo(CX+23,14);await wait(1.5);camTo(null);celRevealing=false;
+  say('The Lamp Torch! Its flame pushes the dark back. That thick web on the north side will not like it.');S.cut=false;hud()}
+function chestTick(dt,time){const lid=celRoot&&celRoot.getObjectByName('Chest_Lid');if(lid&&S.lantern&&!S.cut)lid.rotation.x=-1.92;
+  if(celChest){celChest.visible=!S.lantern;celChest.material.opacity=.8+.2*Math.sin(time*2.4)}
+  if(seals()===3&&gc[18][23]==='#')for(let z=17;z<24;z++)for(let x=22;x<25;x++)gc[z][x]='.'}
+if(NEWCEL){const map=shadeTex(x=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,226,140,.95)');g.addColorStop(.35,'rgba(255,190,80,.45)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+  celChest=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,depthTest:false,fog:false,blending:T.AdditiveBlending}));celChest.position.set(CX+23.5,2.55,18.6);celChest.scale.setScalar(2.8);celChest.renderOrder=5;celN.add(celChest)}
 /* each solved room gives a seal, and each seal raises the next section of the stair, whichever order they're won in */
 const seals=()=>(S.sealFlood?1:0)+(S.sealShadow?1:0)+(S.sealStar?1:0);
 async function winSeal(key,name){S[key]=true;S.cut=true;jingle();banner(name);hud();camTo(CX+23.5,22);await wait(.9);sfx('boom',.5);atk.shake=.25;await wait(1.6);camTo(null);S.cut=false}
@@ -3768,7 +3780,7 @@ async function act2Start(){
   hatch.visible=true;S.act2=true;uiCut(false);S.cut=false;camTo(null);S.goalText='';hud();banner('The hatch is open');
   moveTo(G_,22.8,22.4,1).then(()=>{});S.garrickA2=G_}
 async function enterCel(){S.cut=true;fade(1);await wait(.5);
-  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;if(S.webBurnt)celOpenWeb()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
+  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;S.sealFlood=S.sealFlood||/[?&]seals\b/.test(location.search);S.sealShadow=S.sealShadow||/[?&]seals\b/.test(location.search);S.sealStar=S.sealStar||/[?&]seals\b/.test(location.search);if(S.webBurnt)celOpenWeb()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
 async function exitCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=0;cel.visible=false;mood('grey');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(19.5,0,21.7);S.face=0;camAt.copy(hero.position);playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
 async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CX+37.5,7,true);
@@ -3809,10 +3821,11 @@ function elenSlab(){say('A slab of weathered stone, names scratched in a long co
 function celGoal(){if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
   if(NEWCEL&&shRoom.area&&!S.sealShadow)return 'Shadow Room · Send Flicker to a lamp, then turn the statues until their shadows match the wall.';
   if(NEWCEL&&star.area&&!S.sealStar)return 'Star Room · Walk the star path in order. A wrong star sends you back. Look from the balcony.';
-  if(NEWCEL&&seals())return 'Seals won: '+seals()+' of 3.';
-  return NEWCEL?'The reworked cellar (preview): explore the new rooms. Puzzles come in the next steps.':ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
+  if(NEWCEL)return S.webBurnt?'The way north is open.':S.lantern?'Burn the thick web on the north side.':seals()===3?'The stair is whole. Climb to the glowing chest.':'Win the three seals to raise the stair to the chest · '+seals()+' of 3.';
+  return ward.st==='dead'?'':ward.started?'Stun the Drowned Keeper (let him charge into a wall) and strike. Jump the shockwave.':!S.lantern?'Open the glowing chest in the entry chamber.':!S.celDoorN?(S.sconce>=3?'':'Light all three sconces in the hall with your Lantern (stand close, press Swing).'):!S.bossKeyC?'Clear the vault and open its chest.':!S.celDoorK?'Open the boss door at the north of the vault.':'Enter the chamber beyond.'}
 function celAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)};
   if(NEWCEL){if(near(CX+17,15.3,1.8)){elenSlab();return true}
+    if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6,1.7)){openTorchChest();return true}
     for(let i=0;i<3;i++)if(near(CX+WHEELS[i][1],WHEELS[i][2],1.4)){floodTurn(i);return true}
     if(near(CX+10.5,22.5,1.3)){floodReset();return true}
     for(let i=0;i<3;i++){if(near(CX+PERCH[i][1],PERCH[i][2],1.3)){shadePerch(i);return true}if(near(CX+STAT[i][0],STAT[i][1],1.4)){shadeTurn(i);return true}}
@@ -3833,9 +3846,9 @@ function celTick(dt,time){
   hatch.visible=!!S.act2;
   celN.visible=NEWCEL&&S.dun===2;
   if(S.dun!==2)return;
-  if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
+  if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((celRevealing?26:S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
     lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
-    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);floodTick(dt);stairTick(dt);shadeTick(dt);if(idle)starTick();
+    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);floodTick(dt);stairTick(dt);chestTick(dt,time);shadeTick(dt);if(idle)starTick();
     {const lx=hero.position.x-CX,inF=lx<13&&hero.position.z>12;if(inF!==flood.area){flood.area=inF;hud()}
       const inS=lx>33&&hero.position.z>12&&hero.position.z<24;if(inS!==shRoom.area){shRoom.area=inS;hud()}
       const inT=lx>33&&hero.position.z>25.5;if(inT!==star.area){star.area=inT;hud()}
@@ -4679,7 +4692,7 @@ function resetControls(){S.cut=false;S.menu=false;S.skip=false;S.hookBusy=false;
   if(D.choice)endChoice(false);closeTalk();uiCut(false);camTo(null);$('bag').hidden=true;$('bagBack').hidden=true;$('menu').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.z=0;stick.id=null;$('knob').style.transform='';S.atkL=null}
 function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[c.g.position.x,c.g.position.z],shut=c=>!c.open&&c.g.visible!==false;
   if(S.dun===1){if(shut(c1)&&near(...cp(c1)))return 'Open';if(shut(c2)&&near(...cp(c2)))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
-  if(S.dun===2&&NEWCEL){if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
+  if(S.dun===2&&NEWCEL){if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6))return 'Open';if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
@@ -7838,7 +7851,8 @@ function rainTick(dt){const on=!!S.raining&&!S.dun&&!S.inside&&!S.room&&!S.cut;R
   for(let i=0;i<RAIN.n;i++){const o=i*6;P[o+1]-=dt*16;P[o+4]-=dt*16;if(P[o+4]<0){const y=10+Math.random()*2;P[o+1]=y;P[o+4]=y-.55;if(Math.random()<.008)puff(camAt.x+P[o],.05,camAt.z+P[o+2],1,0xdfeeff)}}RAIN.m.geometry.attributes.position.needsUpdate=true}
 
 /* ---------- item get: Pip lifts each new treasure high over his head with both hands, light rays behind it, a fanfare ---------- */
-function itemModel(id){const g=new T.Group(),M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.35,metalness:.2},o)),add=(geo,m,x,y,z,sx,sy,sz)=>{const q=new T.Mesh(geo,m);q.position.set(x,y,z);q.scale.set(sx,sy,sz);g.add(q);return q};
+function itemModel(id){if(NEWCEL&&id==='lantern'){const g=new T.Group();part(g,'cyl',0x3a2a1c,0,-.12,0,.09,.5,.09);part(g,'cyl',0x3a3f50,0,.18,0,.26,.14,.26);part(g,'ball',0xff7a1a,0,.34,0,.24,.3,.24);part(g,'ball',0xffd060,0,.4,0,.13,.2,.13);return g}
+  const g=new T.Group(),M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.35,metalness:.2},o)),add=(geo,m,x,y,z,sx,sy,sz)=>{const q=new T.Mesh(geo,m);q.position.set(x,y,z);q.scale.set(sx,sy,sz);g.add(q);return q};
   const gold=M(0xffc83d,{metalness:.4,emissive:0x9a6200,emissiveIntensity:.5}),steel=M(0xdfe8f0,{metalness:.5,roughness:.2,emissive:0x8a9bb0,emissiveIntensity:.55}),wood=M(0x8a5a36,{metalness:0});
   const own=swordClone(id==='sword'?'steel':id);if(own){own.rotation.x=-Math.PI/2;g.add(own);return g}
   if(id==='sword'||id==='tide'||id==='ember'){add(G.box,id==='ember'?M(0xff7a3a,{emissive:0xc03a10,emissiveIntensity:.6}):id==='tide'?M(0x7fd8ff,{emissive:0x2a8ab8,emissiveIntensity:.4}):steel,0,.35,0,.12,.9,.04);add(G.cone,steel,0,.85,0,.12,.14,.04);add(G.box,gold,0,-.12,0,.42,.07,.09);add(G.box,M(0x5a3418),0,-.3,0,.07,.28,.07);add(G.ball,gold,0,-.46,0,.1,.1,.1)}
