@@ -3709,6 +3709,33 @@ function torchInstall(g){const root=g.scene,flame=(c,o)=>new T.MeshBasicMaterial
   /* and a plain one for when it rides on his back */
   if(STOW){rig.body.remove(STOW.lantern)}const b=new T.Group();part(b,'cyl',0x3a2a1c,0,0,0,.07,.5,.07);part(b,'cyl',0x3a3f50,0,.3,0,.16,.1,.16);part(b,'ball',0xffa326,0,.4,0,.13,.18,.13);b.position.set(.2,.55,-.34);b.rotation.z=-.5;b.visible=false;rig.body.add(b);torch.stow=b;if(STOW)STOW.lantern=b}
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/lamp_torch.glb',g=>{try{torchInstall(g)}catch(e){console.warn('models/lamp_torch.glb not used:',e)}});
+/* the Giant Spider in the nest: model and clips here, the fight comes next.
+   ?newcellar&spider walks through every clip, to look them over */
+const SPIDEMO=NEWCEL&&/[?&]spider\b/.test(location.search),SPIDER_LOOPS=['Idle','Walk','Hang','Flipped','Stunned'],SPIDER_SHOW=['Idle','Walk','Hang','Fall','Flipped','GetUp','WebSpit','LegStab','Pounce','WebFloor','EggSac','LightsOut','Stunned','Hurt','Death'];
+let spider=null;
+function spiderInstall(gltf){const root=gltf.scene,done=new Map();['Cube','LampTorch_Rig'].forEach(n=>{const o=root.getObjectByName(n);if(o)o.parent.remove(o)});
+  root.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;o.castShadow=false;const m=o.material;let v=done.get(m);
+    if(!v){const lit=m.emissive.r+m.emissive.g+m.emissive.b>.05,c=m.color.clone(),map=m.map;if(map){map.encoding=T.LinearEncoding;map.needsUpdate=true;c.setScalar(1)}else if(!lit)c.multiplyScalar(1.6);
+      /* a little of his own colour as glow, so the dark hide still reads against the dark floor */
+      v=celShade(new T.MeshLambertMaterial({color:c,map,emissive:lit?m.emissive:map?new T.Color(.42,.34,.46):c.clone().multiplyScalar(.35),emissiveMap:!lit&&map?map:null,emissiveIntensity:lit?m.emissiveIntensity:1,skinning:true}),.05);done.set(m,v)}o.material=v});
+  const g=new T.Group();g.position.set(CX+23.5,0,6);g.add(root);celN.add(g);
+  const mixer=new T.AnimationMixer(root),clips={},acts={};gltf.animations.forEach(c=>{if(c.name.startsWith('Spider_')){const n=c.name.slice(7);clips[n]=c;acts[n]=mixer.clipAction(c)}});
+  spider={g,mixer,clips,base:'Hang',now:null,t:0,n:0,
+    play(n,fade=.2){const a=acts[n];if(!a)return;const was=spider.now&&acts[spider.now];const loop=SPIDER_LOOPS.includes(n);
+      if(was&&was!==a){if(fade)was.fadeOut(fade);else was.stop()}
+      a.reset().setLoop(loop?T.LoopRepeat:T.LoopOnce,loop?Infinity:1);a.clampWhenFinished=!loop;if(fade&&was&&was!==a)a.fadeIn(fade);a.play();spider.now=n},
+    tick(dt){mixer.update(dt);const n=spider.now;if(!n||SPIDER_LOOPS.includes(n)||acts[n].isRunning()||n==='Death')return;
+      /* the leap ends 2.6 tiles ahead: move him there as the clip lets go */
+      if(n==='Pounce'){g.position.x+=Math.sin(g.rotation.y)*2.6;g.position.z+=Math.cos(g.rotation.y)*2.6}
+      spider.play(n==='Fall'?'Flipped':spider.base,n==='Pounce'?0:.2)}};
+  spider.play(spider.base,0)}
+/* in the nest the camera holds between Pip and the spider, so all of it stays on screen */
+let nestLook=false;
+function nestCam(){if(S.cut)return;const z=hero.position.z,on=!!spider&&z<12;
+  if(on){const p=spider.g.position;camTo(CX+Math.max(19,Math.min(28,(hero.position.x+p.x)/2-CX)),Math.max(5,Math.min(9.5,(z+p.z)/2-.5)))}else if(nestLook)camTo(null);nestLook=on}
+function spiderDemo(dt){const s=spider;if((s.t-=dt)>0)return;const n=SPIDER_SHOW[s.n%SPIDER_SHOW.length];s.n++;s.g.position.set(CX+23.5,0,6);s.play(n);
+  s.t=Math.max(3,s.clips[n]?s.clips[n].duration+1.2:3);banner(n+' · '+((s.n-1)%SPIDER_SHOW.length+1)+' of '+SPIDER_SHOW.length)}
+if(NEWCEL&&T.GLTFLoader)loadGLB('models/giant_spider.glb',g=>{try{spiderInstall(g)}catch(e){console.warn('models/giant_spider.glb not used:',e)}});
 if(NEWCEL&&T.GLTFLoader)loadGLB('models/sunken_cellar.glb',g=>{try{cellarInstall(g)}catch(e){console.warn('models/sunken_cellar.glb not used:',e)}});
 const celEn=[];
 function cEnemy(gx,gz,type){enemy(CX+gx+.5,gz+.5,type);const e=enemies[enemies.length-1];if(globalBake)globalBake(e.g);celEn.push(e);return e}
@@ -3780,7 +3807,7 @@ async function act2Start(){
   hatch.visible=true;S.act2=true;uiCut(false);S.cut=false;camTo(null);S.goalText='';hud();banner('The hatch is open');
   moveTo(G_,22.8,22.4,1).then(()=>{});S.garrickA2=G_}
 async function enterCel(){S.cut=true;fade(1);await wait(.5);
-  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;S.sealFlood=S.sealFlood||/[?&]seals\b/.test(location.search);S.sealShadow=S.sealShadow||/[?&]seals\b/.test(location.search);S.sealStar=S.sealStar||/[?&]seals\b/.test(location.search);if(S.webBurnt)celOpenWeb()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
+  S.dun=2;cel.visible=!NEWCEL;celN.visible=NEWCEL;mood('cellar');if(NEWCEL){S.fy=S.camY=0;if(/[?&]torch\b/.test(location.search)){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.dirty=true;lampLight.distance=13}lanternG.visible=false;S.sealFlood=S.sealFlood||/[?&]seals\b/.test(location.search);S.sealShadow=S.sealShadow||/[?&]seals\b/.test(location.search);S.sealStar=S.sealStar||/[?&]seals\b/.test(location.search);if(S.webBurnt)celOpenWeb()}const ex=NEWCEL?23:21.5;hero.position.set(CX+ex,0,33.3);S.face=Math.PI;camAt.set(CX+ex,0,31);if(SPIDEMO){if(!S.lantern)S.eqB='lantern';S.lantern=true;S.webBurnt=true;S.dirty=true;celOpenWeb();lampLight.distance=13;hero.position.set(CX+23.5,0,10.8);camAt.set(CX+23.5,0,8.5)}lampLight.color.set(0xffc38a);lampLight.distance=S.lantern?13:6;playTheme(null);fade(0);banner('The Sunken Cellar');hud();await wait(.7);S.cut=false}
 async function exitCel(){S.cut=true;fade(1);await wait(.5);
   S.dun=0;cel.visible=false;mood('grey');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(19.5,0,21.7);S.face=0;camAt.copy(hero.position);playTheme(null);fade(0);hud();await wait(.5);S.cut=false}
 async function wardIntro(){const b=ward;b.started=true;S.cut=true;uiCut(true);playTheme(null);camTo(CX+37.5,7,true);
@@ -3848,7 +3875,7 @@ function celTick(dt,time){
   if(S.dun!==2)return;
   if(NEWCEL){celDark.pip.value.set(hero.position.x,hero.position.z);celDark.r.value+=((celRevealing?26:S.lantern?13:4.6)-celDark.r.value)*Math.min(1,dt*2);
     lampLight.position.set(hero.position.x,S.fy+1.9,hero.position.z+.5);lampLight.intensity=(S.lantern?1.6:.9)+Math.sin(time*9)*.08;
-    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);floodTick(dt);stairTick(dt);chestTick(dt,time);shadeTick(dt);if(idle)starTick();
+    lanternG.visible=false;if(torch&&S.lantern)torch.tick(dt);if(spider&&hero.position.z<17){if(SPIDEMO&&idle)spiderDemo(dt);spider.tick(dt)}nestCam();floodTick(dt);stairTick(dt);chestTick(dt,time);shadeTick(dt);if(idle)starTick();
     {const lx=hero.position.x-CX,inF=lx<13&&hero.position.z>12;if(inF!==flood.area){flood.area=inF;hud()}
       const inS=lx>33&&hero.position.z>12&&hero.position.z<24;if(inS!==shRoom.area){shRoom.area=inS;hud()}
       const inT=lx>33&&hero.position.z>25.5;if(inT!==star.area){star.area=inT;hud()}
