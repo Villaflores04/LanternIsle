@@ -3791,7 +3791,7 @@ function spiderInstall(gltf){const root=gltf.scene,done=new Map();['Cube','LampT
     if(!v){const lit=m.emissive.r+m.emissive.g+m.emissive.b>.05,c=m.color.clone(),map=m.map;if(map){map.encoding=T.LinearEncoding;map.needsUpdate=true;c.setScalar(1)}else if(!lit)c.multiplyScalar(1.6);
       /* a little of his own colour as glow, so the dark hide still reads against the dark floor */
       v=celShade(new T.MeshLambertMaterial({color:c,map,emissive:lit?m.emissive:map?new T.Color(.42,.34,.46):c.clone().multiplyScalar(.35),emissiveMap:!lit&&map?map:null,emissiveIntensity:lit?m.emissiveIntensity:1,skinning:true}),.05);done.set(m,v)}o.material=v});
-  const g=new T.Group();g.position.set(CX+23.5,0,6);g.add(root);celN.add(g);
+  const g=new T.Group();g.position.set(CX+23.5,0,6);g.add(root);celN.add(g);g.visible=SPIDEMO||SPIBOSS||(sf.phase>1&&sf.phase<4); /* out of sight until she makes her entrance */
   const mixer=new T.AnimationMixer(root),clips={},acts={};gltf.animations.forEach(c=>{if(c.name.startsWith('Spider_')){const n=c.name.slice(7);clips[n]=c;acts[n]=mixer.clipAction(c)}});
   spider={g,mixer,clips,base:'Hang',now:null,t:0,n:0,
     play(n,fade=.2){const a=acts[n];if(!a)return;const was=spider.now&&acts[spider.now];const loop=SPIDER_LOOPS.includes(n);
@@ -3845,7 +3845,7 @@ function sfTrap(){sf.dark=false;sfNoWebs();sfDown('trap','Stunned',5,'Trapped in
 function sfClear(){sfUnmark();sfShowOff();sfNoWebs();sf.dark=false;sf.braced=false;for(let i=0;i<4;i++)sfFlame(i,true);if(spider)sfStabAct().timeScale=1;for(const b of sf.balls)celN.remove(b.m);for(const k of sf.kids)celN.remove(k.g);sf.balls=[];sf.kids=[];sfDropEgg();sf.atk='';if(sf.fang)sf.fang.visible=false;S.webSlow=0;
   for(let i=0;i<3;i++)sfRopeSet(i,false);for(let i=0;i<2;i++){const o=sfSac(i);if(o)o.visible=true}}
 function sfDoor(shut){if(!shut)return celOpenWeb();for(let z=12;z<14;z++)for(let x=22;x<25;x++)gc[z][x]='#'}
-function sfReset(){if(!spider)return;const was=sf.on;sfClear();spider.g.visible=!S.cellDone;if(S.cellDone){sf.phase=4;sfNoRopes()}sf.on=false;sf.st='off';if(was){bossHide();playTheme(null);sfDoor(false)}
+function sfReset(){if(!spider)return;const was=sf.on;sfClear();spider.g.visible=!S.cellDone&&!!(sf.cast||sf.phase>1||SPIBOSS||SPIDEMO);if(S.cellDone){sf.phase=4;sfNoRopes()}sf.on=false;sf.st='off';if(was){bossHide();playTheme(null);sfDoor(false)}
   spider.g.position.set(CX+23.5,0,6);spider.g.rotation.y=0;spider.base=sf.phase===1?'Hang':'Idle';if(sf.phase===4){spider.play('Death',0);return}spider.play(spider.base,0)}
 function sfNoRopes(){for(let i=0;i<3;i++){sf.burnt[i]=true;const o=sfRope(i);if(o)o.visible=false}}
 function sfStart(){sfClear();if(sf.phase>1)sfNoRopes();if(sf.phase===3)sfDouse();sf.on=true;sf.st=sf.phase===1?'hang':'hunt';sf.hp=sf.phase===1?18:sf.phase===2?12:6;sf.t=2;sf.n=0;sf.inv=0;sfDoor(true);bossShow('Giant Spider');$('bossfill').style.width=sf.hp/18*100+'%';banner('The Giant Spider');sfx('boom',.6);hud()}
@@ -4030,7 +4030,7 @@ async function spiderIntro(){S.cut=true;uiCut(true);playTheme(null);sfDoor(true)
   await say('Veyra [sad]: ...Mira. Quiet. You will be fine. You must be fine.','Pip [angry]: Look at her! You can see what it’s doing! Why are you doing this?!');
   await say('Veyra [sad]: When I was nine, the black mist drowned my island, Corrin. Every soul I loved. I washed up on this shore with nothing.','Veyra [sad]: Elen took me in. Mira\u2019s mother. She taught me to light lamps, to read the tides, to be a person again. And then the mist took her too.','Veyra [angry]: The Heart is the only light bright enough to burn the mist from the sea. And to give back what it took.','Mira [shock]: You knew my mother?','Veyra [angry]: I am not conquering, boy. I am saving. I will bring her back, and I will take every shore on this coast to do it, if I have to.');
   await say('Veyra [calm]: Old mother. Wake. Do not kill the boy. Just keep him from my work.');
-  spider.g.visible=true;spider.play('Hang',0);sfx('boom',.8);await tween(1.1,k=>{spider.g.position.y=7*(1-ease(k))});spider.g.position.y=0;atk.shake=.4;sfx('boom',.9);await wait(.5);
+  spider.g.position.y=7;spider.g.visible=true;spider.play('Hang',0);sfx('boom',.8);await tween(1.1,k=>{spider.g.position.y=7*(1-ease(k))});spider.g.position.y=0;atk.shake=.4;sfx('boom',.9);await wait(.5);
   await say('The Giant Spider. She has nested under the old Keepers’ vault longer than anyone remembers, and now she answers to a witch’s will.','Pip [shock]: Garrick said the old Keepers left something to protect. No wonder nobody came to take it.');
   uiCut(false);camTo(null);S.cut=false;sf.stage=false;sfStart()}
 async function spiderDefeated(){S.cut=true;sf.stage=true;uiCut(true);playTheme('sorrow');const p=spider.g.position,{vey,mira,heart}=sfCast();camTo(p.x,p.z,true);
