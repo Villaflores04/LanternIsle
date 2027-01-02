@@ -4517,7 +4517,8 @@ async function btEnter(id,door,first){S.cut=true;fade(1);const t0=performance.no
     S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('brine');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door)}
   catch(e){console.warn(e);delete ASSET.p[BT_MODEL];if(id==='R7'&&!WH.g){WH.load=null;delete ASSET.p['models/wreck_hermit.glb']}fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again. ('+String(e&&e.message||e).slice(0,90)+')');return}
   finally{clearInterval(wait_);btLoading()}
-  playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
+  playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false;
+  if(id==='R4'&&!S.btWheelTip){S.btWheelTip=true;say('Flicker [hmm]: That door is high up on the west side. The yellow lever, up the east ramp, swings the raft west. The blue one raises the water.')}}
 async function btFall(){BT.falling=true;S.cut=true;S.rollT=0;const p=hero.position,y0=p.y;splashFX(p.x,p.z,.3,1.2);sfx('hup',.4);
   await tween(.35,k=>{p.y=y0+(-.5-y0)*k*k});fade(1);await wait(.35);p.copy(BT.safe);S.fy=S.camY=p.y;camAt.set(p.x,0,p.z);S.moving=false;fade(0);await wait(.2);S.cut=false;BT.falling=false}
 function btRespawn(){btShow(BT.id,BT.entry);hud()}
@@ -4533,6 +4534,12 @@ function btParts(R,g){R.tiles=[];R.rafts=[];R.pegs=[];R.posts=[];R.bridges=[];R.
     else if(/^BT_Post_R[3567]_/.test(n)){box.setFromObject(o);R.posts.push({id:n.slice(11),x:o.position.x,y:o.position.y,z:o.position.z,top:box.max.y-.2})}
     else if(/^BT_Bridge_R5/.test(n)){box.setFromObject(o);R.bridges.push({o,y0:o.position.y,x0:box.min.x-CK-.05,x1:box.max.x-CK+.05,z0:box.min.z-.06,z1:box.max.z+.06,y:box.max.y})}
     if(n==='BT_Shortcut_R3'){box.setFromObject(o);R.ramp={o,y0:o.position.y,x0:box.min.x-CK,x1:box.max.x-CK,z0:box.min.z-.05,z1:box.max.z+.05,top:box.max.y,low:box.min.y+.03}}});
+  if(/R4$/.test(g.name)){R.pegs.forEach(q=>q.o.visible=false);R.pegs=R.pegs.filter(q=>q.id!=='C');
+    for(const q of R.pegs){const water=q.id==='A',col=water?0x39b7ff:0xffc43d,o=new T.Group();o.position.set(q.x,q.y,q.z);g.add(o);
+      part(o,'box',0x4a3527,0,.18,0,.74,.36,.5);part(o,'box',col,0,.37,0,.58,.05,.36);
+      const arm=new T.Group();arm.position.set(0,.36,0);o.add(arm);part(arm,'cyl',0x9aa6b0,0,.42,0,.09,.84,.09);part(arm,'ball',col,0,.88,0,.28,.28,.28);arm.rotation.z=.6;
+      const tag=new T.Sprite(new T.SpriteMaterial({map:canvasTex(256,80,(c,w,h)=>{c.fillStyle='rgba(12,26,38,.85)';c.fillRect(0,0,w,h);c.fillStyle=water?'#6fd0ff':'#ffd666';c.font='700 50px Fredoka,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(water?'WATER':'WHEEL',w/2,h/2+3)}),transparent:true,depthTest:false,fog:false,toneMapped:false}));
+      tag.position.set(0,1.75,0);tag.scale.set(1.25,.39,1);o.add(tag);q.arm=arm}}
   if(/R[46]$/.test(g.name)&&R.rafts[0]){R.column=new T.Mesh(new T.BoxGeometry(2.6,1,2.6),new T.MeshLambertMaterial({color:0x3fb6c4,emissive:0x0d4a55,transparent:true,opacity:.6,depthWrite:false}));R.column.visible=false;g.add(R.column)}}
 /* lift raft stations: which side of the wheel, and whether the water is up */
 const BT_LIFT={E0:[14.5,.5,14.5],E1:[14.5,1.5,9.5],W0:[8.5,.5,14.5],W1:[8.5,2.5,9.5]};
@@ -4543,24 +4550,29 @@ function btRaftPos(id,i,t){if(id==='R7'){const s=Math.min(1,Math.max(0,.5-.8*Mat
   if(id==='R3'){const s=Math.min(1,Math.max(0,.5-.8*Math.cos(t/BT_T*Math.PI*2)));
     return i===0?[30.5-8*s,.5,18.5]:i===1?[19,.5,10.5+8*s]:[15.5-7*s,.5,10.5+2*s]}
   return null}
-function btReset(){const R=BT.rooms[BT.id];BT.t=0;BT.walk=0;BT.grace=0;BT.lift={side:'E',up:0,at:'E0',from:'E0',k:1,wait:0,wheel:0};
+function btReset(){const R=BT.rooms[BT.id];BT.t=0;BT.walk=0;BT.grace=0;BT.lift={side:'E',up:0,at:'E0',from:'E0',k:1,wait:0,wheel:0,need:false};for(const q of R.pegs)if(q.arm)q.arm.rotation.z=.6;
   for(const q of R.tiles){q.gone=0;q.age=-1;q.on=false;q.o.position.y=q.y0;q.o.visible=true}
   BT.flood=false;if(BT.id==='R7')btBossReset();if(BT.id==='R6')btCurReset();else R.rafts.forEach((q,i)=>{const v=btRaftPos(BT.id,i,0)||BT_LIFT.E0;[q.x,q.y,q.z]=v;q.o.position.set(...v);q.o.visible=BT.id!=='R7'});
   if(R.column)R.column.visible=false;if(R.lid)R.lid.rotation.x=(BT.id==='R5'?S.hook:BT.id==='R7'?S.fins:BT.id==='R3'?S.btHid:S.btC2)?-1.9:0;if(BT.id==='R7'){if(R.chest)R.chest.visible=R.lid.visible=!!S.crabDown;if(R.flood)R.flood.visible=false}
   BT.sunk=false;BT.rung={};for(const q of R.bridges){q.o.position.y=q.y0;q.o.visible=true}
   if(R.ramp){R.ramp.o.visible=!!S.btCut;R.ramp.o.position.y=R.ramp.y0}}
 function btLiftTo(at,wait){const L=BT.lift;L.from=L.at;L.at=at;L.k=0;L.wait=wait}
-function btPeg(q){const L=BT.lift,moving=L.k<1||L.wait>0;q.cool=1.2;q.o.scale.y=.6;sfx('hup',.7);hitPause(.05);
-  if(q.id==='C'){L.side='E';L.up=0;btLiftTo('E0',.2);return}
-  if(moving)return;
-  if(q.id==='A'){L.up^=1;btLiftTo(L.side+L.up,3.5);banner(L.up?'The water is rising…':'The water is falling…')}
-  else if(!L.up)say('Flicker [hmm]: The wheel is dry. It will only turn while the water is up.');
-  else{L.side=L.side==='E'?'W':'E';L.up=0;L.wheel=2.5;btLiftTo(L.side+'0',.6);banner('The wheel turns')}}
+/* Wheel Hall: the blue lever raises or lowers the water, the yellow one swings the wheel. Rising waits for its rider. */
+function btPeek(x,z){camTo(CK+x,z);const m=BT.lift.run=(BT.lift.run||0)+1;wait(1.7).then(()=>{if(BT.lift.run===m&&!S.cut)camTo(null)})}
+function btLever(q){const L=BT.lift;if(q.cool>0)return;if(!L.need&&(L.k<1||L.wait>0)){banner('Wait for the raft to stop');return}q.cool=.8;sfx('door',.8);hitPause(.05);
+  const a0=q.arm.rotation.z,a1=-a0;tween(.35,k=>{q.arm.rotation.z=a0+(a1-a0)*ease(k)});
+  if(L.need){L.need=false;L.at=L.from;L.k=1;L.wait=0} /* the raft had not set off yet */
+  if(q.id==='A'){L.up^=1;btLiftTo(L.side+L.up,.4);if(L.up){L.need=true;banner('Stand on the raft to ride up')}else banner('The water falls')}
+  else{L.side=L.side==='E'?'W':'E';L.up=0;L.wheel=2.5;btLiftTo(L.side+'0',.5);banner(L.side==='W'?'The wheel swings the raft west':'The wheel swings the raft east')}
+  const t=BT_LIFT[L.at];btPeek(t[0],t[2]);hud()}
+function btWheelGoal(){const L=BT.lift,p=hero.position;if(!L)return BT_GOAL.R4;
+  if(L.side==='E')return L.need?'Step onto the raft to ride up, or walk up the east ramp.':'The north door is high on the west side. Take the east ramp and pull the yellow WHEEL lever.';
+  return L.need?'Step onto the raft. It will carry you up to the north door.':!L.up?'The raft is on the west side now. Pull the blue WATER lever.':'Ride the raft up, then walk to the north door.'}
 function btPuzzle(dt){const R=BT.rooms[BT.id],p=hero.position,lx=()=>p.x-CK,ground=!(S.jump>0);BT.t+=dt;if(BT.id==='R7')whTick(dt);
   BT.grace=S.rollT>0?.4:Math.max(0,BT.grace-dt);
   /* rafts carry whoever stands on them */
   if(BT.id==='R6')btFerry();else R.rafts.forEach((q,i)=>{let v=btRaftPos(BT.id,i,BT.t);
-    if(!v){const L=BT.lift;if(L.wait>0){L.wait-=dt;return}L.k=Math.min(1,L.k+dt/2.5);const a=BT_LIFT[L.from],b=BT_LIFT[L.at],e=ease(L.k);v=a.map((n,j)=>n+(b[j]-n)*e)}
+    if(!v){const L=BT.lift;if(L.need){if(ground&&!BT.falling&&Math.abs(lx()-q.x)<=q.hx&&Math.abs(p.z-q.z)<=q.hz&&Math.abs(S.fy-q.y)<.4){L.need=false;hud()}else return}if(L.wait>0){L.wait-=dt;return}L.k=Math.min(1,L.k+dt/2.5);const a=BT_LIFT[L.from],b=BT_LIFT[L.at],e=ease(L.k);v=a.map((n,j)=>n+(b[j]-n)*e)}
     const on=ground&&!BT.falling&&Math.abs(lx()-q.x)<=q.hx&&Math.abs(p.z-q.z)<=q.hz&&Math.abs(S.fy-q.y)<.4,dx=v[0]-q.x,dy=v[1]-q.y,dz=v[2]-q.z;
     [q.x,q.y,q.z]=v;q.o.position.set(...v);if(on){p.x+=dx;p.z+=dz;S.fy+=dy;p.y=S.fy;camAt.x+=dx;camAt.z+=dz}
     if(R.column){R.column.visible=q.y>.55;R.column.position.set(q.x,(q.y-.2)/2,q.z);R.column.scale.y=Math.max(.01,q.y-.2)}});
@@ -4573,8 +4585,7 @@ function btPuzzle(dt){const R=BT.rooms[BT.id],p=hero.position,lx=()=>p.x-CK,grou
     else if(q.on){q.on=false;q.age=.8}
     if(q.age>0){q.age-=dt;q.o.position.y=q.y0+Math.sin(BT.t*55)*.025;if(q.age<=0){q.gone=4;q.age=-1}}}
   BT.walk=under?(BT.grace>0?0:BT.walk+dt):0;
-  for(const q of R.pegs){q.cool-=dt;q.o.scale.y+=(1-q.o.scale.y)*Math.min(1,dt*5);
-    if(S.rollT>0&&q.cool<=0&&Math.hypot(lx()-q.x,p.z-q.z)<1.1&&Math.abs(S.fy-q.y)<.6)btPeg(q)}
+  for(const q of R.pegs)q.cool-=dt;
   if(R.wheel&&BT.lift.wheel>0){BT.lift.wheel-=dt;R.wheel.rotation.z+=dt*2.4}}
 function btNearChest(){const R=BT.rooms&&BT.rooms[BT.id];if(!R||!R.chest||!R.chest.visible||(BT.id==='R5'?S.hook:BT.id==='R7'?S.fins:BT.id==='R3'?S.btHid:S.btC2))return false;const p=hero.position,q=R.chest.position;return Math.hypot(p.x-CK-q.x,p.z-q.z)<1.6&&Math.abs(S.fy-q.y)<.6}
 /* two drowned passages join the Tide Gate and the Wreck Lagoon */
@@ -4593,8 +4604,8 @@ function btGoal(){if(BT.id==='R3'&&S.hook)return S.btCut?'Take the ramp or hook 
   if(BT.id==='R6')return S.btCurrent?'Ride the raft between the south dock and the north door.':!S.hook?'The raft needs the Tide Hook.':'Light all three lamps, then bring the raft back south. From the raft, hook a ring to pull.';
   if(S.crabDown&&S.fins&&BT.id!=='R6')return 'Swim where you please. A drowned chest lies in Raft Lake, and a passage joins the lagoon to the Tide Gate.';
   if(BT.id==='R7')return S.crabDown?(S.fins?'':'Open the chest on the wrecked deck. Hook a deck post to get up.'):whPhase()===1?'Bait a charge into a ledge, hook the loose shell, then strike.':whPhase()===2?'Bait him into the high deck wall to loosen the shell.':'Hook his shell when he clings after a snap, then strike.';
-  return BT_GOAL[BT.id]}
-const BT_GOAL={R1:'Roll across the cracked tiles to the east door.',R2:'Cracked floors give way if you walk. Roll over them and climb to the north door.',R3:'Ride the rafts across to the west door.',R4:'Roll into the pegs to bring the lift raft up to the north door. The peg by the entrance resets it.'};
+  return BT.id==='R4'?btWheelGoal():BT_GOAL[BT.id]}
+const BT_GOAL={R1:'Roll across the cracked tiles to the east door.',R2:'Cracked floors give way if you walk. Roll over them and climb to the north door.',R3:'Ride the rafts across to the west door.',R4:'Use the two levers to ride the raft up to the north door.'};
 /* the Tide Hook: ring posts, the sinking bridge of the grotto and the ramp it knocks loose in Raft Lake */
 function btSink(){BT.sunk=true;BT.rung={};const R=BT.rooms[BT.id];sfx('door',.8);for(const q of R.bridges){splashFX(CK+7.5,q.z0+.5,.3,1);tween(.8,k=>{q.o.position.y=q.y0-3*k*k}).then(()=>{if(BT.sunk)q.o.visible=false})}}
 function btRise(){BT.sunk=false;const R=BT.rooms[BT.id];sfx('door',.8);banner('The bridge rises');for(const q of R.bridges){q.o.visible=true;tween(.8,k=>{q.o.position.y=q.y0-3*(1-ease(k))})}}
@@ -4654,9 +4665,11 @@ async function btSail(to){const C=BT.cur,from=C.dock,gate=BT_GATE[(to-from+4)%4=
 function btCurHook(ahead){if(S.btCurrent||!btOnRaft())return false;const C=BT.cur;let to=-1,bd=99;
   for(const q of BT.rooms.R6.posts){const i=BT_RING.indexOf(q.id);if(i<0||i===C.dock||(i+C.dock)%2===0)continue;const d=ahead(CK+q.x,q.z,24);if(d&&d<bd){bd=d;to=i}}
   if(to<0)return false;btSail(to);return true}
-function btNearLever(){const R=BT.rooms&&BT.rooms[BT.id];if(!R||BT.id!=='R6'||S.btCurrent)return null;const p=hero.position;
+function btNearLever(){const R=BT.rooms&&BT.rooms[BT.id];if(!R)return null;const p=hero.position;
+  if(BT.id==='R4'){for(const q of R.pegs)if(Math.hypot(p.x-CK-q.x,p.z-q.z)<1.4&&Math.abs(S.fy-q.y)<.6)return q;return null}
+  if(BT.id!=='R6'||S.btCurrent)return null;
   for(const id in R.levers){const q=R.levers[id].position;if(Math.hypot(p.x-CK-q.x,p.z-q.z)<1.4&&Math.abs(S.fy-q.y)<.6)return id}return null}
-function btPull_lever(id){const C=BT.cur;C.lamp[id]=!C.lamp[id];for(const g of BT_FLIP[id])C.open[g]=!C.open[g];sfx('door',.8);hitPause(.05);btGatePos();btLampShow();banner(C.lamp[id]?'A lamp wakes':'A lamp goes dark')}
+function btPull_lever(id){if(BT.id==='R4')return btLever(id);const C=BT.cur;C.lamp[id]=!C.lamp[id];for(const g of BT_FLIP[id])C.open[g]=!C.open[g];sfx('door',.8);hitPause(.05);btGatePos();btLampShow();banner(C.lamp[id]?'A lamp wakes':'A lamp goes dark')}
 /* ---------- the Wreck Hermit ---------- */
 const WH={g:null,acts:{},cur:'',st:'off',t:0,hp:18,shell:true,dir:new T.Vector3(),from:new T.Vector3(),to:new T.Vector3()};
 const WH_MAX=18,WH_SC=.85,whPhase=()=>WH.hp>12?1:WH.hp>6?2:3;
