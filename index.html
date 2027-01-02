@@ -3754,9 +3754,8 @@ async function winSeal(key,name){S[key]=true;S.cut=true;jingle();banner(name);hu
 function stairTick(dt){if(!celRoot)return;for(let i=1;i<=3;i++){const o=celRoot.getObjectByName('Stair_'+i);if(o){const y=o.userData.up-(seals()>=i?0:3),d=y-o.position.y;o.position.y+=Math.sign(d)*Math.min(Math.abs(d),2.2*dt)}}}
 function celOpenWeb(){for(let z=12;z<14;z++)gc[z][22]=gc[z][23]='.';if(celWeb)celWeb.o.visible=false}
 async function burnWeb(){S.cut=true;S.face=Math.PI;camTo(CX+23,13.2);useStart('lantern',1.6);if(torch)torch.play('BurnWeb');sfx('portal',.6,0,.6);
-  if(celWeb){const c=new T.Color(0xc4c9d6),hot=new T.Color(0xff8a20);let last=0;
-    await tween(1.6,k=>{celWeb.m.color.copy(c).lerp(hot,Math.min(1,k*2.2));celWeb.m.opacity=1-Math.max(0,(k-.45)/.55);celWeb.o.scale.y=1-.7*Math.max(0,(k-.45)/.55);
-      if(k-last>.09){last=k;burst(CX+22.3+Math.random()*1.4,13.6,Math.random()<.5?0xffb347:0xff5a1f,5)}})}
+  if(celWeb){const c=new T.Color(0xc4c9d6),hot=new T.Color(0xff8a20);
+    ablaze(CX+23,1.1,13.45,2.2,1.9,.2,1.5,.3);await wait(.35);await tween(1.6,k=>{celWeb.m.color.copy(c).lerp(hot,Math.min(1,k*2.2));celWeb.m.opacity=1-Math.max(0,(k-.45)/.55);celWeb.o.scale.y=1-.7*Math.max(0,(k-.45)/.55)})}
   S.webBurnt=true;celOpenWeb();banner('The web burns away');camTo(null);S.cut=false;hud()}
 /* the Lamp Torch: it takes over the lantern's place in Pip's left hand */
 function torchInstall(g){const root=g.scene,flame=(c,o)=>new T.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o>=1,fog:false,toneMapped:false,skinning:true});
@@ -3764,10 +3763,14 @@ function torchInstall(g){const root=g.scene,flame=(c,o)=>new T.MeshBasicMaterial
   root.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.material=looks[o.material.name]||o.material}});
   const hold=new T.Group();root.scale.setScalar(.21);hold.add(root);lanternM.clear();lanternM.add(hold);lanternM.position.set(0,0,0);lanternM.scale.setScalar(1);
   const mixer=new T.AnimationMixer(root),act=n=>{const c=g.animations.find(a=>a.name==='Torch_'+n);return c&&mixer.clipAction(c)},idle=act('Idle');if(idle)idle.play();let once=null;
-  torch={hold,mixer,play(n){const a=act(n);if(!a)return;once=a;a.reset().setLoop(T.LoopOnce,1).play();if(idle)idle.weight=0},
+  const tip=root.getObjectByName('core_0'),goal=new T.Vector3();let aimT=0,lean=0;
+  torch={hold,mixer,aim(x,y,z){goal.set(x,y,z);aimT=.65},head(v){hold.updateWorldMatrix(true,true);return(tip||hold).getWorldPosition(v)},play(n){const a=act(n);if(!a)return;once=a;a.reset().setLoop(T.LoopOnce,1).play();if(idle)idle.weight=0},
     tick(dt){mixer.update(dt);if(once&&!once.isRunning()){once.stop();once=null;if(idle)idle.weight=1}
       /* keep it upright, leaning a little forward, whatever the wrist is doing */
       lanternM.updateWorldMatrix(true,false);const q=lanternM.getWorldQuaternion(new T.Quaternion()).invert();hold.quaternion.copy(q.multiply(new T.Quaternion().setFromEuler(new T.Euler(.2,S.face,-.3,'YXZ'))));
+      aimT=Math.max(0,aimT-dt);lean+=((aimT>0?1:0)-lean)*Math.min(1,dt*16);
+      if(lean>.01){const at=lanternM.getWorldPosition(new T.Vector3()),d=goal.clone().sub(at);d.y=0;d.normalize().multiplyScalar(.95);d.y=.4;
+        const w=new T.Quaternion().setFromUnitVectors(UP,d.normalize()).multiply(new T.Quaternion().setFromAxisAngle(UP,S.face)),back=lanternM.getWorldQuaternion(new T.Quaternion()).invert();hold.quaternion.slerp(back.multiply(w),lean)}
       hold.position.set(Math.cos(S.face)*.16,.04,-Math.sin(S.face)*.16).applyQuaternion(lanternM.getWorldQuaternion(new T.Quaternion()).invert())}};
   /* and a plain one for when it rides on his back */
   if(STOW){rig.body.remove(STOW.lantern)}const b=new T.Group();part(b,'cyl',0x3a2a1c,0,0,0,.07,.5,.07);part(b,'cyl',0x3a3f50,0,.3,0,.16,.1,.16);part(b,'ball',0xffa326,0,.4,0,.13,.18,.13);b.position.set(.2,.55,-.34);b.rotation.z=-.5;b.visible=false;rig.body.add(b);torch.stow=b;if(STOW)STOW.lantern=b}
@@ -3864,27 +3867,42 @@ function sfTarget(){if(!sf.on)return null;const hx=hero.position.x,hz=hero.posit
   if(sf.egg&&Math.hypot(hx-sf.egg.x,hz-sf.egg.z)<1.7)return{egg:true};
   if(sf.dark||(sf.phase===3&&sf.st!=='trap'))for(let i=0;i<4;i++)if(!sf.lit[i]&&Math.hypot(hx-CX-NESTB[i][0],hz-NESTB[i][1])<1.5)return{brazier:i};
   if(sf.st==='hang')for(let i=0;i<3;i++)if(!sf.burnt[i]&&Math.hypot(hx-CX-ROPEX[i],hz-6)<1.25)return{rope:i};return null}
-function sfBurnEgg(){const e=sf.egg;burst(e.x,e.z,0xff7a1f,14);const o=sfSac(e.i);sfDropEgg();if(o)o.visible=false;sfx('boom',.4)}
+function sfBurnEgg(){const e=sf.egg,o=sfSac(e.i);sfDropEgg();ablaze(e.x,.55,e.z,.9,.7,.9,1,.2);
+  if(o){o.visible=true;const mine=()=>!(sf.egg&&sf.egg.i===e.i);tween(1,k=>{if(!mine())return;o.scale.setScalar(1-.8*Math.max(0,(k-.35)/.65));o.updateMatrix()}).then(()=>{if(!mine())return;o.visible=false;o.scale.setScalar(1);o.updateMatrix()})}}
 function sfBurn(){const t=sfTarget();if(!t)return false;
   if(t.thrust){sf.braced=true;if(torch)torch.play('Thrust');S.face=Math.atan2(spider.g.position.x-hero.position.x,spider.g.position.z-hero.position.z);sfx('slash0',.8);return true}
-  if(t.brazier!==undefined){const i=t.brazier,[bx,bz]=NESTB[i];if(torch)torch.play('Ignite');S.face=Math.atan2(CX+bx-hero.position.x,bz-hero.position.z);sfFlame(i,true);burst(CX+bx,bz,0xffb347,12);sfx('boom',.3);
+  if(t.brazier!==undefined){const i=t.brazier,[bx,bz]=NESTB[i];if(torch)torch.play('Ignite');S.face=Math.atan2(CX+bx-hero.position.x,bz-hero.position.z);sfFlame(i,true);ablaze(CX+bx,1,bz,.6,.3,.6,.6,.25);sfx('boom',.3);
     if(sf.lit.every(Boolean)){if(sf.phase===3)sfTrap();else{sf.dark=false;banner('The nest is lit again')}}hud();return true}if(torch)torch.play('BurnWeb');const x=t.egg?sf.egg.x:CX+ROPEX[t.rope],z=t.egg?sf.egg.z:6;S.face=Math.atan2(x-hero.position.x,z-hero.position.z);
   if(t.egg){sfBurnEgg();return true}
-  sfRopeSet(t.rope,true);burst(x,z,0xffb347,10);sfx('boom',.35);
+  {const o=sfRope(t.rope);if(o)ablazeAlong(o,1.2,.25)}wait(.25).then(()=>{if(sf.on)sfRopeSet(t.rope,true)});sf.burnt[t.rope]=true;sfx('boom',.35);
   if(sf.burnt.every(Boolean)){sf.st='down';sf.win=0;sfShock(spider.g.position.x,spider.g.position.z,4.2);sf.t=7.5;sf.atk='';sf.fang.visible=false;spider.base='Flipped';spider.play('Fall',.15);atk.shake=.35;sfx('boom',.9);banner('She falls! Strike now!')}
   hud();return true}
 /* ---------- the torch in the hand: its own button, its own flame ---------- */
 /* what the torch can set alight right here; while this is set, the second button is the torch */
 function torchLabel(){if(!NEWCEL||S.dun!==2||!S.lantern||S.cut)return null;const t=sfTarget();if(t)return t.thrust?'Thrust':t.brazier!==undefined?'Light':'Burn';
   return !S.webBurnt&&Math.hypot(hero.position.x-CX-23,hero.position.z-14)<1.6?'Burn':null}
-/* a tongue of fire from the torch head to a point */
-function flameJet(tx,ty,tz){const from=new T.Vector3(hero.position.x+Math.sin(S.face)*.45+Math.cos(S.face)*.2,hero.position.y+.95,hero.position.z+Math.cos(S.face)*.45-Math.sin(S.face)*.2),to=new T.Vector3(tx,ty,tz);
-  if(!flameJet.geo)flameJet.geo=new T.SphereGeometry(1,8,6);
-  for(let i=0;i<16;i++){const m=new T.Mesh(flameJet.geo,new T.MeshBasicMaterial({color:0xfff0b0,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,fog:false,toneMapped:false}));celN.add(m);
-    const j=[(Math.random()-.5)*.5,(Math.random()-.2)*.35,(Math.random()-.5)*.5],delay=i*.018;
-    wait(delay).then(()=>tween(.34,k=>{m.position.lerpVectors(from,to,k);m.position.x+=j[0]*k;m.position.y+=j[1]*k;m.position.z+=j[2]*k;m.scale.setScalar(.07+.24*Math.sin(Math.min(1,k*1.15)*Math.PI));
-      m.material.color.setHex(k<.3?0xfff0b0:k<.65?0xffa326:0xff4a12);m.material.opacity=.9*(1-k*k)})).then(()=>{celN.remove(m);m.material.dispose()})}
+/* fire: soft glowing puffs that cool from white to red as they burn out */
+let fireTex=null;
+function firePuff(x,y,z,size,life,vx,vy,vz){if(!fireTex)fireTex=canvasTex(64,64,(c,w,h)=>{const g=c.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.75)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h)});
+  const m=new T.Sprite(new T.SpriteMaterial({map:fireTex,color:0xfff2c0,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false,toneMapped:false}));m.position.set(x,y,z);m.scale.setScalar(size*.4);celN.add(m);
+  tween(life,k=>{m.position.set(x+vx*k,y+vy*k,z+vz*k);m.scale.set(size*(.5+.7*Math.sin(k*Math.PI*.8)),size*(.65+.9*Math.sin(k*Math.PI*.8)),1);
+    m.material.color.setHex(k<.22?0xfff2c0:k<.5?0xffae2e:k<.78?0xff5a14:0x7a1c08);m.material.opacity=Math.min(1,k*8)*(1-k*k)}).then(()=>{celN.remove(m);m.material.dispose()})}
+/* a stream of fire that leaves the burning head of the torch and follows it while it moves */
+function flameJet(tx,ty,tz){if(torch)torch.aim(tx,ty,tz);const from=new T.Vector3(),jit=a=>(Math.random()-.5)*a;
+  for(let i=0;i<34;i++)wait(.07+i*.013).then(()=>{if(S.dun!==2)return;if(torch)torch.head(from);else from.set(hero.position.x,hero.position.y+1,hero.position.z);
+    firePuff(from.x,from.y,from.z,.2+Math.random()*.16+(i%5?0:.14),.3+Math.random()*.08,tx-from.x+jit(.45),ty-from.y+jit(.35),tz-from.z+jit(.45))});
   sfx('portal',.35,0,.55);sfx('boom',.15)}
+/* something catches: flames lick over it, spreading from the middle, with embers drifting up */
+function ablaze(x,y,z,wx,wy,wz,dur,delay){const n=Math.round(dur*30);
+  for(let i=0;i<n;i++){const k=i/n,spread=.3+.7*Math.min(1,k*2.2);wait((delay||0)+k*dur).then(()=>{if(S.dun!==2)return;const px=x+(Math.random()-.5)*wx*spread,py=y+(Math.random()-.5)*wy*spread,pz=z+(Math.random()-.5)*wz*spread;
+    firePuff(px,py,pz,(.28+Math.random()*.3)*(1-.5*Math.max(0,k-.65)/.35),.45+Math.random()*.25,(Math.random()-.5)*.2,.55+Math.random()*.5,0);
+    if(!(i%4))firePuff(px,py+.3,pz,.08,.9,(Math.random()-.5)*.8,1.3+Math.random(),(Math.random()-.5)*.5)})}
+  wait(delay||0).then(()=>sfx('boom',.22))}
+/* fire that climbs a rope: it follows the rope's own shape from the bottom up */
+function ablazeAlong(o,dur,delay){const pts=[];o.updateMatrixWorld(true);o.traverse(c=>{if(!c.isMesh)return;const a=c.geometry.attributes.position;for(let i=0;i<a.count;i++)pts.push(new T.Vector3().fromBufferAttribute(a,i).applyMatrix4(c.matrixWorld))});
+  if(!pts.length)return;pts.sort((a,b)=>a.y-b.y);const lo=pts[0],hi=pts[pts.length-1],n=Math.round(dur*36),v=new T.Vector3();
+  for(let i=0;i<n;i++){const k=i/n;wait(delay+k*dur).then(()=>{if(S.dun!==2)return;v.copy(lo).lerp(hi,Math.max(0,k+(Math.random()-.6)*.2));firePuff(v.x,v.y,v.z,.25+Math.random()*.25,.45,(Math.random()-.5)*.15,.4+Math.random()*.4,0)})}
+  wait(delay).then(()=>sfx('boom',.22))}
 /* Pip sweeps the flame ahead of him: it burns webs, eggs, spit and hatchlings, but not her hide */
 function torchFire(){const hx=hero.position.x,hz=hero.position.z,fx=Math.sin(S.face),fz=Math.cos(S.face);flameJet(hx+fx*2.5,.5,hz+fz*2.5);if(torch)torch.play('Thrust');
   if(S.dun===2&&sf.on)sfScorch((x,z,r)=>{const dx=x-hx,dz=z-hz,f=dx*fx+dz*fz;return f>-.2&&f<2.4+r&&Math.abs(dx*fz-dz*fx)<.55+r})}
@@ -3893,10 +3911,10 @@ function torchAct(){if(!torchLabel())return false;if(S.lanT>0||S.itemPose)return
   const at=t.thrust?[spider.g.position.x,1.2,spider.g.position.z]:t.brazier!==undefined?[CX+NESTB[t.brazier][0],.9,NESTB[t.brazier][1]]:t.egg?[sf.egg.x,.5,sf.egg.z]:[CX+ROPEX[t.rope],1.3,6];
   S.face=Math.atan2(at[0]-hero.position.x,at[2]-hero.position.z);sfBurn();flameJet(...at);return true}
 function sfScorch(hit){
-  for(const b of sf.balls)if(hit(b.m.position.x,b.m.position.z,.35)){b.t=0;burst(b.m.position.x,b.m.position.z,0xffb347,8)}
-  for(const k of sf.kids)if(!k.dead&&hit(k.g.position.x,k.g.position.z,.4)){k.dead=true;burst(k.g.position.x,k.g.position.z,0xff5a3d,10);sfx('hit',.5)}
+  for(const b of sf.balls)if(hit(b.m.position.x,b.m.position.z,.35)){b.t=0;ablaze(b.m.position.x,b.m.position.y,b.m.position.z,.4,.4,.4,.4)}
+  for(const k of sf.kids)if(!k.dead&&hit(k.g.position.x,k.g.position.z,.4)){k.dead=true;ablaze(k.g.position.x,.3,k.g.position.z,.5,.3,.5,.6);sfx('hit',.5)}
   if(sf.egg&&hit(sf.egg.x,sf.egg.z,.7))sfBurnEgg();
-  for(let i=sf.webs.length-1;i>=0;i--){const w=sf.webs[i];if(hit(w.x,w.z,.9)){burst(w.x,w.z,0xff9a3a,5);sfUnweb(i)}}}
+  for(let i=sf.webs.length-1;i>=0;i--){const w=sf.webs[i];if(hit(w.x,w.z,.9)){ablaze(w.x,.2,w.z,1.7,.1,1.7,.7,.1);sf.webs.splice(i,1);w.m.material.color.setHex(0xff8a20);tween(.75,k=>{w.m.material.opacity=1-k}).then(()=>celN.remove(w.m))}}}
 function sfStrike(hit){if(!sf.on)return;sfScorch(hit);
   if(sf.st==='stuck'&&hit(sf.px,sf.pz,.6)){burst(sf.px,sf.pz,0xff5a3d,12);sfx('hit',.6);sfStun();return}
   const p=spider.g.position;if(!sfOpen()||sf.win>=2.99||sf.inv>0||!hit(p.x,p.z,1.3))return;
