@@ -147,6 +147,7 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   <div id="stick"><div id="knob"></div></div>
   <button class="act" id="atk">Swing</button>
   <button class="act" id="jmp">Jump</button>
+  <button id="btnext" hidden style="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 12px);z-index:6;padding:8px 14px;border-radius:18px;border:2px solid #fff8e6;background:rgba(23,50,74,.8);color:#fff8e6;font:inherit;font-size:13px">Preview: next room ▸</button>
   <button class="act" id="grd" hidden>Shield</button>
   <div id="talk" hidden><canvas id="face" width="96" height="96"></canvas><div id="tb"><b id="who"></b><span id="t1"></span><span id="t2"></span><small id="hint">Space or tap to continue</small><div id="choice" hidden><button id="cy">Buy</button><button id="cn">Not now</button></div></div></div>
   <div class="bar" id="barT"></div><div class="bar" id="barB"></div><button id="skip" hidden>Skip scene</button><div id="bossbar" hidden><i id="bossfill"></i></div><div id="bossname" hidden></div>
@@ -1899,7 +1900,7 @@ function hud(){S.dirty=true;$('hp').textContent='♥'.repeat(Math.max(0,S.hp))+'
   lightSockets(sealCount());
   $('inv').textContent=S.dun===6?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.twK?' · Lamp Key':'')):S.dun===5?('Motes '+S.motes+(S.gaunt?' · Ember Gauntlets':'')+(S.mKey?' · Magma Key':'')):S.dun===4?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.bow?' · Keeper’s Bow':'')):S.dun===3?('Tide Hook '+(S.hook?'ready':'not found')+' · Motes '+S.motes+(S.bossKeyK?' · Boss Key':'')):S.dun===2?(S.lantern?(NEWCEL?'Lamp Torch':'Lantern')+' · ':'')+'Motes '+S.motes+(S.bossKeyC?' · Boss Key':''):S.dun?'Keys '+S.keys+(S.bossKey?' · Boss Key':'')+' · Motes '+S.motes:'Shards '+(S.shards||0)+'/4 · Motes '+S.motes;
   if(S.potion&&!S.dun)$('inv').textContent+=' · Potion';
-  $('goal').textContent=S.dun===6?twGoal():S.dun===5?mineGoal():S.dun===4?fortGoal():S.dun===3?coralGoal():S.dun===2?celGoal():S.dun?dunGoal():S.goalText?S.goalText:overworldGoal()}
+  $('goal').textContent=S.dun===6?twGoal():S.dun===5?mineGoal():S.dun===4?fortGoal():S.dun===3?'Brine Tunnels (new rooms): walk through the doors. Puzzles, hook and boss are still being built.':S.dun===2?celGoal():S.dun?dunGoal():S.goalText?S.goalText:overworldGoal()}
 function overworldGoal(){const x=hero.position.x,shore=x>=SX-14,woods=x>60&&x<150;
   if(!S.prologueDone)return '';
   if(S.echo)return 'In the Echo: the isle twenty years ago. Explore, then press Return at any shrine before Flicker\u2019s light runs out.';
@@ -1937,7 +1938,7 @@ function act(){
   if(S.cut||S.room||S.itemPose)return;
   if(S.inside){insideAct();return}
   if(S.echo&&!S.dun){if(!echoAct())useSlot(S.eqA,'A');return}
-  if(S.dun&&(S.dun===6?twAct():S.dun===5?mineAct():S.dun===4?fortAct():S.dun===3?coralAct():S.dun===2?celAct():dunAct()))return;if(!S.dun&&worldAct3())return;if(!S.dun&&(questAct()||sideAct()||towerDoorAct()||shrineAct()||festTalk()||doorAct()||festTalkV()||woodsTalk()||greyTalk()||posternAct()||cinderTalk()||tideTalk()||scorchTalk()))return;
+  if(S.dun&&(S.dun===6?twAct():S.dun===5?mineAct():S.dun===4?fortAct():S.dun===3?false:S.dun===2?celAct():dunAct()))return;if(!S.dun&&worldAct3())return;if(!S.dun&&(questAct()||sideAct()||towerDoorAct()||shrineAct()||festTalk()||doorAct()||festTalkV()||woodsTalk()||greyTalk()||posternAct()||cinderTalk()||tideTalk()||scorchTalk()))return;
   if(S.prologueDone&&!S.echo&&Math.hypot(hero.position.x-npc.position.x,hero.position.z-npc.position.z)<1.7){tomasTalk();return}
   if(Math.hypot(hero.position.x-chest.x,hero.position.z-chest.z)<1.6&&!chest.open){
     if(enemies.some(e=>!e.dead&&Math.hypot(e.home[0]-6,e.home[1]-11)<3)){say('The chest is stuck fast. Something nearby is keeping it shut.');return}
@@ -3167,7 +3168,7 @@ function dunMap(){return S.dun===6?[twq,TWX]:S.dun===5?[mq,MX]:S.dun===4?[fq,FX]
 function arrowBlocked(x,z){if(S.inside||S.room)return blocked(x,z,.05);
   if(S.dun){const[M,OO]=dunMap(),gx=Math.floor(x-OO),gz=Math.floor(z),c=M[gz]&&M[gz][gx];return c===undefined||!(c==='.'||c==='~'||c==='d'||c==='p')}
   const gx=Math.floor(x),gz=Math.floor(z);if(gz<0||gz>=H||gx<0||gx>=W)return true;if(!land[gz][gx])return false;if(x>=SH-10&&SHL.has(Math.round(shM(x)-SH)+','+Math.round(z)))return false;return blocked(x,z,.05)}
-function dunBlocked(x,z,r){if(NEWCEL&&S.dun===2&&celBlk(x,z,r))return true;if(S.dun===5&&mDyn(x,z,r))return true;if(S.dun===6&&twDyn(x,z,r))return true;const M=S.dun===6?twq:S.dun===5?mq:S.dun===4?fq:S.dun===3?gk:S.dun===2?gc:gm,OO=S.dun===6?TWX:S.dun===5?MX:S.dun===4?FX:S.dun===3?CK:S.dun===2?CX:DX,q=r*.7;for(const[i,j]of[[0,0],[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]]){const gx=Math.floor(x+i-OO),gz=Math.floor(z+j);if(gx<0||gz<0||gx>=M[0].length||gz>=M.length||M[gz][gx]!=='.')return true}return false}
+function dunBlocked(x,z,r){if(S.dun===3)return btBlocked(x,z,r);if(NEWCEL&&S.dun===2&&celBlk(x,z,r))return true;if(S.dun===5&&mDyn(x,z,r))return true;if(S.dun===6&&twDyn(x,z,r))return true;const M=S.dun===6?twq:S.dun===5?mq:S.dun===4?fq:S.dun===3?gk:S.dun===2?gc:gm,OO=S.dun===6?TWX:S.dun===5?MX:S.dun===4?FX:S.dun===3?CK:S.dun===2?CX:DX,q=r*.7;for(const[i,j]of[[0,0],[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]]){const gx=Math.floor(x+i-OO),gz=Math.floor(z+j);if(gx<0||gz<0||gx>=M[0].length||gz>=M.length||M[gz][gx]!=='.')return true}return false}
 const flames=[];
 function flame(x,y,z,s=1){const m=new T.Mesh(G.ball,basic(0xffb347));m.position.set(x,y,z);m.scale.set(.16*s,.28*s,.16*s);dun.add(m);flames.push({m,s,o:Math.random()*6});return m}
 const crypt=new T.Group();dun.add(crypt);
@@ -3422,7 +3423,7 @@ function fire(){const b=boss,p=b.v.g.position,a0=Math.atan2(hero.position.x-p.x,
   if(b.p2&&(++b.n)%2===0)for(let i=0;i<10;i++)shoot(p.x,p.z,i*Math.PI/5+.2)}
 function clearOrbs(){orbs.forEach(o=>scene.remove(o.m));orbs.length=0}
 function bossReset(){const b=boss;clearOrbs();b.hp=b.max;b.p2=false;b.st='idle';b.t=1.2;b.v.g.position.set(DX+32,0,13);b.v.g.scale.setScalar(1.5);b.v.g.visible=true;b.adds.forEach(e=>{e.dead=true;e.die=0;e.g.visible=false});b.adds.length=0;$('bossfill').style.width='100%'}
-function respawn(){kdRespawnCheck();if(S.dun===6){twRespawn();return}if(S.dun===5){mineRespawn();camAt.copy(hero.position);return}if(S.dun===4){fortRespawn();camAt.copy(hero.position);return}if(S.dun===3){coralRespawn();return}if(S.dun===2&&NEWCEL){if(sf.on){sfReset();hero.position.set(CX+23.5,0,11.3)}else hero.position.set(CX+23,0,33.3)}else if(S.dun===2){if(ward.st!=='off'&&ward.st!=='dead'){wardReset();hero.position.set(CX+37.5,0,13.5)}else hero.position.set(CX+21.5,0,33.3)}else if(S.dun){if(boss.st!=='off'&&boss.st!=='dead'){bossReset();hero.position.set(DX+28.5,0,14.5)}else hero.position.set(DX+7.5,0,21.4)}else if(hero.position.x>=TX-10&&hero.position.x<TX+90)tideRespawn();else if(hero.position.x>=SH-10)hero.position.set(shM(SH+6),0,14.8);else if(hero.position.x>=QX-10&&hero.position.x<QX+90)hero.position.set(QX+9.2,0,shore(QX+9.2)-3.2);else hero.position.set(16.5,0,21);camAt.copy(hero.position)}
+function respawn(){kdRespawnCheck();if(S.dun===6){twRespawn();return}if(S.dun===5){mineRespawn();camAt.copy(hero.position);return}if(S.dun===4){fortRespawn();camAt.copy(hero.position);return}if(S.dun===3){btRespawn();camAt.copy(hero.position);return}if(S.dun===2&&NEWCEL){if(sf.on){sfReset();hero.position.set(CX+23.5,0,11.3)}else hero.position.set(CX+23,0,33.3)}else if(S.dun===2){if(ward.st!=='off'&&ward.st!=='dead'){wardReset();hero.position.set(CX+37.5,0,13.5)}else hero.position.set(CX+21.5,0,33.3)}else if(S.dun){if(boss.st!=='off'&&boss.st!=='dead'){bossReset();hero.position.set(DX+28.5,0,14.5)}else hero.position.set(DX+7.5,0,21.4)}else if(hero.position.x>=TX-10&&hero.position.x<TX+90)tideRespawn();else if(hero.position.x>=SH-10)hero.position.set(shM(SH+6),0,14.8);else if(hero.position.x>=QX-10&&hero.position.x<QX+90)hero.position.set(QX+9.2,0,shore(QX+9.2)-3.2);else hero.position.set(16.5,0,21);camAt.copy(hero.position)}
 function bossStrike(hit){const b=boss;if(b.st==='off'||b.st==='dead'||b.st==='blink'||b.inv>0)return;const p=b.v.g.position;if(!hit(p.x,p.z,.7))return;
   b.hp-=atk.m.dmg*S.dmgMul;b.inv=.5;sfx('hit',.6);spark(p.x,p.z,0xffd23d);burst(p.x,p.z,0xc58bff,10);atk.stop=.07;atk.shake=.18;$('bossfill').style.width=Math.max(0,b.hp/b.max*100)+'%';
   if(b.hp<=0){bossDefeated();return}
@@ -3502,7 +3503,7 @@ function dunStrike(hit){vyStrike(hit);kdStrike(hit);volcStrike(hit);if(!S.dun)kr
   grellStrike(hit);if(!S.dun)woodsStrike(hit);
   if(S.dun===5){mineStrike(hit);return}
   if(S.dun===4){fortStrike(hit);return}
-  if(S.dun===3){oriStrike(hit);return}
+  if(S.dun===3)return;
   if(S.dun===2){if(NEWCEL)sfStrike(hit);else wardStrike(hit);return}
   puzzleStrike(hit);bossStrike(hit)}
 function dunTick(dt,time){
@@ -4167,6 +4168,7 @@ for(const s of[-.1,.1]){const b=mesh(heartP,G.ball,0xef5b4c,s,.06,0);b.scale.set
 heartP.userData.got=false;
 function floorTick(dt,time){
   if(NEWCEL&&S.dun===2){S.floor=0;S.onStair=false;FADE.value=0;S.fy+=(celH(hero.position.x-CX,hero.position.z)-S.fy)*Math.min(1,dt*14);S.camY+=(S.fy-S.camY)*(1-Math.pow(.01,dt));if(!(S.jump>0))hero.position.y=S.fy;return}
+  if(S.dun===3){S.floor=0;S.onStair=false;FADE.value=0;return}
   if(S.room||S.dun||S.inside){S.floor=0;S.fy=0;S.onStair=false;FADE.value=0;S.camY+=(0-S.camY)*.2;return}
   const px=hero.position.x,pz=hero.position.z,s=stairAt(px,pz);S.onStair=!!s;
   if(s){const t=stT(s,px,pz);S.fy=s.h0+(s.h1-s.h0)*t;if(S.floor===0&&t>.93)S.floor=1;else if(S.floor===1&&t<.07)S.floor=0}
@@ -4259,10 +4261,9 @@ function bombTick(dt){for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.t-=d
   if(S.slideOn&&Math.hypot(p.x-(SX+27.8),p.z-3.4)<2.9){setSlide(false);S.dirty=true;burst(SX+27.8,2.6,0x8a8478,30);banner('The rockslide crumbles');hud();flickerSay('Flicker [smirk]: A road north! Tomas said refugees from Corrin built a town up there. Greyhaven.')}
   if(S.wallOn&&Math.hypot(p.x-(SX+26.95),p.z-12)<2.6){S.wallOn=false;setWallCells(false);wallG.visible=false;burst(SX+26.95,12,0x8f8b84,30);banner('The boulder shatters');S.goalText='';hud()}}}
 /* ---------- the Brine Tunnels ---------- */
-async function enterCoral(){S.cut=true;fade(1);await wait(.5);
-  S.dun=3;cor.visible=true;mood('coral');hero.position.set(CK+20,0,28.6);S.face=Math.PI;camAt.set(CK+20,0,26.5);lampLight.color.set(0xb9f0ff);lampLight.distance=14;playTheme(null);fade(0);banner('The Brine Tunnels');hud();await wait(.7);S.cut=false}
+async function enterCoral(){return btEnter('R1','South',true)}
 async function exitCoral(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;btGrp.visible=false;$('btnext').hidden=true;S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function openCells(cells){for(const[x,z]of cells)gk[z][x]='.'}
 function coralGoal(){return ori.st==='dead'?(S.fins?'Leave by the tunnel steps at the south end.':'Open the chest that rose from the shallows.'):ori.started?'Face a sail post and fire the Tide Hook to drop her sails, then strike while she is tangled.':!S.hook?(S.tideLow?'Cross the drained causeway and open the chest in the hook room.':'Find the tide lever in the west alcove.'):!S.bossKeyK?(S.eqA==='hook'||S.eqB==='hook'?'Face a ringed post across the chasm and use the Tide Hook, then open the far chest.':'Put the Tide Hook on a button (bag, top left), then use it on a ringed post to cross the chasm.'):'Open the boss door in the great hall.'}
 async function hookTo(p){S.cut=true;sfx('slash0',.7);const x0=hero.position.x,z0=hero.position.z,x1=CK+p.to[0],z1=p.to[1],len=Math.hypot(x1-x0,z1-z0);
@@ -4328,7 +4329,7 @@ async function oriDefeated(){const b=ori,v=b.v,p=v.g.position;b.st='dead';clearO
   S.pageT=true;hud();
   endAct('Act III complete','Oriel is gone, the Tide Shard is yours, and Tomas’s page says Elen chose the light. Mira is being held in the Hollow Hand Fortress on the north cliffs; the broken stair is the way. The Fortress is Act IV, still to come.','Continue',()=>{kFins.g.visible=true;S.goalText='';hud()})}
 async function oriExit(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;btGrp.visible=false;$('btnext').hidden=true;S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function coralRespawn(){if(ori.st!=='off'&&ori.st!=='dead'){oriReset();hero.position.set(CK+17,0,12.5);ori.v.g.position.set(CK+17,.4,4.6)}else hero.position.set(CK+20,0,28.6)}
 function coralTick(dt,time){
   S.rollCool=Math.max(0,S.rollCool-dt);
@@ -4338,7 +4339,8 @@ function coralTick(dt,time){
   const idle=S.playing&&!S.cut&&!S.room&&$('talk').hidden;
   if(!S.dun){webG.visible=S.webOn;wallG.visible=S.wallOn;
     }
-  if(S.dun!==3)return;
+  if(S.dun!==3){if(!$('btnext').hidden)$('btnext').hidden=true;return}
+  btTick(dt,time);return;
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=1.6+Math.sin(time*9)*.08;
   for(const f of kflames){f.m.scale.set(.16*f.s*(1+.12*Math.sin(time*13+f.o)),.28*f.s*(1+.28*Math.sin(time*11+f.o*2)),.16*f.s)}
   for(const p of postMeshes)p.ring.material.color.setHex(S.hook?0xffd98a:0x6a6a6a);
@@ -4347,6 +4349,68 @@ function coralTick(dt,time){
   if(idle&&!ori.started&&S.corDoorB&&hero.position.z<14.5&&hero.position.x>CK+12&&hero.position.x<CK+22)oriIntro();
   orbTick(dt);oriTick(dt,time);
   if(ori.st!=='off'&&ori.st!=='dead')$('bossfill').style.width=Math.max(0,ori.hp/ori.max*100)+'%'}
+/* ---------- Brine Tunnels v2: seven rooms from models/brine_tunnels.glb, three floor heights, one room shown at a time ---------- */
+const BT={rooms:null,id:null,res:.25,safe:new T.Vector3(),falling:false};
+const BT_NAMES={R1:'Tide Gate',R2:'Crumbling Gallery',R3:'Raft Lake',R4:'Wheel Hall',R5:'Hook Grotto',R6:'Current Cavern',R7:'Wreck Lagoon'};
+const BT_SIZE={R1:[16,14],R2:[28,20],R3:[36,30],R4:[24,22],R5:[14,14],R6:[36,36],R7:[40,32]};
+/* room + door -> room + door it comes out of; 'out' leads back to Saltmere Shore */
+const BT_DOORS={R1:{South:'out',East:['R2','West']},R2:{West:['R1','East'],North:['R3','South']},R3:{South:['R2','North'],West:['R4','East'],East:['R6','West']},
+  R4:{East:['R3','West'],North:['R5','South']},R5:{South:['R4','North']},R6:{West:['R3','East'],North:['R7','South']},R7:{South:['R6','North']}};
+const btGrp=new T.Group();btGrp.visible=false;scene.add(btGrp);
+function btInstall(gltf){const done=new Map(),an=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());
+  const flat=m=>{let v=done.get(m);if(v)return v;const n=m.name;
+    if(/^BT_Baked/.test(n)){const t=m.emissiveMap||m.map;t.encoding=T.LinearEncoding;t.anisotropy=an;t.needsUpdate=true;v=new T.MeshBasicMaterial({map:t,side:T.DoubleSide,fog:false,toneMapped:false})}
+    else if(n==='BT_Water')v=new T.MeshLambertMaterial({color:0x3fb6c4,emissive:0x0d4a55,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide});
+    else{const c=new T.Color({BT_Wood:0x9a6a3c,BT_WoodDark:0x6b4426,BT_Brass:0xc9a24a,BT_Iron:0x4a4f55,BT_Cracked:0xb08a62,BT_Shell:0xe8c9a8}[n]||0xb08a62);v=new T.MeshLambertMaterial({color:c,emissive:c.clone().multiplyScalar(.45),side:T.DoubleSide})}
+    done.set(m,v);return v};
+  gltf.scene.traverse(o=>{if(o.isMesh){o.material=flat(o.material);o.castShadow=o.receiveShadow=false}});
+  BT.rooms={};
+  for(const id in BT_SIZE){const g=gltf.scene.getObjectByName('BT_Root_'+id);g.position.set(CK,0,0);g.visible=false;btGrp.add(g);g.updateMatrixWorld(true);
+    const at=o=>{const v=new T.Vector3();o.getWorldPosition(v);return v},R={g,doors:{},spawns:{}};
+    for(const d in BT_DOORS[id]){R.doors[d]=at(g.getObjectByName('BT_Door_'+id+'_'+d));R.spawns[d]=at(g.getObjectByName('BT_Spawn_'+id+'_'+d))}
+    R.h=btHeights(g,BT_SIZE[id]);BT.rooms[id]=R}
+}
+/* floor height per quarter metre: the highest upward face of the room's solid geometry (-1 where there is none) */
+function btHeights(root,[W,D]){const res=BT.res,nx=Math.ceil(W/res),nz=Math.ceil(D/res),h=new Float32Array(nx*nz).fill(-1),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+  const scan=o=>{if(!o.isMesh)return;const P=o.geometry.attributes.position,I=o.geometry.index,n=I?I.count:P.count;
+    for(let i=0;i<n;i+=3){[a,b,c].forEach((v,k)=>{v.fromBufferAttribute(P,I?I.getX(i+k):i+k).applyMatrix4(o.matrixWorld);v.x-=CK});
+      const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z,nX=uy*vz-uz*vy,nY=uz*vx-ux*vz,nZ=ux*vy-uy*vx;
+      if(!(nY>.6*Math.hypot(nX,nY,nZ)))continue;const den=ux*vz-vx*uz;if(Math.abs(den)<1e-9)continue;
+      const i0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)/res)),i1=Math.min(nx,Math.ceil(Math.max(a.x,b.x,c.x)/res)),k0=Math.max(0,Math.floor(Math.min(a.z,b.z,c.z)/res)),k1=Math.min(nz,Math.ceil(Math.max(a.z,b.z,c.z)/res));
+      for(let x=i0;x<i1;x++)for(let z=k0;z<k1;z++){const px=(x+.5)*res-a.x,pz=(z+.5)*res-a.z,u=(px*vz-vx*pz)/den,w=(ux*pz-px*uz)/den;
+        if(u>=-1e-6&&w>=-1e-6&&u+w<=1+1e-6){const y=a.y+u*uy+w*vy,j=z*nx+x;if(y>h[j])h[j]=y}}}};
+  root.children.forEach(o=>{if(/^BT_(Static|Crumble)_/.test(o.name))o.traverse(scan)});
+  return{h,nx,nz}}
+function btH(x,z){const H=BT.rooms[BT.id].h,i=Math.floor((x-CK)/BT.res),k=Math.floor(z/BT.res);return i<0||k<0||i>=H.nx||k>=H.nz?9:H.h[k*H.nx+i]}
+/* walls are anything above the top floor; Pip cannot step up more than a ramp's slope, nor drop more than one level (water he can always fall into) */
+function btWall(x,z){const y=btH(x,z);if(y>2.9)return true;if(y<.32)return false;return y>S.fy+.36||y<S.fy-1.35}
+function btBlocked(x,z,r){if(!BT.rooms||!BT.id)return true;if(btWall(x,z))return true;const q=r*.7,p=hero.position;
+  for(const[i,j]of[[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]])if(btWall(x+i,z+j)&&!btWall(p.x+i,p.z+j))return true;return false}
+function btShow(id,door){for(const k in BT.rooms)BT.rooms[k].g.visible=k===id;BT.id=id;const R=BT.rooms[id],s=R.spawns[door],d=R.doors[door];
+  S.fy=S.camY=s.y;S.jump=S.rollT=0;hero.position.set(s.x,s.y,s.z);S.face=Math.atan2(s.x-d.x,s.z-d.z);camAt.set(s.x,0,s.z);BT.safe.copy(hero.position);BT.entry=door;BT.falling=false}
+async function btEnter(id,door,first){S.cut=true;fade(1);const t0=performance.now();
+  if(!BT.rooms){try{const g=await new Promise((ok,no)=>loadGLB('models/brine_tunnels.glb',ok,no));if(!BT.rooms)btInstall(g)}
+    catch(e){console.warn(e);delete ASSET.p['models/brine_tunnels.glb'];fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again.');return}}
+  await wait(Math.max(0,.5-(performance.now()-t0)/1000));
+  S.dun=3;S.floor=0;cor.visible=false;btGrp.visible=true;mood('coral');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door);
+  playTheme(null);fade(0);banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
+async function btFall(){BT.falling=true;S.cut=true;S.rollT=0;const p=hero.position,y0=p.y;splashFX(p.x,p.z,.3,1.2);sfx('hup',.4);
+  await tween(.35,k=>{p.y=y0+(-.5-y0)*k*k});fade(1);await wait(.35);p.copy(BT.safe);S.fy=S.camY=p.y;camAt.set(p.x,0,p.z);S.moving=false;fade(0);await wait(.2);S.cut=false;BT.falling=false}
+function btRespawn(){btShow(BT.id,BT.entry);hud()}
+function btTick(dt,time){const p=hero.position;
+  if(!BT.falling){const y=btH(p.x,p.z);
+    if(y>=.32&&y<=2.9)S.fy+=(y-S.fy)*Math.min(1,dt*14);
+    S.camY+=(S.fy-S.camY)*(1-Math.pow(.01,dt));if(!(S.jump>0))p.y=S.fy}
+  blobShadow.position.y=S.fy+.015;
+  const nb=$('btnext');nb.hidden=!!S.cut;
+  if(!S.playing||S.cut||S.menu||!$('talk').hidden)return;
+  if(!(S.jump>0)&&btH(p.x,p.z)<.32){btFall();return}
+  /* the last spot with firm, level ground all round: where a fall puts him back */
+  if(!(S.jump>0)&&!(S.rollT>0)&&[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([i,j])=>Math.abs(btH(p.x+i,p.z+j)-S.fy)<.15))BT.safe.copy(p);
+  for(const d in BT_DOORS[BT.id]){const q=BT.rooms[BT.id].doors[d];if(Math.hypot(p.x-q.x,p.z-q.z)<1.25&&Math.abs(S.fy-q.y)<.6){const to=BT_DOORS[BT.id][d];if(to==='out')exitCoral();else btEnter(to[0],to[1]);return}}
+  lampLight.position.set(p.x,S.fy+1.9,p.z+.5);lampLight.intensity=.5}
+/* preview only, until the raft and hook puzzles are in: step through the rooms to look at each one */
+$('btnext').onclick=()=>{if(S.cut||S.dun!==3)return;const ids=Object.keys(BT_SIZE),id=ids[(ids.indexOf(BT.id)+1)%ids.length];btEnter(id,Object.keys(BT_DOORS[id])[0])};
 /* ---------- Act 3 opening: Tomas, the skills, the bombs ---------- */
 async function act3Start(){
   S.cut=true;uiCut(true);fade(1);await wait(.6);
@@ -4934,7 +4998,7 @@ function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.h
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
-  if(S.dun===3){if(!S.tideLow&&near(CK+6.5,10.8,1.8))return 'Pull';for(const c of[kHook,kBoss,kFins])if(shut(c)&&near(...cp(c)))return 'Open';if(!S.corDoorB&&S.bossKeyK&&near(CK+16,17.2,2.4))return 'Unlock'}
+  if(S.dun===3){}else if(0){if(!S.tideLow&&near(CK+6.5,10.8,1.8))return 'Pull';for(const c of[kHook,kBoss,kFins])if(shut(c)&&near(...cp(c)))return 'Open';if(!S.corDoorB&&S.bossKeyK&&near(CK+16,17.2,2.4))return 'Unlock'}
   return null}
 function festTalkV(){if(S.echo)return false;for(const v of VILLAGERS){const p=v.a.g.position;if(Math.hypot(hero.position.x-p.x,hero.position.z-p.z)<1.7){look(v.a,hero.position.x,hero.position.z);say(...(v.lines[vStage()]||v.lines[v.lines.length-1]));return true}}return false}
 function villageTick(dt,time){
@@ -4979,7 +5043,7 @@ function fireHook(){if(S.hookBusy)return;const p=hero.position,fx=Math.sin(S.fac
   const ahead=(x,z,r)=>{const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);return d<r&&d>.3&&(dx*fx+dz*fz)/d>.82?d:0};
   if(S.dun===6&&twHook(ahead))return;
   if(S.dun===4){let best=null,bd=9;for(const q of FPOSTS){const d=ahead(FX+q.x,q.z,6.5);if(d&&d<bd){bd=d;best=q}}if(best){fHookTo(best);return}}
-  if(S.dun===3){let best=null,bd=9;for(const q of POSTS){const d=ahead(CK+q.x,q.z,6.5);if(d&&d<bd){bd=d;best=q}}if(best){hookTo(best);return}
+  if(S.dun===3){return}if(0){let best=null,bd=9;for(const q of POSTS){const d=ahead(CK+q.x,q.z,6.5);if(d&&d<bd){bd=d;best=q}}if(best){hookTo(best);return}
     if(ori.started&&ori.st!=='dead')for(const sp of ori.sails){if(!sp.used&&ahead(CK+sp.px,9.6,6.5)){sailDrop(sp);return}}}
   let foe=null,fd=9;for(const e of enemies){if(e.dead||!e.g.visible||e.type==='boss')continue;const d=ahead(e.g.position.x,e.g.position.z,5);if(d&&d<fd){fd=d;foe=e}}
   const reach=foe?fd:4.2;S.hookBusy=true;sfx('slash0',.6);const rope=new T.Mesh(G.cyl,basic(0xe8d6a8)),tip=new T.Mesh(G.dot,basic(0xcfd6dc));tip.scale.setScalar(.16);scene.add(rope,tip);
@@ -7986,7 +8050,7 @@ const AREAS=[['Lantern Village',-16,64],['Whisperwood',OX-14,OX+48],['Saltmere S
 const AFIT={};function areaFit(a){if(AFIT[a[0]])return AFIT[a[0]];let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let z=0;z<H;z++)for(let x=Math.max(0,a[1]);x<Math.min(W,a[2]);x++)if(land[z]&&land[z][x]){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z}
   if(x0>x1)return null;return AFIT[a[0]]=[x0-1,x1+2,Math.max(-1,z0-1),Math.min(z1+3.5,H+1.5)]}
 function curArea(){const x=hero.position.x;if(S.dun||S.room)return null;return AREAS.find(a=>x>=a[1]&&x<a[2])||null}
-function mapBounds(){if(S.dun===6){const x0=TWX+TW.f*20-1;return[x0,x0+20,-1,19,TW.f===5?'The Lamp Room':'Drowned Lighthouse · Floor '+(TW.f+1)]}
+function mapBounds(){if(S.dun===3&&BT.id){const[w,d]=BT_SIZE[BT.id];return[CK-1,CK+w+1,-1,d+1,BT_NAMES[BT.id]]}if(S.dun===6){const x0=TWX+TW.f*20-1;return[x0,x0+20,-1,19,TW.f===5?'The Lamp Room':'Drowned Lighthouse · Floor '+(TW.f+1)]}
   if(S.dun){const[M,OO]=dunMap();return[OO-1,OO+M[0].length+1,-1,M.length+1,['','Whisperwood Ruins','Sunken Cellar','Brine Tunnels','Hollow Hand Fortress','Ember Mines'][S.dun]||'Dungeon']}
   if(S.inside){const b=S.inside;return[b.x0-(b.hw+1.6),b.x0+(b.hw+1.6),b.z0-(b.back+1.2),b.z0+(b.front+.8),b.name]}
   if(S.room){const p=hero.position;return[p.x-7,p.x+7,p.z-4.5,p.z+4.5,'Pip’s room']}
