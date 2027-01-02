@@ -1568,7 +1568,7 @@ function mdlJoin(geos){const out=new T.BufferGeometry();for(const name of['posit
 /* models that came without animation: give their joints the usual names, then write idle and walk clips for them */
 const MDL_JOINT={Arm_L:[-.22,.64],Arm_R:[.22,.64],Head:[0,1.04],Leg_L:[-.13,.3],Leg_R:[.13,.3]};
 /* the bosses are broad and tall: [scale of the cut lines, size in the game] */
-const MDL_BIG={drowned_keeper:[1.34,.83],oriel:[1.2,.95],grell:[1.38,.88]};
+const MDL_BIG={drowned_keeper:[1.34,.83],grell:[1.38,.88]};
 function mdlRig(res,Name){const big=MDL_BIG[Name.toLowerCase()];const root=res.scene,found={};
   root.traverse(o=>{for(const k in MDL_JOINT)if(!found[k]&&new RegExp('(^|_)'+k+'$','i').test(o.name))found[k]=o});
   for(const k in found)found[k].name=Name+'_'+k;
@@ -1899,7 +1899,7 @@ function hud(){S.dirty=true;$('hp').textContent='♥'.repeat(Math.max(0,S.hp))+'
   lightSockets(sealCount());
   $('inv').textContent=S.dun===6?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.twK?' · Lamp Key':'')):S.dun===5?('Motes '+S.motes+(S.gaunt?' · Ember Gauntlets':'')+(S.mKey?' · Magma Key':'')):S.dun===4?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.bow?' · Keeper’s Bow':'')):S.dun===3?('Tide Hook '+(S.hook?'ready':'not found')+' · Motes '+S.motes+(S.bossKeyK?' · Boss Key':'')):S.dun===2?(S.lantern?(NEWCEL?'Lamp Torch':'Lantern')+' · ':'')+'Motes '+S.motes+(S.bossKeyC?' · Boss Key':''):S.dun?'Keys '+S.keys+(S.bossKey?' · Boss Key':'')+' · Motes '+S.motes:'Shards '+(S.shards||0)+'/4 · Motes '+S.motes;
   if(S.potion&&!S.dun)$('inv').textContent+=' · Potion';
-  $('goal').textContent=S.dun===6?twGoal():S.dun===5?mineGoal():S.dun===4?fortGoal():S.dun===3?coralGoal():S.dun===2?celGoal():S.dun?dunGoal():S.goalText?S.goalText:overworldGoal()}
+  $('goal').textContent=S.dun===6?twGoal():S.dun===5?mineGoal():S.dun===4?fortGoal():S.dun===3?btGoal()||'This room’s hook, current or boss is still being built.':S.dun===2?celGoal():S.dun?dunGoal():S.goalText?S.goalText:overworldGoal()}
 function overworldGoal(){const x=hero.position.x,shore=x>=SX-14,woods=x>60&&x<150;
   if(!S.prologueDone)return '';
   if(S.echo)return 'In the Echo: the isle twenty years ago. Explore, then press Return at any shrine before Flicker\u2019s light runs out.';
@@ -1908,7 +1908,7 @@ function overworldGoal(){const x=hero.position.x,shore=x>=SX-14,woods=x>60&&x<15
   if(!S.coralDone){if(S.webOn)return shore?'Burn the black mist-web across the beach: put the Lantern on a button, or stand by the web and press Burn.':'Take the east road out of the market (past the tavern) to Saltmere Shore.';
     if(S.wallOn)return shore?'Bomb the cracked boulder in the stone arch at the end of the beach.':'Go back to Saltmere Shore (east road out of the market) and bomb the cracked boulder at the end of the beach.';
     return shore?'Go down the tunnel steps at the end of the beach into the Brine Tunnels.':'Enter the Brine Tunnels: the tunnel steps at the end of Saltmere Shore, east of the market.'}
-  if(!S.fins)return 'Back in the Brine Tunnels, a chest rose from the shallows where Oriel fell. Open it.';
+  if(!S.fins)return 'Back in the Brine Tunnels, a chest still waits on the wrecked deck of the lagoon. Hook a deck post and open it.';
   if(S.fortDone)return cinderGoal(x);
   if(S.act4)return x>=GX-14?'Go through the north postern at the back of the rock shelf, beside the Guild hall, to the Hollow Hand Fortress.':'The Hollow Hand Fortress: go to Greyhaven and through the north postern on the rock shelf.';
   if(S.maela1&&x>=GX-14)return 'Talk to Maela on Refugee Row about the Fortress on the north cliffs.';
@@ -1937,7 +1937,7 @@ function act(){
   if(S.cut||S.room||S.itemPose)return;
   if(S.inside){insideAct();return}
   if(S.echo&&!S.dun){if(!echoAct())useSlot(S.eqA,'A');return}
-  if(S.dun&&(S.dun===6?twAct():S.dun===5?mineAct():S.dun===4?fortAct():S.dun===3?coralAct():S.dun===2?celAct():dunAct()))return;if(!S.dun&&worldAct3())return;if(!S.dun&&(questAct()||sideAct()||towerDoorAct()||shrineAct()||festTalk()||doorAct()||festTalkV()||woodsTalk()||greyTalk()||posternAct()||cinderTalk()||tideTalk()||scorchTalk()))return;
+  if(S.dun&&(S.dun===6?twAct():S.dun===5?mineAct():S.dun===4?fortAct():S.dun===3?btAct():S.dun===2?celAct():dunAct()))return;if(!S.dun&&worldAct3())return;if(!S.dun&&(questAct()||sideAct()||towerDoorAct()||shrineAct()||festTalk()||doorAct()||festTalkV()||woodsTalk()||greyTalk()||posternAct()||cinderTalk()||tideTalk()||scorchTalk()))return;
   if(S.prologueDone&&!S.echo&&Math.hypot(hero.position.x-npc.position.x,hero.position.z-npc.position.z)<1.7){tomasTalk();return}
   if(Math.hypot(hero.position.x-chest.x,hero.position.z-chest.z)<1.6&&!chest.open){
     if(enemies.some(e=>!e.dead&&Math.hypot(e.home[0]-6,e.home[1]-11)<3)){say('The chest is stuck fast. Something nearby is keeping it shut.');return}
@@ -1991,7 +1991,7 @@ const sparks=[],ringGeo=new T.RingGeometry(.28,.4,32);
 const starGeo=(()=>{const sh=new T.Shape();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?.12:i%4?.34:.6;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}return new T.ShapeGeometry(sh)})();
 function spark(x,z,color){for(const geo of[starGeo,ringGeo]){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,side:T.DoubleSide}));
   m.position.set(x,.6,z);scene.add(m);sparks.push({m,t:0})}}
-function jump(){if(S.playing&&!S.cut&&!S.itemPose&&!S.room&&S.jump<=0){S.leap=null;if(S.dun===1)puzzleLeap();S.jump=.5;S.jumped=true;sfx('hup',.45)}}
+function jump(){if(S.dun!==3&&S.playing&&!S.cut&&!S.itemPose&&!S.room&&S.jump<=0){S.leap=null;if(S.dun===1)puzzleLeap();S.jump=.5;S.jumped=true;sfx('hup',.45)}}
 
 /* ---------- input ---------- */
 const keys={},stick={x:0,z:0,id:null};
@@ -2212,7 +2212,7 @@ function frame(now){
   for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;if(b.step){b.step(b,dt);if(b.t<=0){scene.remove(b.m);if(b.free)b.free();bits.splice(i,1)}continue}b.v[1]-=12*dt;b.m.position.x+=b.v[0]*dt;b.m.position.y+=b.v[1]*dt;b.m.position.z+=b.v[2]*dt;if(b.drop){const d=new T.Vector3(b.v[0],b.v[1],b.v[2]),sp=d.length(),k=b.drop*Math.min(1,b.t/.25);b.m.quaternion.setFromUnitVectors(UP,d.normalize());b.m.scale.set(k,k*(1+sp*.22),k)}if(b.t<=0){scene.remove(b.m);bits.splice(i,1)}}
   if(S.lit){lamp.material.color.set(0xfff2a8);lamp.material.emissive.set(0xffc83d);if(!S.dun&&!S.room)lampLight.intensity=RTX.on&&S.inside?(S.inside.dim?.8:1.3):(2+Math.sin(time*4)*.4)*(RTX.on&&hemi.intensity>.5?.3:1) /* RTX: indoors keeps the room's own light, and the lamp stays gentle by day */}
   camAt.lerp(S.won?lhLook:S.camF||(S.inside?camRoom.set(Math.min(S.inside.x0+S.inside.hw-2.3,Math.max(S.inside.x0-S.inside.hw+2.3,hero.position.x)),0,S.inside.z0+.2+Math.min(S.inside.front-2.55,Math.max(-(S.inside.back-2.4),hero.position.z-S.inside.z0-.2))):S.room?camRoom.set(Math.min(RX+1.8,Math.max(RX-1.8,hero.position.x)),0,Math.min(RZ+.6,Math.max(RZ-.6,hero.position.z))):hero.position),1-Math.pow(S.camS||.002,dt));
-  const zoom=cam.aspect<.8?1.3:1;
+  const zoom=(cam.aspect<.8?1.3:1)*(S.zoomOut=(S.zoomOut||1)+((S.zoomWant||1)-(S.zoomOut||1))*Math.min(1,dt*2));
   const lo=S.low=(S.low||0)+((S.cine?1:0)-(S.low||0))*Math.min(1,dt*2.5); /* S.cine: low, level camera for the Kraken's entrance */
   cam.position.set(camAt.x,(13.5-7.2*lo)*zoom+S.camY,camAt.z+(11+6*lo)*zoom);cam.lookAt(camAt.x,.3+1.6*lo+S.camY+(S.tilt||0),camAt.z-.3*(1-lo));
   const gk=S.getK=(S.getK||0)+((S.lift&&!S.lift.down?1:0)-(S.getK||0))*Math.min(1,dt*4);
@@ -3167,7 +3167,7 @@ function dunMap(){return S.dun===6?[twq,TWX]:S.dun===5?[mq,MX]:S.dun===4?[fq,FX]
 function arrowBlocked(x,z){if(S.inside||S.room)return blocked(x,z,.05);
   if(S.dun){const[M,OO]=dunMap(),gx=Math.floor(x-OO),gz=Math.floor(z),c=M[gz]&&M[gz][gx];return c===undefined||!(c==='.'||c==='~'||c==='d'||c==='p')}
   const gx=Math.floor(x),gz=Math.floor(z);if(gz<0||gz>=H||gx<0||gx>=W)return true;if(!land[gz][gx])return false;if(x>=SH-10&&SHL.has(Math.round(shM(x)-SH)+','+Math.round(z)))return false;return blocked(x,z,.05)}
-function dunBlocked(x,z,r){if(NEWCEL&&S.dun===2&&celBlk(x,z,r))return true;if(S.dun===5&&mDyn(x,z,r))return true;if(S.dun===6&&twDyn(x,z,r))return true;const M=S.dun===6?twq:S.dun===5?mq:S.dun===4?fq:S.dun===3?gk:S.dun===2?gc:gm,OO=S.dun===6?TWX:S.dun===5?MX:S.dun===4?FX:S.dun===3?CK:S.dun===2?CX:DX,q=r*.7;for(const[i,j]of[[0,0],[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]]){const gx=Math.floor(x+i-OO),gz=Math.floor(z+j);if(gx<0||gz<0||gx>=M[0].length||gz>=M.length||M[gz][gx]!=='.')return true}return false}
+function dunBlocked(x,z,r){if(S.dun===3)return btBlocked(x,z,r);if(NEWCEL&&S.dun===2&&celBlk(x,z,r))return true;if(S.dun===5&&mDyn(x,z,r))return true;if(S.dun===6&&twDyn(x,z,r))return true;const M=S.dun===6?twq:S.dun===5?mq:S.dun===4?fq:S.dun===3?gk:S.dun===2?gc:gm,OO=S.dun===6?TWX:S.dun===5?MX:S.dun===4?FX:S.dun===3?CK:S.dun===2?CX:DX,q=r*.7;for(const[i,j]of[[0,0],[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]]){const gx=Math.floor(x+i-OO),gz=Math.floor(z+j);if(gx<0||gz<0||gx>=M[0].length||gz>=M.length||M[gz][gx]!=='.')return true}return false}
 const flames=[];
 function flame(x,y,z,s=1){const m=new T.Mesh(G.ball,basic(0xffb347));m.position.set(x,y,z);m.scale.set(.16*s,.28*s,.16*s);dun.add(m);flames.push({m,s,o:Math.random()*6});return m}
 const crypt=new T.Group();dun.add(crypt);
@@ -3422,7 +3422,7 @@ function fire(){const b=boss,p=b.v.g.position,a0=Math.atan2(hero.position.x-p.x,
   if(b.p2&&(++b.n)%2===0)for(let i=0;i<10;i++)shoot(p.x,p.z,i*Math.PI/5+.2)}
 function clearOrbs(){orbs.forEach(o=>scene.remove(o.m));orbs.length=0}
 function bossReset(){const b=boss;clearOrbs();b.hp=b.max;b.p2=false;b.st='idle';b.t=1.2;b.v.g.position.set(DX+32,0,13);b.v.g.scale.setScalar(1.5);b.v.g.visible=true;b.adds.forEach(e=>{e.dead=true;e.die=0;e.g.visible=false});b.adds.length=0;$('bossfill').style.width='100%'}
-function respawn(){kdRespawnCheck();if(S.dun===6){twRespawn();return}if(S.dun===5){mineRespawn();camAt.copy(hero.position);return}if(S.dun===4){fortRespawn();camAt.copy(hero.position);return}if(S.dun===3){coralRespawn();return}if(S.dun===2&&NEWCEL){if(sf.on){sfReset();hero.position.set(CX+23.5,0,11.3)}else hero.position.set(CX+23,0,33.3)}else if(S.dun===2){if(ward.st!=='off'&&ward.st!=='dead'){wardReset();hero.position.set(CX+37.5,0,13.5)}else hero.position.set(CX+21.5,0,33.3)}else if(S.dun){if(boss.st!=='off'&&boss.st!=='dead'){bossReset();hero.position.set(DX+28.5,0,14.5)}else hero.position.set(DX+7.5,0,21.4)}else if(hero.position.x>=TX-10&&hero.position.x<TX+90)tideRespawn();else if(hero.position.x>=SH-10)hero.position.set(shM(SH+6),0,14.8);else if(hero.position.x>=QX-10&&hero.position.x<QX+90)hero.position.set(QX+9.2,0,shore(QX+9.2)-3.2);else hero.position.set(16.5,0,21);camAt.copy(hero.position)}
+function respawn(){kdRespawnCheck();if(S.dun===6){twRespawn();return}if(S.dun===5){mineRespawn();camAt.copy(hero.position);return}if(S.dun===4){fortRespawn();camAt.copy(hero.position);return}if(S.dun===3){btRespawn();camAt.copy(hero.position);return}if(S.dun===2&&NEWCEL){if(sf.on){sfReset();hero.position.set(CX+23.5,0,11.3)}else hero.position.set(CX+23,0,33.3)}else if(S.dun===2){if(ward.st!=='off'&&ward.st!=='dead'){wardReset();hero.position.set(CX+37.5,0,13.5)}else hero.position.set(CX+21.5,0,33.3)}else if(S.dun){if(boss.st!=='off'&&boss.st!=='dead'){bossReset();hero.position.set(DX+28.5,0,14.5)}else hero.position.set(DX+7.5,0,21.4)}else if(hero.position.x>=TX-10&&hero.position.x<TX+90)tideRespawn();else if(hero.position.x>=SH-10)hero.position.set(shM(SH+6),0,14.8);else if(hero.position.x>=QX-10&&hero.position.x<QX+90)hero.position.set(QX+9.2,0,shore(QX+9.2)-3.2);else hero.position.set(16.5,0,21);camAt.copy(hero.position)}
 function bossStrike(hit){const b=boss;if(b.st==='off'||b.st==='dead'||b.st==='blink'||b.inv>0)return;const p=b.v.g.position;if(!hit(p.x,p.z,.7))return;
   b.hp-=atk.m.dmg*S.dmgMul;b.inv=.5;sfx('hit',.6);spark(p.x,p.z,0xffd23d);burst(p.x,p.z,0xc58bff,10);atk.stop=.07;atk.shake=.18;$('bossfill').style.width=Math.max(0,b.hp/b.max*100)+'%';
   if(b.hp<=0){bossDefeated();return}
@@ -3502,7 +3502,7 @@ function dunStrike(hit){vyStrike(hit);kdStrike(hit);volcStrike(hit);if(!S.dun)kr
   grellStrike(hit);if(!S.dun)woodsStrike(hit);
   if(S.dun===5){mineStrike(hit);return}
   if(S.dun===4){fortStrike(hit);return}
-  if(S.dun===3){oriStrike(hit);return}
+  if(S.dun===3){btStrike(hit);return}
   if(S.dun===2){if(NEWCEL)sfStrike(hit);else wardStrike(hit);return}
   puzzleStrike(hit);bossStrike(hit)}
 function dunTick(dt,time){
@@ -4275,6 +4275,7 @@ for(const s of[-.1,.1]){const b=mesh(heartP,G.ball,0xef5b4c,s,.06,0);b.scale.set
 heartP.userData.got=false;
 function floorTick(dt,time){
   if(NEWCEL&&S.dun===2){S.floor=0;S.onStair=false;FADE.value=0;S.fy+=(celH(hero.position.x-CX,hero.position.z)-S.fy)*Math.min(1,dt*14);S.camY+=(S.fy-S.camY)*(1-Math.pow(.01,dt));if(!(S.jump>0))hero.position.y=S.fy;return}
+  if(S.dun===3){S.floor=0;S.onStair=false;FADE.value=0;return}
   if(S.room||S.dun||S.inside){S.floor=0;S.fy=0;S.onStair=false;FADE.value=0;S.camY+=(0-S.camY)*.2;return}
   const px=hero.position.x,pz=hero.position.z,s=stairAt(px,pz);S.onStair=!!s;
   if(s){const t=stT(s,px,pz);S.fy=s.h0+(s.h1-s.h0)*t;if(S.floor===0&&t>.93)S.floor=1;else if(S.floor===1&&t<.07)S.floor=0}
@@ -4334,7 +4335,7 @@ for(const p of POSTS){const g=new T.Group();g.position.set(CK+p.x,0,p.z);cor.add
 if(globalBake)globalBake(cor);
 const korEn=[];
 function kEnemy(gx,gz,type){enemy(CK+gx+.5,gz+.5,type);const e=enemies[enemies.length-1];if(globalBake)globalBake(e.g);korEn.push(e);return e}
-[[8,20,'crab'],[32,20,'crab'],[12,22,'blob'],[24,22,'blob'],[7,13,'blob'],[27,10,'crab'],[32,12,'crab'],[26,8,'blob'],[33,2,'blob']].forEach(a=>kEnemy(a[0],a[1],a[2]));
+/* the old tunnels' crabs and blobs went with the old map */
 const kAlive=(x0,x1,z0,z1)=>korEn.some(e=>!e.dead&&e.home[0]-CK>=x0&&e.home[0]-CK<x1&&e.home[1]>=z0&&e.home[1]<z1);
 /* ---- hero skills: roll and down thrust ---- */
 S.rollT=0;S.rollCool=0;
@@ -4367,10 +4368,9 @@ function bombTick(dt){for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.t-=d
   if(S.slideOn&&Math.hypot(p.x-(SX+27.8),p.z-3.4)<2.9){setSlide(false);S.dirty=true;burst(SX+27.8,2.6,0x8a8478,30);banner('The rockslide crumbles');hud();flickerSay('Flicker [smirk]: A road north! Tomas said refugees from Corrin built a town up there. Greyhaven.')}
   if(S.wallOn&&Math.hypot(p.x-(SX+26.95),p.z-12)<2.6){S.wallOn=false;setWallCells(false);wallG.visible=false;burst(SX+26.95,12,0x8f8b84,30);banner('The boulder shatters');S.goalText='';hud()}}}
 /* ---------- the Brine Tunnels ---------- */
-async function enterCoral(){S.cut=true;fade(1);await wait(.5);
-  S.dun=3;cor.visible=true;mood('coral');hero.position.set(CK+20,0,28.6);S.face=Math.PI;camAt.set(CK+20,0,26.5);lampLight.color.set(0xb9f0ff);lampLight.distance=14;playTheme(null);fade(0);banner('The Brine Tunnels');hud();await wait(.7);S.cut=false}
+async function enterCoral(){return btEnter('R1','South',true)}
 async function exitCoral(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;btGrp.visible=false;S.zoomWant=1;S.camF=null;if(WH.g){WH.g.visible=false;WH.st='off';bossHide()}$('jmp').style.display='';S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function openCells(cells){for(const[x,z]of cells)gk[z][x]='.'}
 function coralGoal(){return ori.st==='dead'?(S.fins?'Leave by the tunnel steps at the south end.':'Open the chest that rose from the shallows.'):ori.started?'Face a sail post and fire the Tide Hook to drop her sails, then strike while she is tangled.':!S.hook?(S.tideLow?'Cross the drained causeway and open the chest in the hook room.':'Find the tide lever in the west alcove.'):!S.bossKeyK?(S.eqA==='hook'||S.eqB==='hook'?'Face a ringed post across the chasm and use the Tide Hook, then open the far chest.':'Put the Tide Hook on a button (bag, top left), then use it on a ringed post to cross the chasm.'):'Open the boss door in the great hall.'}
 async function hookTo(p){S.cut=true;sfx('slash0',.7);const x0=hero.position.x,z0=hero.position.z,x1=CK+p.to[0],z1=p.to[1],len=Math.hypot(x1-x0,z1-z0);
@@ -4390,11 +4390,11 @@ function coralAct(){const hx=hero.position.x,hz=hero.position.z,near=(x,z,r=1.3)
   return false}
 /* ---------- Oriel the Brine-Witch ---------- */
 const ori={v:null,hp:18,max:18,st:'off',t:0,inv:0,p2:false,started:false,n:0,shield:null,sails:[],adds:[],orbT:2,lastX:0};
-function buildOriel(){const v=cast(CK+17,4.4,{model:'oriel',coat:0x1d6a82,hair:0xb8e6e0,hat:0x0e2f3a,band:0x7fe3ff,scarf:0x7fe3ff,boot:0x0e2a33},1.5);
+function buildOriel(){const v=cast(CK+17,4.4,{coat:0x1d6a82,hair:0xb8e6e0,hat:0x0e2f3a,band:0x7fe3ff,scarf:0x7fe3ff,boot:0x0e2a33},1.5);
   part(v.rig.head,'ball',0xb8e6e0,0,-.25,-.2,.8,1.05,.5);part(v.rig.hat,'cone',0x0e2f3a,0,.55,0,.6,.95,.6);part(v.rig.hat,'ball',0xff8fa8,0,.1,.38,.12,.12,.08);
   part(v.rig.body,'coat',0x145268,0,0,0,1.3,1.15,1.15);const wa=v.rig.arms[1];part(wa,'cyl',0x2a4a56,0,-.4,.12,.045,.6,.045).rotation.x=-1.0;
   const tip=mesh(wa,G.ball,basic(0x7fe3ff),0,-.62,.37);tip.scale.set(.12,.12,.12);if(globalBake)globalBake(v.g);v.g.visible=false;return v}
-ori.v=buildOriel();
+ori.v=buildOriel();ori.v.g.visible=false;
 {/* the wrecked ship on the north wall, three sails on the mast */
   const g=new T.Group();g.position.set(CK+17,0,2);cor.add(g);part(g,'box',0x6b4430,0,.5,0,11,1.0,1.6);part(g,'box',0x5a3822,0,1.05,.7,11,.2,.2);part(g,'cyl',0x6b4430,0,3,0,.3,6,.3);part(g,'box',0x7a4a2d,0,.2,.5,12,.3,2)
   for(const x of[-3.5,0,3.5]){const sail=part(g,'box',0xe9e2d0,x,3.2,.9,2.6,2.4,.06);ori.sails.push({x:17+x-0,px:17+x,mesh:sail,used:false,x0:x})}
@@ -4436,7 +4436,7 @@ async function oriDefeated(){const b=ori,v=b.v,p=v.g.position;b.st='dead';clearO
   S.pageT=true;hud();
   endAct('Act III complete','Oriel is gone, the Tide Shard is yours, and Tomas’s page says Elen chose the light. Mira is being held in the Hollow Hand Fortress on the north cliffs; the broken stair is the way. The Fortress is Act IV, still to come.','Continue',()=>{kFins.g.visible=true;S.goalText='';hud()})}
 async function oriExit(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;btGrp.visible=false;S.zoomWant=1;S.camF=null;if(WH.g){WH.g.visible=false;WH.st='off';bossHide()}$('jmp').style.display='';S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function coralRespawn(){if(ori.st!=='off'&&ori.st!=='dead'){oriReset();hero.position.set(CK+17,0,12.5);ori.v.g.position.set(CK+17,.4,4.6)}else hero.position.set(CK+20,0,28.6)}
 function coralTick(dt,time){
   S.rollCool=Math.max(0,S.rollCool-dt);
@@ -4447,6 +4447,7 @@ function coralTick(dt,time){
   if(!S.dun){webG.visible=S.webOn;wallG.visible=S.wallOn;
     }
   if(S.dun!==3)return;
+  btTick(dt,time);return;
   lampLight.position.set(hero.position.x,1.9,hero.position.z+.5);lampLight.intensity=1.6+Math.sin(time*9)*.08;
   for(const f of kflames){f.m.scale.set(.16*f.s*(1+.12*Math.sin(time*13+f.o)),.28*f.s*(1+.28*Math.sin(time*11+f.o*2)),.16*f.s)}
   for(const p of postMeshes)p.ring.material.color.setHex(S.hook?0xffd98a:0x6a6a6a);
@@ -4455,6 +4456,293 @@ function coralTick(dt,time){
   if(idle&&!ori.started&&S.corDoorB&&hero.position.z<14.5&&hero.position.x>CK+12&&hero.position.x<CK+22)oriIntro();
   orbTick(dt);oriTick(dt,time);
   if(ori.st!=='off'&&ori.st!=='dead')$('bossfill').style.width=Math.max(0,ori.hp/ori.max*100)+'%'}
+/* ---------- Brine Tunnels v2: seven rooms from models/brine_tunnels.glb, three floor heights, one room shown at a time ---------- */
+const BT={rooms:null,id:null,res:.25,safe:new T.Vector3(),falling:false};
+const BT_NAMES={R1:'Tide Gate',R2:'Crumbling Gallery',R3:'Raft Lake',R4:'Wheel Hall',R5:'Hook Grotto',R6:'Current Cavern',R7:'Wreck Lagoon'};
+const BT_SIZE={R1:[16,14],R2:[28,20],R3:[36,30],R4:[24,22],R5:[14,14],R6:[36,36],R7:[40,32]};
+/* room + door -> room + door it comes out of; 'out' leads back to Saltmere Shore */
+const BT_DOORS={R1:{South:'out',East:['R2','West']},R2:{West:['R1','East'],North:['R3','South']},R3:{South:['R2','North'],West:['R4','East'],East:['R6','West']},
+  R4:{East:['R3','West'],North:['R5','South']},R5:{South:['R4','North']},R6:{West:['R3','East'],North:['R7','South']},R7:{South:['R6','North']}};
+const btGrp=new T.Group();btGrp.visible=false;scene.add(btGrp);
+function btInstall(gltf){const done=new Map(),an=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());
+  const flat=m=>{let v=done.get(m);if(v)return v;const n=m.name;
+    if(/^BT_Baked/.test(n)){const t=m.emissiveMap||m.map;t.encoding=T.LinearEncoding;t.anisotropy=an;t.needsUpdate=true;v=new T.MeshBasicMaterial({map:t,side:T.DoubleSide,fog:false,toneMapped:false})}
+    else if(n==='BT_Water')v=new T.MeshLambertMaterial({color:0x3fb6c4,emissive:0x0d4a55,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide});
+    else{const c=new T.Color({BT_Wood:0x9a6a3c,BT_WoodDark:0x6b4426,BT_Brass:0xc9a24a,BT_Iron:0x4a4f55,BT_Cracked:0xd29a63,BT_Shell:0xe8c9a8}[n]||0xb08a62);v=new T.MeshLambertMaterial({color:c,emissive:c.clone().multiplyScalar(.45),side:T.DoubleSide})}
+    done.set(m,v);return v};
+  gltf.scene.traverse(o=>{if(o.isMesh){o.material=flat(o.material);o.castShadow=o.receiveShadow=false}});
+  BT.rooms={};
+  for(const id in BT_SIZE){const g=gltf.scene.getObjectByName('BT_Root_'+id);g.position.set(CK,0,0);g.visible=false;btGrp.add(g);g.updateMatrixWorld(true);
+    const at=o=>{const v=new T.Vector3();o.getWorldPosition(v);return v},R={g,doors:{},spawns:{}};
+    for(const d in BT_DOORS[id]){R.doors[d]=at(g.getObjectByName('BT_Door_'+id+'_'+d));R.spawns[d]=at(g.getObjectByName('BT_Spawn_'+id+'_'+d))}
+    R.h=btHeights(g,BT_SIZE[id]);btParts(R,g);BT.rooms[id]=R}
+}
+/* floor height per quarter metre: the highest upward face of the room's solid geometry (-1 where there is none) */
+function btHeights(root,[W,D]){const res=BT.res,nx=Math.ceil(W/res),nz=Math.ceil(D/res),h=new Float32Array(nx*nz).fill(-1),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+  const scan=o=>{if(!o.isMesh)return;const P=o.geometry.attributes.position,I=o.geometry.index,n=I?I.count:P.count;
+    for(let i=0;i<n;i+=3){[a,b,c].forEach((v,k)=>{v.fromBufferAttribute(P,I?I.getX(i+k):i+k).applyMatrix4(o.matrixWorld);v.x-=CK});
+      const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z,nX=uy*vz-uz*vy,nY=uz*vx-ux*vz,nZ=ux*vy-uy*vx;
+      if(!(nY>.6*Math.hypot(nX,nY,nZ)))continue;const den=ux*vz-vx*uz;if(Math.abs(den)<1e-9)continue;
+      const i0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)/res)),i1=Math.min(nx,Math.ceil(Math.max(a.x,b.x,c.x)/res)),k0=Math.max(0,Math.floor(Math.min(a.z,b.z,c.z)/res)),k1=Math.min(nz,Math.ceil(Math.max(a.z,b.z,c.z)/res));
+      for(let x=i0;x<i1;x++)for(let z=k0;z<k1;z++){const px=(x+.5)*res-a.x,pz=(z+.5)*res-a.z,u=(px*vz-vx*pz)/den,w=(ux*pz-px*uz)/den;
+        if(u>=-1e-6&&w>=-1e-6&&u+w<=1+1e-6){const y=a.y+u*uy+w*vy,j=z*nx+x;if(y>h[j])h[j]=y}}}};
+  root.children.forEach(o=>{if(/^BT_Static_/.test(o.name))o.traverse(scan)});
+  return{h,nx,nz}}
+function btH(x,z){const R=BT.rooms[BT.id],lx=x-CK;
+  for(const q of R.rafts)if(Math.abs(lx-q.x)<=q.hx&&Math.abs(z-q.z)<=q.hz)return q.y;
+  for(const q of R.tiles)if(!q.gone&&lx>=q.x0&&lx<=q.x1&&z>=q.z0&&z<=q.z1)return q.y;
+  for(const q of R.bridges)if(!BT.sunk&&lx>=q.x0&&lx<=q.x1&&z>=q.z0&&z<=q.z1)return q.y;
+  const m=R.ramp;if(m&&S.btCut&&lx>=m.x0&&lx<=m.x1&&z>=m.z0&&z<=m.z1)return m.top+(m.low-m.top)*Math.min(1,Math.max(0,(z-m.z0)/(m.z1-m.z0)));
+  const H=R.h,i=Math.floor((x-CK)/BT.res),k=Math.floor(z/BT.res),y=i<0||k<0||i>=H.nx||k>=H.nz?9:H.h[k*H.nx+i];return BT.flood&&BT.id==='R7'&&y<1.1?-1:y}
+/* walls are anything above the top floor; Pip cannot step up more than a ramp's slope, nor drop more than one level (water he can always fall into) */
+function btWall(x,z){const y=btH(x,z);if(y>2.9)return true;if(y<.32)return false;return y>S.fy+(S.fy<.2?.9:.36)||y<S.fy-1.35} /* from the water he can haul out onto a low floor */
+function btBlocked(x,z,r){if(!BT.rooms||!BT.id)return true;if(btWall(x,z))return true;for(const q of [...Object.values(BT.rooms[BT.id].levers).map(o=>o.position),...BT.rooms[BT.id].pegs,...BT.rooms[BT.id].posts,...(BT.rooms[BT.id].chest?[BT.rooms[BT.id].chest.position]:[])])if(Math.hypot(x-CK-q.x,z-q.z)<.4+r&&Math.abs(S.fy-q.y)<.6)return true;const q=r*.7,p=hero.position;
+  for(const[i,j]of[[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]])if(btWall(x+i,z+j)&&!btWall(p.x+i,p.z+j))return true;return false}
+function btShow(id,door){S.btRoom=id;S.btDoor=door;btHookModel();if(id==='R6'||id==='R7')whLoad().catch(()=>{});if(WH.g&&id!=='R7'){WH.g.visible=false;WH.st='off';bossHide()}for(const k in BT.rooms)BT.rooms[k].g.visible=k===id;BT.id=id;const R=BT.rooms[id],s=R.spawns[door],d=R.doors[door];
+  S.fy=S.camY=s.y;S.jump=S.rollT=0;BT.entry=door;btReset();hero.position.set(s.x,s.y,s.z);S.face=Math.atan2(s.x-d.x,s.z-d.z);camAt.set(s.x,0,s.z);BT.safe.copy(hero.position);BT.entry=door;BT.falling=false}
+async function btEnter(id,door,first){S.cut=true;fade(1);const t0=performance.now();
+  if(!BT.rooms){try{const g=await new Promise((ok,no)=>loadGLB('models/brine_tunnels.glb',ok,no));if(!BT.rooms)btInstall(g)}
+    catch(e){console.warn(e);delete ASSET.p['models/brine_tunnels.glb'];fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again.');return}}
+  if(id==='R7'){try{await whLoad()}catch(e){console.warn(e);fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again.');return}}
+  await wait(Math.max(0,.5-(performance.now()-t0)/1000));
+  S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('coral');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door);
+  playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
+async function btFall(){BT.falling=true;S.cut=true;S.rollT=0;const p=hero.position,y0=p.y;splashFX(p.x,p.z,.3,1.2);sfx('hup',.4);
+  await tween(.35,k=>{p.y=y0+(-.5-y0)*k*k});fade(1);await wait(.35);p.copy(BT.safe);S.fy=S.camY=p.y;camAt.set(p.x,0,p.z);S.moving=false;fade(0);await wait(.2);S.cut=false;BT.falling=false}
+function btRespawn(){btShow(BT.id,BT.entry);hud()}
+/* the moving parts of rooms 1-4: crumbling tiles, rafts, the wheel and its pegs, a side chest */
+function btParts(R,g){R.tiles=[];R.rafts=[];R.pegs=[];R.posts=[];R.bridges=[];R.gates={};R.lamps={};R.levers={};const box=new T.Box3();
+  g.children.slice().forEach(o=>{const n=o.name;
+    if(/^BT_Crumble_/.test(n)){box.setFromObject(o);R.tiles.push({o,y0:o.position.y,x0:box.min.x-CK-.05,x1:box.max.x-CK+.05,z0:box.min.z-.05,z1:box.max.z+.05,y:box.max.y,gone:0,age:-1,on:false})}
+    else if(/^BT_(Lift)?Raft/.test(n)&&/R[3467]/.test(n)){R.rafts.push({o,x:o.position.x,y:o.position.y,z:o.position.z,hx:1.5,hz:1.5})}
+    else if(/^BT_Peg_R4_/.test(n))R.pegs.push({o,id:n.slice(-1),x:o.position.x,y:o.position.y,z:o.position.z,cool:0});
+    else if(n==='BT_Wheel_R4')R.wheel=o;
+    else if(/^BT_Chest_(R[257]|R3_Hidden)$/.test(n))R.chest=o;else if(/^BT_Chest_(R[257]|R3_Hidden)_Lid$/.test(n))R.lid=o;else if(/^BT_Flood/.test(n)){R.flood=o;R.floodY=o.position.y;box.setFromObject(o);o.position.x+=CK+6-box.min.x;o.position.z+=9-box.min.z;o.visible=false}
+    else if(/^BT_Gate_R6_/.test(n))R.gates[n.slice(11)]=o;else if(/^BT_Lamp_R6_/.test(n))R.lamps[n.slice(11)]=o;else if(/^BT_Lever_R6_/.test(n))R.levers[n.slice(12)]=o;
+    else if(/^BT_Post_R[3567]_/.test(n)){box.setFromObject(o);R.posts.push({id:n.slice(11),x:o.position.x,y:o.position.y,z:o.position.z,top:box.max.y-.2})}
+    else if(/^BT_Bridge_R5/.test(n)){box.setFromObject(o);R.bridges.push({o,y0:o.position.y,x0:box.min.x-CK-.05,x1:box.max.x-CK+.05,z0:box.min.z-.06,z1:box.max.z+.06,y:box.max.y})}
+    if(n==='BT_Shortcut_R3'){box.setFromObject(o);R.ramp={o,y0:o.position.y,x0:box.min.x-CK,x1:box.max.x-CK,z0:box.min.z-.05,z1:box.max.z+.05,top:box.max.y,low:box.min.y+.03}}});
+  if(/R[46]$/.test(g.name)&&R.rafts[0]){R.column=new T.Mesh(new T.BoxGeometry(2.6,1,2.6),new T.MeshLambertMaterial({color:0x3fb6c4,emissive:0x0d4a55,transparent:true,opacity:.6,depthWrite:false}));R.column.visible=false;g.add(R.column)}}
+/* lift raft stations: which side of the wheel, and whether the water is up */
+const BT_LIFT={E0:[14.5,.5,14.5],E1:[14.5,1.5,9.5],W0:[8.5,.5,14.5],W1:[8.5,2.5,9.5]};
+const BT_T=9;
+function btRaftPos(id,i,t){if(id==='R7'){const s=Math.min(1,Math.max(0,.5-.8*Math.cos(t/12*Math.PI*2))),y=BT.flood?.98:.52;
+    if(!BT.flood)return[[11,y,17],[20,y,15],[29,y,17]][i];
+    return i===0?[7.5+6*s,y,17]:i===1?[20,y,26.5-11*s]:[32.5-6*s,y,17]}
+  if(id==='R3'){const s=Math.min(1,Math.max(0,.5-.8*Math.cos(t/BT_T*Math.PI*2)));
+    return i===0?[30.5-8*s,.5,18.5]:i===1?[19,.5,10.5+8*s]:[15.5-7*s,.5,10.5+2*s]}
+  return null}
+function btReset(){const R=BT.rooms[BT.id];BT.t=0;BT.walk=0;BT.grace=0;BT.lift={side:'E',up:0,at:'E0',from:'E0',k:1,wait:0,wheel:0};
+  for(const q of R.tiles){q.gone=0;q.age=-1;q.on=false;q.o.position.y=q.y0;q.o.visible=true}
+  BT.flood=false;if(BT.id==='R7')btBossReset();if(BT.id==='R6')btCurReset();else R.rafts.forEach((q,i)=>{const v=btRaftPos(BT.id,i,0)||BT_LIFT.E0;[q.x,q.y,q.z]=v;q.o.position.set(...v);q.o.visible=BT.id!=='R7'});
+  if(R.column)R.column.visible=false;if(R.lid)R.lid.rotation.x=(BT.id==='R5'?S.hook:BT.id==='R7'?S.fins:BT.id==='R3'?S.btHid:S.btC2)?-1.9:0;if(BT.id==='R7'){if(R.chest)R.chest.visible=R.lid.visible=!!S.crabDown;if(R.flood)R.flood.visible=false}
+  BT.sunk=false;BT.rung={};for(const q of R.bridges){q.o.position.y=q.y0;q.o.visible=true}
+  if(R.ramp){R.ramp.o.visible=!!S.btCut;R.ramp.o.position.y=R.ramp.y0}}
+function btLiftTo(at,wait){const L=BT.lift;L.from=L.at;L.at=at;L.k=0;L.wait=wait}
+function btPeg(q){const L=BT.lift,moving=L.k<1||L.wait>0;q.cool=1.2;q.o.scale.y=.6;sfx('hup',.7);hitPause(.05);
+  if(q.id==='C'){L.side='E';L.up=0;btLiftTo('E0',.2);return}
+  if(moving)return;
+  if(q.id==='A'){L.up^=1;btLiftTo(L.side+L.up,3.5);banner(L.up?'The water is rising…':'The water is falling…')}
+  else if(!L.up)say('Flicker [hmm]: The wheel is dry. It will only turn while the water is up.');
+  else{L.side=L.side==='E'?'W':'E';L.up=0;L.wheel=2.5;btLiftTo(L.side+'0',.6);banner('The wheel turns')}}
+function btPuzzle(dt){const R=BT.rooms[BT.id],p=hero.position,lx=()=>p.x-CK,ground=!(S.jump>0);BT.t+=dt;if(BT.id==='R7')whTick(dt);
+  BT.grace=S.rollT>0?.4:Math.max(0,BT.grace-dt);
+  /* rafts carry whoever stands on them */
+  if(BT.id==='R6')btFerry();else R.rafts.forEach((q,i)=>{let v=btRaftPos(BT.id,i,BT.t);
+    if(!v){const L=BT.lift;if(L.wait>0){L.wait-=dt;return}L.k=Math.min(1,L.k+dt/2.5);const a=BT_LIFT[L.from],b=BT_LIFT[L.at],e=ease(L.k);v=a.map((n,j)=>n+(b[j]-n)*e)}
+    const on=ground&&!BT.falling&&Math.abs(lx()-q.x)<=q.hx&&Math.abs(p.z-q.z)<=q.hz&&Math.abs(S.fy-q.y)<.4,dx=v[0]-q.x,dy=v[1]-q.y,dz=v[2]-q.z;
+    [q.x,q.y,q.z]=v;q.o.position.set(...v);if(on){p.x+=dx;p.z+=dz;S.fy+=dy;p.y=S.fy;camAt.x+=dx;camAt.z+=dz}
+    if(R.column){R.column.visible=q.y>.55;R.column.position.set(q.x,(q.y-.2)/2,q.z);R.column.scale.y=Math.max(.01,q.y-.2)}});
+  /* cracked tiles hold for a rolling boy and give way under a walking one */
+  let under=false;
+  for(const q of R.tiles){if(q.gone>0){q.gone-=dt;q.o.position.y=Math.max(q.y0-1.4,q.o.position.y-dt*3.5);if(q.o.position.y<=q.y0-1.4)q.o.visible=false;
+      if(q.gone<=0){q.o.position.y=q.y0;q.o.visible=true}continue}
+    const on=ground&&lx()>=q.x0&&lx()<=q.x1&&p.z>=q.z0&&p.z<=q.z1&&Math.abs(S.fy-q.y)<.5;
+    if(on){under=true;q.on=true;q.age=-1;if(BT.walk>.3){q.gone=4;splashFX(p.x,p.z,.3,.6)}}
+    else if(q.on){q.on=false;q.age=.8}
+    if(q.age>0){q.age-=dt;q.o.position.y=q.y0+Math.sin(BT.t*55)*.025;if(q.age<=0){q.gone=4;q.age=-1}}}
+  BT.walk=under?(BT.grace>0?0:BT.walk+dt):0;
+  for(const q of R.pegs){q.cool-=dt;q.o.scale.y+=(1-q.o.scale.y)*Math.min(1,dt*5);
+    if(S.rollT>0&&q.cool<=0&&Math.hypot(lx()-q.x,p.z-q.z)<1.1&&Math.abs(S.fy-q.y)<.6)btPeg(q)}
+  if(R.wheel&&BT.lift.wheel>0){BT.lift.wheel-=dt;R.wheel.rotation.z+=dt*2.4}}
+function btNearChest(){const R=BT.rooms&&BT.rooms[BT.id];if(!R||!R.chest||!R.chest.visible||(BT.id==='R5'?S.hook:BT.id==='R7'?S.fins:BT.id==='R3'?S.btHid:S.btC2))return false;const p=hero.position,q=R.chest.position;return Math.hypot(p.x-CK-q.x,p.z-q.z)<1.6&&Math.abs(S.fy-q.y)<.6}
+/* two drowned passages join the Tide Gate and the Wreck Lagoon */
+const BT_DIVE={R1:{at:[9.9,2.4],to:'R7',door:'South',spot:[8,.5,20]},R7:{at:[6.3,20],to:'R1',door:'East',spot:[9.9,-.35,4.2]}};
+function btNearDive(){const d=BT_DIVE[BT.id];if(!d||!S.fins||!S.crabDown||BT.falling)return null;const p=hero.position;return Math.hypot(p.x-CK-d.at[0],p.z-d.at[1])<1.8?d:null}
+async function btDive(d){sfx('hup',.4);splashFX(hero.position.x,hero.position.z,.3,1.3);await btEnter(d.to,d.door);const[x,y,z]=d.spot;hero.position.set(CK+x,y,z);S.fy=S.camY=y;camAt.set(CK+x,0,z);BT.safe.copy(hero.position);if(y<0)splashFX(CK+x,z,.3,1.3)}
+function btAct(){const dv=btNearDive();if(dv){btDive(dv);return true}const lv=btNearLever();if(lv){btPull_lever(lv);return true}if(!btNearChest())return false;const R=BT.rooms[BT.id];
+  if(BT.id==='R5'){S.hook=true;tween(.5,k=>{R.lid.rotation.x=-1.9*k});if(S.eqA!=='hook'&&S.eqB!=='hook'){if(S.eqB===S.eqA)S.eqB='shield';S.eqB='hook';S.atkL=null}
+    itemGet('hook','Tide Hook');hud();btSink();say('You found the Tide Hook! It is on your B button.','Flicker [shock]: The bridge! Face a ringed post and use the hook to pull yourself across.');return true}
+  if(BT.id==='R7'){S.fins=true;S.maxhp++;S.hp=S.maxhp;tween(.5,k=>{R.lid.rotation.x=-1.9*k});hud();itemGet('fins','Selkie Fins');say('You found the Selkie Fins and a heart container!');return true}
+  if(BT.id==='R3'){S.btHid=true;jingle();S.motes+=50;hud();tween(.5,k=>{R.lid.rotation.x=-1.9*ease(k)});say('A drowned strongbox! You found 50 Motes.');return true}
+  S.btC2=true;jingle();S.motes+=20;hud();
+  tween(.35,k=>{R.lid.rotation.x=-1.9*ease(k)});say('You found 20 Motes!');return true}
+function btGoal(){if(BT.id==='R3'&&S.hook)return S.btCut?'Take the ramp or hook the posts up to the east door.':'Hook the ring posts on the east side up to the high door.';
+  if(BT.id==='R5')return !S.hook?'Cross the bridge and open the chest.':BT.sunk?'Hook both ringed posts to raise the bridge again.':'Take the Tide Hook back to Raft Lake.';
+  if(BT.id==='R6')return S.btCurrent?'Ride the raft between the south dock and the north door.':!S.hook?'The raft needs the Tide Hook.':'Light all three lamps, then bring the raft back south. From the raft, hook a ring to pull.';
+  if(S.crabDown&&S.fins&&BT.id!=='R6')return 'Swim where you please. A drowned chest lies in Raft Lake, and a passage joins the lagoon to the Tide Gate.';
+  if(BT.id==='R7')return S.crabDown?(S.fins?'':'Open the chest on the wrecked deck. Hook a deck post to get up.'):whPhase()===1?'Bait a charge into a ledge, hook the loose shell, then strike.':whPhase()===2?'Bait him into the high deck wall to loosen the shell.':'Hook his shell when he clings after a snap, then strike.';
+  return BT_GOAL[BT.id]}
+const BT_GOAL={R1:'Roll across the cracked tiles to the east door.',R2:'Cracked floors give way if you walk. Roll over them and climb to the north door.',R3:'Ride the rafts across to the west door.',R4:'Roll into the pegs to bring the lift raft up to the north door. The peg by the entrance resets it.'};
+/* the Tide Hook: ring posts, the sinking bridge of the grotto and the ramp it knocks loose in Raft Lake */
+function btSink(){BT.sunk=true;BT.rung={};const R=BT.rooms[BT.id];sfx('door',.8);for(const q of R.bridges){splashFX(CK+7.5,q.z0+.5,.3,1);tween(.8,k=>{q.o.position.y=q.y0-3*k*k}).then(()=>{if(BT.sunk)q.o.visible=false})}}
+function btRise(){BT.sunk=false;const R=BT.rooms[BT.id];sfx('door',.8);banner('The bridge rises');for(const q of R.bridges){q.o.visible=true;tween(.8,k=>{q.o.position.y=q.y0-3*(1-ease(k))})}}
+function btHook(ahead){if(S.dun!==3||!BT.id||BT.falling||S.cut)return false;const R=BT.rooms[BT.id];let best=null,bd=99;
+  if(BT.id==='R6'&&btCurHook(ahead))return true;
+  if(btBossHook(ahead))return true;
+  for(const q of R.posts){if(BT.id==='R6'&&q.id!=='Ledge')continue;const d=ahead(CK+q.x,q.z,BT.id==='R7'?14:BT.id==='R5'?9.5:7);if(d>1.5&&d<bd){bd=d;best=q}}
+  if(!best)return false;btPull(best);return true}
+/* rings that stand in the water move the raft, not Pip */
+async function btPull(q){S.cut=true;S.rollT=0;sfx('slash0',.7);const h=hero.position,x0=h.x,z0=h.z,y0=S.fy,px=CK+q.x;
+  /* come down beside the post, on the side he pulled from, on firm floor at its height */
+  const a0=Math.atan2(x0-px,z0-q.z);let x1=px,z1=q.z;
+  for(let i=0;i<16;i++){const a=a0+(i%2?1:-1)*Math.ceil(i/2)*.39,x=px+Math.sin(a)*.85,z=q.z+Math.cos(a)*.85;
+    if([[0,0],[.25,0],[-.25,0],[0,.25],[0,-.25]].every(([u,v])=>Math.abs(btH(x+u,z+v)-q.y)<.25)){x1=x;z1=z;break}}
+  S.face=Math.atan2(px-x0,q.z-z0);hero.rotation.y=S.face;
+  const rope=new T.Mesh(G.cyl,basic(0xe8d6a8)),ring=new T.Vector3(px,q.top,q.z),v=new T.Vector3(),up=new T.Vector3(0,1,0);scene.add(rope);
+  const draw=f=>{v.set(h.x,h.y+.65,h.z);const e=ring.clone().sub(v).multiplyScalar(f),l=e.length();rope.position.copy(v).addScaledVector(e,.5);rope.scale.set(.035,Math.max(.01,l),.035);rope.quaternion.setFromUnitVectors(up,e.normalize())};
+  await tween(.18,draw);sfx('hit',.5);
+  await tween(.65,k=>{const e=ease(k);h.x=x0+(x1-x0)*e;h.z=z0+(z1-z0)*e;h.y=y0+(q.y-y0)*e+Math.sin(k*Math.PI)*.9;S.fy=h.y;S.camY+=(q.y-S.camY)*.15;draw(1)});
+  scene.remove(rope);h.y=S.fy=q.y;BT.safe.copy(h);S.cut=false;
+  if(BT.id==='R3'&&q.id==='2'&&!S.btCut)btDropRamp();
+  if(BT.id==='R5'&&BT.sunk){BT.rung[q.id]=true;if(BT.rung.E&&BT.rung.W)btRise()}
+  hud()}
+function btDropRamp(){const m=BT.rooms.R3.ramp;if(!m)return;S.btCut=true;m.o.visible=true;sfx('door',.8);banner('The ramp drops');tween(.7,k=>{m.o.position.y=m.y0+3*(1-k*k)}).then(()=>{sfx('hit',.6);splashFX(CK+33,18.5,.3,1.2)})}
+/* the hook in his hand is the Tide Hook itself */
+function btHookModel(){if(BT.hookLoaded)return;BT.hookLoaded=true;loadGLB('models/tide_hook.glb',g=>{const done=new Map();g.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;
+      if(!done.has(m)){const c=m.color.clone().convertLinearToSRGB();done.set(m,new T.MeshLambertMaterial({color:c,emissive:c.clone().multiplyScalar(.35),side:T.DoubleSide}))}o.material=done.get(m)});
+    g.scene.rotation.y=Math.PI;g.scene.scale.setScalar(.42);g.scene.position.set(0,0,-.03);hookM.children.forEach(c=>c.visible=false);hookM.add(g.scene)},()=>{BT.hookLoaded=false})}
+/* Current Cavern: one raft, four docks in a ring (South, West, North, East), a gate between each pair, three lever lamps */
+const BT_DOCK=[[15,27.55],[7.45,18.5],[18.5,8.4],[28.55,18.5]] /* each moored flush against its ledge or island */,BT_RING=['S','W','N','E'],BT_GATE=['SW','WN','NE','ES'],BT_FLIP={W:['WN','NE'],N:['NE','ES'],E:['WN','ES']};
+function btRaftAt(x,y,z,carry){const R=BT.rooms.R6,q=R.rafts[0],p=hero.position;if(carry){p.x+=x-q.x;p.z+=z-q.z;S.fy+=y-q.y;p.y=S.fy;camAt.x+=x-q.x;camAt.z+=z-q.z}
+  q.x=x;q.y=y;q.z=z;q.o.position.set(x,y,z);if(R.column){R.column.visible=y>.55;R.column.position.set(x,(y-.2)/2,z);R.column.scale.y=Math.max(.01,y-.2)}}
+function btOnRaft(){const q=BT.rooms[BT.id].rafts[0],p=hero.position;return !!q&&Math.abs(p.x-CK-q.x)<=q.hx&&Math.abs(p.z-q.z)<=q.hz&&Math.abs(S.fy-q.y)<.4}
+function btGatePos(snap){const R=BT.rooms.R6;for(const g of BT_GATE){const o=R.gates[g];if(!o)continue;const y=BT.cur.open[g]?-1.7:0;if(snap)o.position.y=y;else{const y0=o.position.y;tween(.7,k=>{o.position.y=y0+(y-y0)*ease(k)})}}}
+function btLampShow(){const R=BT.rooms.R6;for(const id in R.lamps){const on=!!BT.cur.lamp[id];R.lamps[id].traverse(o=>{if(!o.isMesh)return;if(!o.userData.off){o.userData.off=o.material;o.userData.on=new T.MeshBasicMaterial({color:0xffe27a,fog:false,toneMapped:false})}o.material=on?o.userData.on:o.userData.off});
+    R.lamps[id].scale.setScalar(on?1.35:1)}
+  for(const id in R.levers)R.levers[id].rotation.x=BT.cur.lamp[id]?-.35:0}
+function btCurReset(){const done=!!S.btCurrent,north=done&&BT.entry==='North';
+  BT.cur={dock:north?2:0,open:{SW:1},lamp:done?{W:1,N:1,E:1}:{},armed:true};
+  const d=BT_DOCK[north?2:0];btRaftAt(d[0],north?2.5:.5,d[1]);btGatePos(true);btLampShow()}
+/* once the current is won the raft ferries him between the south dock and the north door */
+function btFerry(){if(!S.btCurrent)return;const on=btOnRaft()&&!(S.rollT>0);if(!on){BT.cur.armed=true;return}if(BT.cur.armed)btRiseRide(BT.cur.dock!==2)}
+async function btRiseRide(north){S.cut=true;S.rollT=0;BT.cur.armed=false;const q=BT.rooms.R6.rafts[0],a=[q.x,q.y,q.z],d=BT_DOCK[north?2:0],b=[d[0],north?2.5:.5,d[1]];sfx('door',.8);banner(north?'The water rises':'The water falls');
+  await tween(4,k=>{const e=ease(k),y=north?Math.min(1,e*2):Math.max(0,e*2-1),w=north?e:e;btRaftAt(a[0]+(b[0]-a[0])*w,a[1]+(b[1]-a[1])*y,a[2]+(b[2]-a[2])*w,true);S.camY+=(S.fy-S.camY)*.2});
+  BT.cur.dock=north?2:0;S.cut=false;hud()}
+async function btSail(to){const C=BT.cur,from=C.dock,gate=BT_GATE[(to-from+4)%4===1?from:to];
+  if(!C.open[gate]){sfx('clang',.6);banner('The gate is shut');return}
+  S.cut=true;S.rollT=0;sfx('slash0',.7);const R=BT.rooms.R6,a=BT_DOCK[from],b=BT_DOCK[to],g=R.gates[gate].position,c=[2*g.x-(a[0]+b[0])/2,2*g.z-(a[1]+b[1])/2],post=R.posts.find(q=>q.id===BT_RING[to]),h=hero.position;
+  S.face=Math.atan2(CK+post.x-h.x,post.z-h.z);hero.rotation.y=S.face;
+  const rope=new T.Mesh(G.cyl,basic(0xe8d6a8)),ring=new T.Vector3(CK+post.x,post.top,post.z),v=new T.Vector3(),up=new T.Vector3(0,1,0);scene.add(rope);
+  await tween(2.2,k=>{const e=ease(k),u=1-e;btRaftAt(u*u*a[0]+2*u*e*c[0]+e*e*b[0],.5,u*u*a[1]+2*u*e*c[1]+e*e*b[1],true);
+    v.set(h.x,h.y+.65,h.z);const d=ring.clone().sub(v).multiplyScalar(Math.min(1,k*6)),l=d.length();rope.position.copy(v).addScaledVector(d,.5);rope.scale.set(.035,Math.max(.01,l),.035);rope.quaternion.setFromUnitVectors(up,d.normalize());rope.visible=k<.8});
+  scene.remove(rope);C.dock=to;S.cut=false;
+  if(to===0&&C.lamp.W&&C.lamp.N&&C.lamp.E){S.btCurrent=true;flickerSay('Flicker [shock]: All three lamps and we are home... Pip, the water!');await btRiseRide(true)}
+  hud()}
+/* from the raft, the hook hauls on a dock ring ahead or behind; true if it did something */
+function btCurHook(ahead){if(S.btCurrent||!btOnRaft())return false;const C=BT.cur;let to=-1,bd=99;
+  for(const q of BT.rooms.R6.posts){const i=BT_RING.indexOf(q.id);if(i<0||i===C.dock||(i+C.dock)%2===0)continue;const d=ahead(CK+q.x,q.z,24);if(d&&d<bd){bd=d;to=i}}
+  if(to<0)return false;btSail(to);return true}
+function btNearLever(){const R=BT.rooms&&BT.rooms[BT.id];if(!R||BT.id!=='R6'||S.btCurrent)return null;const p=hero.position;
+  for(const id in R.levers){const q=R.levers[id].position;if(Math.hypot(p.x-CK-q.x,p.z-q.z)<1.4&&Math.abs(S.fy-q.y)<.6)return id}return null}
+function btPull_lever(id){const C=BT.cur;C.lamp[id]=!C.lamp[id];for(const g of BT_FLIP[id])C.open[g]=!C.open[g];sfx('door',.8);hitPause(.05);btGatePos();btLampShow();banner(C.lamp[id]?'A lamp wakes':'A lamp goes dark')}
+/* ---------- the Wreck Hermit ---------- */
+const WH={g:null,acts:{},cur:'',st:'off',t:0,hp:18,shell:true,dir:new T.Vector3(),from:new T.Vector3(),to:new T.Vector3()};
+const WH_MAX=18,WH_SC=.85,whPhase=()=>WH.hp>12?1:WH.hp>6?2:3;
+function whLoad(){return WH.load||(WH.load=new Promise((ok,no)=>loadGLB('models/wreck_hermit.glb',g=>{
+  const done=new Map(),an=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());
+  g.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(!done.has(m)){const t=m.map;let v;
+      if(t){t.encoding=T.LinearEncoding;t.anisotropy=an;t.needsUpdate=true;v=new T.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:/Glow|Glint/.test(m.name)?1:.42,side:T.DoubleSide,skinning:true})}
+      else v=new T.MeshLambertMaterial({color:m.color,skinning:true});done.set(m,v)}o.material=done.get(m);o.frustumCulled=false;o.castShadow=o.receiveShadow=false});
+  WH.g=new T.Group();WH.g.add(g.scene);g.scene.scale.setScalar(WH_SC);WH.g.visible=false;scene.add(WH.g);
+  WH.shellMesh=g.scene.getObjectByName('WH_Shell');WH.mixer=new T.AnimationMixer(g.scene);
+  for(const c of g.animations)WH.acts[c.name.slice(3)]=WH.mixer.clipAction(c);
+  ok()},e=>{WH.load=null;no(e)})))}
+function whAnim(n,once,fade=.18){const a=WH.acts[n];if(!a||WH.cur===n&&!once)return;const old=WH.acts[WH.cur];WH.cur=n;
+  a.reset();a.setLoop(once?T.LoopOnce:T.LoopRepeat);a.clampWhenFinished=!!once;a.play();if(old&&old!==a){a.fadeIn(fade);old.fadeOut(fade)}}
+function whShell(on){WH.shell=on;if(WH.shellMesh)WH.shellMesh.traverse(o=>{o.visible=on})}
+function whSet(st,anim,once){WH.st=st;WH.t=0;if(anim)whAnim(anim,once)}
+function whBar(){$('bossfill').style.width=Math.max(0,WH.hp/WH_MAX*100)+'%'}
+function btBossReset(){WH.st='off';WH.cur='';if(!WH.g)return;WH.mixer.stopAllAction();bossHide();WH.g.visible=false;whShell(true);
+  if(S.crabDown)return;WH.hp=S.crabHp||WH_MAX;WH.g.visible=true;WH.g.position.set(CK+20,.5,14);WH.g.rotation.set(0,0,0);whSet('wait','idle')}
+async function btBossIntro(){const b=WH.g.position;S.cut=true;uiCut(true);camTo(b.x,b.z,true);whSet('intro','intro',true);sfx('boom',.7);await wait(3.1);camTo(null);uiCut(false);S.cut=false;
+  bossShow('Wreck Hermit');whBar();whSet('idle','idle');if(!S.whSeen){S.whSeen=true;flickerSay('Flicker [shock]: His shell turns every blow! Make him crash, then hook it off him.')}
+  if(whPhase()===3)whFlood()}
+function whFlood(){if(BT.flood)return;BT.flood=true;BT.t=0;const R=BT.rooms.R7;R.rafts.forEach(q=>q.o.visible=true);if(R.flood){R.flood.visible=true;const y=R.floodY;R.flood.position.y=y-.7;tween(1.5,k=>{R.flood.position.y=y-.7*(1-ease(k))})}
+  BT.safe.set(CK+20.5,1.5,29.2);sfx('boom',.5);banner('The lagoon floods!');flickerSay('Flicker [shock]: Ride the rafts! Hook between the ledges, and yank that shell when he clings.')}
+/* what stops him: a ledge taller than he stands, or the edge of the lagoon */
+function whWall(x,z){if(x<CK+6||x>CK+34||z<9||z>28)return true;return btH(x,z)>WH.g.position.y+.42}
+function whHurtPip(){hurt(WH.g.position)}
+function whTick(dt){if(WH.st==='off'||WH.st==='dead'||WH.st==='intro')return;const b=WH.g.position,h=hero.position,dx=h.x-b.x,dz=h.z-b.z,d=Math.hypot(dx,dz),face=(k)=>{let a=Math.atan2(dx,dz)-WH.g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));WH.g.rotation.y+=a*Math.min(1,dt*k)},
+    ph=whPhase(),T0=WH.t+=dt,safe=S.rollT>0||S.inv>0,ahead=(dx*Math.sin(WH.g.rotation.y)+dz*Math.cos(WH.g.rotation.y))/(d||1),level=Math.abs(S.fy-b.y)<.9;
+  switch(WH.st){
+  case 'wait':btBossIntro();break;
+  case 'idle':if(ph===3){whSet('swim','walk');break}face(5);
+    if(T0>(ph===1?1.2:.8)){if(ph===2&&S.fy>1.2&&S.fy<2&&b.y<1){WH.from.copy(b);const side=h.x<CK+8?4.2:h.x>CK+32?35.8:0;if(side){WH.to.set(CK+side,1.5,Math.min(27,Math.max(10,h.z+(h.z>18?-3.4:3.4))));whSet('climb','climb',true);break}}
+      if(ph===2&&d<3.8&&level&&!WH.snapped){WH.snapped=true;whSet('snap','claw_snap',true);break}
+      WH.snapped=false; /* never two snaps running: a charge always follows */
+      if(b.y>1){WH.from.copy(b);WH.to.set(Math.min(CK+31,Math.max(CK+9,b.x)),.5,b.z);whSet('climb','climb',true);break}
+      whSet('windup','charge_windup',true)}
+    else if(d>6&&b.y<1){const x=b.x+dx/d*1.6*dt,z=b.z+dz/d*1.6*dt;if(!whWall(x,z)){b.x=x;b.z=z;whAnim('walk')}}else whAnim('idle');break;
+  case 'windup':face(6);if(T0>.9){WH.dir.set(Math.sin(WH.g.rotation.y),0,Math.cos(WH.g.rotation.y));sfx('slash0',.8);whSet('charge','charge')}break;
+  case 'charge':{const sp=(ph===1?9.5:10.5)*dt,x=b.x+WH.dir.x*sp,z=b.z+WH.dir.z*sp,nx=x+WH.dir.x*1.7,nz=z+WH.dir.z*1.7;
+    if(Math.random()<dt*14)dustPuff&&dustPuff(b.x,b.z);
+    if(!safe&&level&&d<2.4)whHurtPip();
+    if(whWall(nx,nz)){const top=btH(Math.min(CK+39,Math.max(CK+1,nx+WH.dir.x*.4)),Math.min(31,Math.max(1,nz+WH.dir.z*.4)));sfx('boom',.8);hitPause(.1);spark(nx,nz,0xffe27a);
+      if(ph===1||top>2.2){whSet('stun','crash_stun',true);banner('His shell is loose!')}else{whSet('rest','stunned',true)}}
+    else{b.x=x;b.z=z;if(T0>3)whSet('idle','idle')}break}
+  case 'rest':if(T0>1.1)whSet('idle','idle');break;
+  case 'stun':if(T0>3.2)whSet('idle','idle');break;
+  case 'snap':if(T0<.55)face(8);else if(T0<.85&&!safe&&level&&d<3.8&&ahead>.35)whHurtPip();if(T0>1.3){if(ph===3)whSet('cling','cling');else whSet('idle','idle')}break;
+  case 'climb':{const k=Math.min(1,T0/1.6),e=ease(k);b.lerpVectors(WH.from,WH.to,e);b.y+=Math.sin(k*Math.PI)*1.2;face(3);if(T0>1.8){b.y=WH.to.y;whSet('idle','idle')}break}
+  case 'swim':{face(4);b.y+=(.25-b.y)*Math.min(1,dt*3);const gx=h.x-dx/(d||1)*2.9,gz=h.z-dz/(d||1)*2.9,mx=gx-b.x,mz=gz-b.z,m=Math.hypot(mx,mz);
+    if(m>.25){const v=Math.min(m,3.4*dt);b.x+=mx/m*v;b.z+=mz/m*v}if((m<.6&&T0>1.2)||T0>6)whSet('rear','charge_windup',true);break}
+  case 'rear':face(5);if(T0>.8)whSet('snap','claw_snap',true);break;
+  case 'cling':if(T0>2.4)whSet('swim','walk');break;
+  case 'yank':if(T0>.8)whSet('down','knocked_down',true);break;
+  case 'down':if(T0>1.5)whAnim('bare_idle');if(T0>4){whShell(true);whSet('return','shell_return',true)}break;
+  case 'return':if(T0>1.4){whSet(whPhase()===3?'swim':'idle',whPhase()===3?'walk':'idle');if(whPhase()===3)whFlood()}break}
+  /* his bulk is solid */
+  if(d<2&&level&&d>.01&&WH.st!=='climb')slide(h,dx/d*(2-d),dz/d*(2-d),.28)}
+const whLoose=()=>WH.shell&&(WH.st==='stun'||WH.st==='cling');
+/* the hook takes hold of a loose shell; on a tight one it only rings */
+function btBossHook(ahead){if(BT.id!=='R7'||WH.st==='off'||WH.st==='dead')return false;const b=WH.g.position,d=ahead(b.x,b.z,whLoose()?13:6);if(!d)return false;
+  if(!whLoose()){sfx('clang',.7);return false}
+  const h=hero.position,rope=new T.Mesh(G.cyl,basic(0xe8d6a8)),up=new T.Vector3(0,1,0),v=new T.Vector3(),e=new T.Vector3();scene.add(rope);S.hookBusy=true;
+  whSet('yank','shell_hooked',true);sfx('slash0',.8);
+  tween(.35,()=>{v.set(h.x,h.y+.65,h.z);e.set(b.x,b.y+1.6,b.z).sub(v);const l=e.length();rope.position.copy(v).addScaledVector(e,.5);rope.scale.set(.04,Math.max(.01,l),.04);rope.quaternion.setFromUnitVectors(up,e.normalize())})
+    .then(()=>{scene.remove(rope);S.hookBusy=false;whShell(false);sfx('boom',.6);burst(b.x,b.z,0xe8c9a8,18);banner('Strike him now!')});return true}
+function btStrike(hit){if(BT.id!=='R7'||WH.st==='off'||WH.st==='dead'||WH.st==='intro')return;const b=WH.g.position;if(!hit(b.x,b.z,1.7))return;
+  if(WH.shell){sfx('clang',.8);spark((b.x+hero.position.x)/2,(b.z+hero.position.z)/2,0xffffff);return}
+  const was=whPhase();WH.hp--;sfx('hit',.6);hitPause(.07);spark(b.x,b.z,0xff9a6a);whBar();
+  if(WH.hp<=0){btBossDown();return}
+  if(whPhase()!==was){S.crabHp=whPhase()===2?12:6;WH.hp=S.crabHp;whBar();whShell(true);whSet('return','flood_rage',true);WH.t=-.8;banner(whPhase()===3?'He tears at the sea wall!':'The Hermit is enraged')}
+  else whAnim('hurt',true,.08)}
+async function btBossDown(){const b=WH.g.position,R=BT.rooms.R7;WH.st='dead';bossHide();S.cut=true;uiCut(true);playTheme('sorrow');camTo(b.x,b.z,true);whAnim('death',true);
+  await wait(3.4);burst(b.x,b.z,0x7fe3ff,24);sfx('boom',.6);WH.g.visible=false;BT.flood=false;if(R.flood)R.flood.visible=false;R.rafts.forEach(q=>q.o.visible=false);
+  S.crabDown=true;S.coralDone=true;S.shards=Math.max(S.shards||0,2);S.hp=S.maxhp;hud();itemGet('tideS','Tide Shard');
+  await say('The Tide Shard tumbles from the broken shell, glowing like a drop of caught sea-light. Two of the four lens shards are yours.','Wedged beside it is a salt-stained page about Elen. The handwriting is Tomas’s.');
+  await say('The page reads: “The lamp did not fail. Elen did not die of any fever. She went into the light on purpose, and the Gloam went in with her. I told Garrick it was the fever. God forgive me. — T.”','Pip [shock]: Elen... went into the light on purpose?','Flicker [sad]: They took Mira to the Fortress on the north cliffs. Your hook can mend the broken stair.');
+  R.chest.visible=R.lid.visible=true;btRespawnSafe();uiCut(false);S.cut=false;camTo(null);S.goalText='';S.pageT=true;hud();
+  endAct('Act III complete','The Wreck Hermit is beaten, the Tide Shard is yours, and Tomas’s page says Elen chose the light. Mira is being held in the Hollow Hand Fortress on the north cliffs; the broken stair is the way.','Continue',()=>{S.goalText='';hud()})}
+/* the water drains: put him back on firm ground if it left him afloat */
+function btRespawnSafe(){const h=hero.position;if(btH(h.x,h.z)<.32||S.fy>.9&&S.fy<1.1){h.set(CK+20.5,1.5,29.2);S.fy=S.camY=1.5;camAt.copy(h)}}
+function btTick(dt,time){const p=hero.position;
+  if(!BT.falling&&S.playing&&!S.cut&&!S.menu&&$('talk').hidden)btPuzzle(dt);
+  if(!BT.falling){const y=btH(p.x,p.z);
+    if(y>=.32&&y<=2.9)S.fy+=(y-S.fy)*Math.min(1,dt*(S.fy<.2?7:14));
+    else if(y<.32&&S.fins&&!(S.jump>0)){if(S.fy>.2){splashFX(p.x,p.z,.3,1);sfx('hup',.35)}S.fy+=(-.35+Math.sin(time*3)*.04-S.fy)*Math.min(1,dt*6)}
+    S.camY+=(S.fy-S.camY)*(1-Math.pow(.01,dt));if(!(S.jump>0))p.y=S.fy}
+  blobShadow.position.y=S.fy+.015;
+  if(WH.mixer&&BT.id==='R7')WH.mixer.update(dt);
+  const fight=BT.id==='R7'&&!['off','dead','wait'].includes(WH.st);S.zoomWant=fight?1.4:1;
+  if(!S.cut){if(fight){const b=WH.g.position;S.camF=(BT.camF||(BT.camF=new T.Vector3())).set((p.x+b.x)/2,0,(p.z+b.z)/2);S.camS=.02;BT.framing=true}else if(BT.framing){BT.framing=false;S.camF=null}}
+  if(!S.playing||S.cut||S.menu||!$('talk').hidden)return;
+  if(!S.fins&&!(S.jump>0)&&!(S.rollT>0&&BT.id!=='R5')&&btH(p.x,p.z)<.32){btFall();return}
+  /* the last spot with firm, level ground all round: where a fall puts him back */
+  if(!(S.jump>0)&&!(S.rollT>0)&&[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([i,j])=>Math.abs(btH(p.x+i,p.z+j)-S.fy)<.15&&![...BT.rooms[BT.id].tiles,...BT.rooms[BT.id].bridges,...BT.rooms[BT.id].rafts.map(q=>({x0:q.x-q.hx,x1:q.x+q.hx,z0:q.z-q.hz,z1:q.z+q.hz}))].some(q=>p.x+i-CK>=q.x0&&p.x+i-CK<=q.x1&&p.z+j>=q.z0&&p.z+j<=q.z1)))BT.safe.copy(p);
+  for(const d in BT_DOORS[BT.id]){const q=BT.rooms[BT.id].doors[d];if(Math.hypot(p.x-q.x,p.z-q.z)<1.25&&Math.abs(S.fy-q.y)<.6){const to=BT_DOORS[BT.id][d];if(to==='out')exitCoral();else btEnter(to[0],to[1]);return}}
+  lampLight.position.set(p.x,S.fy+1.9,p.z+.5);lampLight.intensity=.5}
 /* ---------- Act 3 opening: Tomas, the skills, the bombs ---------- */
 async function act3Start(){
   S.cut=true;uiCut(true);fade(1);await wait(.6);
@@ -5042,7 +5330,7 @@ function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.h
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
-  if(S.dun===3){if(!S.tideLow&&near(CK+6.5,10.8,1.8))return 'Pull';for(const c of[kHook,kBoss,kFins])if(shut(c)&&near(...cp(c)))return 'Open';if(!S.corDoorB&&S.bossKeyK&&near(CK+16,17.2,2.4))return 'Unlock'}
+  if(S.dun===3){if(btNearChest())return 'Open';if(btNearLever())return 'Pull';if(btNearDive())return 'Dive'}else if(0){if(!S.tideLow&&near(CK+6.5,10.8,1.8))return 'Pull';for(const c of[kHook,kBoss,kFins])if(shut(c)&&near(...cp(c)))return 'Open';if(!S.corDoorB&&S.bossKeyK&&near(CK+16,17.2,2.4))return 'Unlock'}
   return null}
 function festTalkV(){if(S.echo)return false;for(const v of VILLAGERS){const p=v.a.g.position;if(Math.hypot(hero.position.x-p.x,hero.position.z-p.z)<1.7){look(v.a,hero.position.x,hero.position.z);say(...(v.lines[vStage()]||v.lines[v.lines.length-1]));return true}}return false}
 function villageTick(dt,time){
@@ -5087,11 +5375,10 @@ function fireHook(){if(S.hookBusy)return;const p=hero.position,fx=Math.sin(S.fac
   const ahead=(x,z,r)=>{const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);return d<r&&d>.3&&(dx*fx+dz*fz)/d>.82?d:0};
   if(S.dun===6&&twHook(ahead))return;
   if(S.dun===4){let best=null,bd=9;for(const q of FPOSTS){const d=ahead(FX+q.x,q.z,6.5);if(d&&d<bd){bd=d;best=q}}if(best){fHookTo(best);return}}
-  if(S.dun===3){let best=null,bd=9;for(const q of POSTS){const d=ahead(CK+q.x,q.z,6.5);if(d&&d<bd){bd=d;best=q}}if(best){hookTo(best);return}
-    if(ori.started&&ori.st!=='dead')for(const sp of ori.sails){if(!sp.used&&ahead(CK+sp.px,9.6,6.5)){sailDrop(sp);return}}}
+  if(S.dun===3&&btHook(ahead))return;
   let foe=null,fd=9;for(const e of enemies){if(e.dead||!e.g.visible||e.type==='boss')continue;const d=ahead(e.g.position.x,e.g.position.z,5);if(d&&d<fd){fd=d;foe=e}}
   const reach=foe?fd:4.2;S.hookBusy=true;sfx('slash0',.6);const rope=new T.Mesh(G.cyl,basic(0xe8d6a8)),tip=new T.Mesh(G.dot,basic(0xcfd6dc));tip.scale.setScalar(.16);scene.add(rope,tip);
-  const out=k=>{const L=reach*k,x=p.x+fx*(.4+L),z=p.z+fz*(.4+L);tip.position.set(x,.8,z);rope.position.set((p.x+x)/2,.8,(p.z+z)/2);rope.scale.set(.035,Math.max(.01,L+.4),.035);rope.rotation.set(Math.PI/2,0,-Math.atan2(fx,fz)+Math.PI)};
+  const out=k=>{const L=reach*k,x=p.x+fx*(.4+L),z=p.z+fz*(.4+L);tip.position.set(x,.8+S.fy,z);rope.position.set((p.x+x)/2,.8+S.fy,(p.z+z)/2);rope.scale.set(.035,Math.max(.01,L+.4),.035);rope.rotation.set(Math.PI/2,0,-Math.atan2(fx,fz)+Math.PI)};
   tween(.18,out).then(()=>{if(foe){foe.hurt=.7;foe.kx=-fx*7;foe.kz=-fz*7;sfx('hit',.5);spark(foe.g.position.x,foe.g.position.z,0xcfe9ff)}return tween(.2,k=>out(1-k))}).then(()=>{scene.remove(rope,tip);S.hookBusy=false})}
 /* the bag screen */
 let bagSel=null;
@@ -5655,7 +5942,7 @@ function posternTick(){postern.userData.door.rotation.y=S.act4?-1.6:0}
 function posternAct(){const p=hero.position;if(S.dun||p.x<GX-14||p.y<1||Math.hypot(p.x-(GX+20.5),p.z-3.4)>1.4)return false;
   if(!S.act4){say('A narrow postern in the north wall, barred from the inside. Beyond it, you can hear the wind off the cliffs.');return true}enterFort();return true}
 function maelaFort(){S.act4=true;S.dirty=true;setTimeout(()=>{banner('Act IV: the Hollow Hand Fortress');hud()},300);
-  return['Pip [angry]: Oriel said Mira is in the Hollow Hand Fortress, on the north cliffs.','Maela [shock]: The old Lightkeepers’ watch-fort... The Hand took it two winters ago. Our north postern opens onto its cliff stair, but the stair fell into the mist years back.','Maela [calm]: I barred that postern myself. Here. I’ve unbarred it for you. It’s at the back of the rock shelf, by the Guild hall.','Maela [sad]: Bring that girl home, child. Somebody should come home from that place.','Flicker [smirk]: A fortress! Hollow Hand soldiers, broken stairs, a big scary door. ...I’m fine. Totally fine.']}
+  return['Pip [angry]: Flicker says Mira is in the Hollow Hand Fortress, on the north cliffs.','Maela [shock]: The old Lightkeepers’ watch-fort... The Hand took it two winters ago. Our north postern opens onto its cliff stair, but the stair fell into the mist years back.','Maela [calm]: I barred that postern myself. Here. I’ve unbarred it for you. It’s at the back of the rock shelf, by the Guild hall.','Maela [sad]: Bring that girl home, child. Somebody should come home from that place.','Flicker [smirk]: A fortress! Hollow Hand soldiers, broken stairs, a big scary door. ...I’m fine. Totally fine.']}
 
 
 /* ================= ACT 5 (part 1): Mira comes home, Rhea's boat, Cinderreach, Emberfall ================= */
@@ -8095,7 +8382,7 @@ const AREAS=[['Lantern Village',-16,64],['Whisperwood',OX-14,OX+48],['Saltmere S
 const AFIT={};function areaFit(a){if(AFIT[a[0]])return AFIT[a[0]];let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let z=0;z<H;z++)for(let x=Math.max(0,a[1]);x<Math.min(W,a[2]);x++)if(land[z]&&land[z][x]){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z}
   if(x0>x1)return null;return AFIT[a[0]]=[x0-1,x1+2,Math.max(-1,z0-1),Math.min(z1+3.5,H+1.5)]}
 function curArea(){const x=hero.position.x;if(S.dun||S.room)return null;return AREAS.find(a=>x>=a[1]&&x<a[2])||null}
-function mapBounds(){if(S.dun===6){const x0=TWX+TW.f*20-1;return[x0,x0+20,-1,19,TW.f===5?'The Lamp Room':'Drowned Lighthouse · Floor '+(TW.f+1)]}
+function mapBounds(){if(S.dun===3&&BT.id){const[w,d]=BT_SIZE[BT.id];return[CK-1,CK+w+1,-1,d+1,BT_NAMES[BT.id]]}if(S.dun===6){const x0=TWX+TW.f*20-1;return[x0,x0+20,-1,19,TW.f===5?'The Lamp Room':'Drowned Lighthouse · Floor '+(TW.f+1)]}
   if(S.dun){const[M,OO]=dunMap();return[OO-1,OO+M[0].length+1,-1,M.length+1,['','Whisperwood Ruins','Sunken Cellar','Brine Tunnels','Hollow Hand Fortress','Ember Mines'][S.dun]||'Dungeon']}
   if(S.inside){const b=S.inside;return[b.x0-(b.hw+1.6),b.x0+(b.hw+1.6),b.z0-(b.back+1.2),b.z0+(b.front+.8),b.name]}
   if(S.room){const p=hero.position;return[p.x-7,p.x+7,p.z-4.5,p.z+4.5,'Pip’s room']}
@@ -8120,7 +8407,7 @@ function drawMap(){const cv=$('jmap'),c=cv.getContext('2d'),B=mapBounds();if(!B)
   c.font='bold 13px Fredoka,system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#17324a';c.strokeText('You',hx,hz-17);c.fillStyle='#fff';c.fillText('You',hx,hz-17)}
 function journalText(){const done=f=>S[f];const L=[];
   L.push('<h4>Now</h4><p>'+($('goal').textContent||'Explore.')+'</p>');
-  const st=[[S.prologueDone,'Prologue: the festival lantern, and Veyra takes Mira.'],[S.act2,'Act I: the Moss Shard in Whisperwood.'],[S.cellDone,'Act II: the Sunken Cellar and the '+(NEWCEL?'Giant Spider':'Drowned Keeper')+'.'],[S.coralDone,'Act III: the Brine Tunnels and Oriel.'],[S.fortDone,'Act IV: the Hollow Hand Fortress. Mira is free.'],[S.act5done,'Act V: Tidecrest, the Kraken, and Magmor.'],[S.act6done,'Act VI: the Drowned Lighthouse. The light is gold again.']].filter(q=>q[0]);
+  const st=[[S.prologueDone,'Prologue: the festival lantern, and Veyra takes Mira.'],[S.act2,'Act I: the Moss Shard in Whisperwood.'],[S.cellDone,'Act II: the Sunken Cellar and the '+(NEWCEL?'Giant Spider':'Drowned Keeper')+'.'],[S.coralDone,'Act III: the Brine Tunnels and the Wreck Hermit.'],[S.fortDone,'Act IV: the Hollow Hand Fortress. Mira is free.'],[S.act5done,'Act V: Tidecrest, the Kraken, and Magmor.'],[S.act6done,'Act VI: the Drowned Lighthouse. The light is gold again.']].filter(q=>q[0]);
   if(st.length)L.push('<h4>Story so far</h4>'+st.map(q=>'<p>• '+q[1]+'</p>').join(''));
   L.push('<h4>Collection</h4><p>Shards: '+(S.shards||0)+'/4 · Hearts: '+(S.maxhp||5)+' · Pieces of Heart: '+((S.hpcs||[]).length)+'/8 · Motes: '+(S.motes||0)+'</p>');
   const side=[];if(S.kiteDone)side.push('✓ Returned Ada’s kite');else if(S.kite)side.push('Bring the kite back to Ada in Lantern Village');else if(S.prologueDone)side.push('Ada’s kite blew away toward Whisperwood…');if(S.act6done)side.push(S.duelWon?'✓ Beat Kaito in the exhibition match':'Kaito wants a rematch in the Tidecrest ring');if(S.catDone)side.push('✓ Found Pell’s cat, Biscuit');else if(S.cat)side.push('Bring Biscuit back to Pell in Lantern Village');else if(S.prologueDone)side.push('Pell’s cat Biscuit is missing. Ask around Whisperwood…');L.push('<h4>Favours</h4>'+side.map(t=>'<p>'+t+'</p>').join(''));
@@ -8288,11 +8575,11 @@ function excl(a){const t=canvasTex(64,96,(x,w,h)=>{x.fillStyle='#ffd23d';x.strok
   const m=new T.Mesh(new T.PlaneGeometry(.35,.52),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));const p=a.g.position;m.position.set(p.x,2.55,p.z);m.quaternion.copy(cam.quaternion);scene.add(m);return m}
 
 const FLAGS=['wch','ww2','duelWon','kite','kiteDone','rushWon','tips','hpcs','cat','catDone','hpSeen','vyPh','vyMet','act5done','act6','act6done','twMax','twC','twB','twFl','twP','twK','twBomb','twD','prologueDone','said','lit','act2','cellDone','act3','coralDone','hp','maxhp','pieces','dmgMul','sword','shield','lantern','hook','fins','roll','thrust','motes','bombs','keys','shells',
-  'key1','rr1','rr2','rr3','r3logs','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','webBurnt','sealFlood','sealShadow','sealStar','pendant','pageT','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
+  'key1','rr1','rr2','rr3','r3logs','doorD','braz','bossKey','doorB','sconce','celDoorN','bossKeyC','celDoorK','tideLow','bossKeyK','corDoorB','webOn','wallOn','webBurnt','sealFlood','sealShadow','sealStar','pendant','pageT','btRoom','btDoor','btC2','btCut','btCurrent','btHid','crabDown','crabHp','whSeen','cutB','picked','shards','flicker','fk1','fk2','bottle','potion','honed','rim','fk3','eqA','eqB','treeDown','tendrilsCut','metBram','echoTaught','mem1','mem2','mem3','ep1','ep2','ep3','slideOn','ilse','maela1','bigBag','oil','act4','bow','gateUp','wallF','armory','eyeL','eyeR','fortDone','fk4','home5','sail5','emb','mem5','vent5','cBould','cChest','cHeart','gaunt','mineOpen','brisa5','tavi','ore','mKey','mDoor','mineDone','act5done','ember','mFills','fk6','mgHint','tide6','slept','kraken','water','voy1','shFills','crGate','sh1','shHint','volcHint'];
 let SAVE_DATA=null;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===SAVE_VER&&d.S&&d.S.prologueDone)SAVE_DATA=d}}catch(_){SAVE_DATA=null}
 let savedFade=0;
-function bossActive(){return vy.ph>0||[boss,ward,ori,grl,mg,kr].some(b=>b.st!=='off'&&b.st!=='dead')}
-function canSave(){return S.playing&&S.prologueDone&&!S.echo&&!S.cut&&!S.room&&!S.inside&&!D.choice&&!S.fin&&!S.train&&!travelling&&$('talk').hidden&&!bossActive()&&S.floor===0&&!S.onStair&&hero.position.y<.05&&!(S.rollT>0)&&S.hp>0}
+function bossActive(){return vy.ph>0||[boss,ward,ori,grl,mg,kr].some(b=>b.st!=='off'&&b.st!=='dead')||S.dun===3&&!['off','dead','wait'].includes(WH.st)}
+function canSave(){return S.playing&&S.prologueDone&&!S.echo&&!S.cut&&!S.room&&!S.inside&&!D.choice&&!S.fin&&!S.train&&!travelling&&$('talk').hidden&&!bossActive()&&S.floor===0&&!S.onStair&&(hero.position.y<.05||S.dun===3&&!BT.falling)&&!(S.rollT>0)&&S.hp>0}
 function snapshot(){const o={};for(const k of FLAGS)if(S[k]!==undefined)o[k]=S[k];
   const pos=S.dun?null:[+hero.position.x.toFixed(2),+hero.position.z.toFixed(2),+S.face.toFixed(3)];
   return{v:SAVE_VER,t:Date.now(),S:o,dun:S.dun||0,pos,world:{chest:chest.open,heart:!!heartP.userData.got,c1:c1.open,c2:c2.open,k1:k1.open,k2:k2.open,kHook:kHook.open,kBoss:kBoss.open,kFins:kFins.open,
@@ -8303,7 +8590,7 @@ const MANUAL_KEY=SAVE_KEY+'.manual';let loadingSave=false;
 function manualSave(){try{const d=JSON.parse(localStorage.getItem(MANUAL_KEY));return d&&d.v===SAVE_VER&&d.S?d:null}catch(_){return null}}
 const msWhen=d=>new Date(d.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function msRefresh(){const d=manualSave(),ok=canSave();$('msInfo').textContent=d?msWhen(d):'none yet';$('msSave').disabled=!ok;$('msLoad').disabled=!d;
-  $('msHint').textContent=!ok?'You can’t save right now. Try outdoors or in a quiet spot, away from bosses and scenes.':S.dun?'Loading a save made in a dungeon starts you at its entrance.':'Autosave is off. Only Save now keeps your progress.'}
+  $('msHint').textContent=!ok?'You can’t save right now. Try outdoors or in a quiet spot, away from bosses and scenes.':S.dun?'Loading a save made in a dungeon starts you at its entrance (in the Brine Tunnels, at the room’s door).':'Autosave is off. Only Save now keeps your progress.'}
 function loadManual(){const d=manualSave();if(!d)return;loadingSave=true;
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(d));sessionStorage.setItem('lanternIsle.auto','1')}catch(_){loadingSave=false;say('Sorry, this device won’t let the game load that save.');return}
   fade(1,'#0d1f2d');banner('Loading your save…');setTimeout(restart,250)}
@@ -8362,7 +8649,7 @@ function continueGame(){let d;try{d=JSON.parse(localStorage.getItem(SAVE_KEY))}c
   if(S.lit)mood(S.act3?'day':'dawn');
   S.playing=true;hud();S.dirty=false;
   fortRestore();cinderRestore();if(!d.dun)logLoad();mineRestore();placeTideCast();scorchRestore();if(S.ember)swordTier('ember');
-  if(d.dun===1)enterDun();else if(d.dun===2)enterCel();else if(d.dun===3)enterCoral();else if(d.dun===4)enterFort();else if(d.dun===5)enterMine();else if(d.dun===6)enterTower();
+  if(d.dun===1)enterDun();else if(d.dun===2)enterCel();else if(d.dun===3)btEnter(S.btRoom||'R1',S.btDoor||'South');else if(d.dun===4)enterFort();else if(d.dun===5)enterMine();else if(d.dun===6)enterTower();
   else{if(d.pos&&!blocked(d.pos[0],d.pos[1],.28)){hero.position.set(d.pos[0],0,d.pos[1]);S.face=d.pos[2]}camAt.copy(hero.position);
     areaName(hero.position.x>=SH-10?'Scorchhollow':hero.position.x>=TX-10?'Tidecrest':hero.position.x>=QX+37?'Emberfall':hero.position.x>=QX-10?'Cinderreach':hero.position.x>=GX-14?'Greyhaven':hero.position.x>=SX-14?'Saltmere Shore':hero.position.x>60?'Whisperwood':'Lantern Village')}
   if(S.cellDone&&!S.act3)act3Start();setTimeout(()=>{S.goalText='';hud()},50)}
@@ -8380,7 +8667,7 @@ function eraseSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeIt
   const a1=Object.assign({},base);
   const a2=Object.assign({},a1,{shield:true,wch:true,lit:true,act2:true,key1:true,rr1:true,rr2:true,rr3:true,doorD:true,braz:3,bossKey:true,doorB:true,dmgMul:2,shards:1,hp:6,maxhp:6,treeDown:true,tendrilsCut:6,metBram:true,fk1:true,motes:80});
   const a3=Object.assign({},a2,{cellDone:true,lantern:true,celDoorN:true,bossKeyC:true,celDoorK:true,webBurnt:true,sealFlood:true,sealShadow:true,sealStar:true,pendant:true,hp:7,maxhp:7,motes:120});
-  const a4=Object.assign({},a3,{act3:true,bombs:10,roll:true,thrust:true,coralDone:true,fins:true,hook:true,tideLow:true,bossKeyK:true,corDoorB:true,webOn:false,wallOn:false,pageT:true,shards:2,hp:8,maxhp:8,slideOn:false,ilse:true,maela1:true,eqB:'hook',motes:160});
+  const a4=Object.assign({},a3,{act3:true,bombs:10,roll:true,thrust:true,coralDone:true,fins:true,hook:true,tideLow:true,bossKeyK:true,corDoorB:true,crabDown:true,btCurrent:true,btCut:true,webOn:false,wallOn:false,pageT:true,shards:2,hp:8,maxhp:8,slideOn:false,ilse:true,maela1:true,eqB:'hook',motes:160});
   const a5=Object.assign({},a4,{act4:true,bow:true,gateUp:true,wallF:true,armory:true,eyeL:true,eyeR:true,fortDone:true,fk4:true,shards:3,hp:9,maxhp:9,eqB:'bow',motes:200});
   const a5b=Object.assign({},a5,{home5:true,sail5:true});
   const a5c=Object.assign({},a5b,{tide6:true,slept:true,kraken:true,water:true,voy1:true,fk5:true,eqB:'water'});
