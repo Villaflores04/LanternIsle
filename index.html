@@ -4517,7 +4517,8 @@ async function btEnter(id,door,first){S.cut=true;fade(1);const t0=performance.no
     S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('brine');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door)}
   catch(e){console.warn(e);delete ASSET.p[BT_MODEL];if(id==='R7'&&!WH.g){WH.load=null;delete ASSET.p['models/wreck_hermit.glb']}fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again. ('+String(e&&e.message||e).slice(0,90)+')');return}
   finally{clearInterval(wait_);btLoading()}
-  playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
+  playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false;
+  if(id==='R6'&&S.hook&&!S.btCurrent&&!S.btCurTip){S.btCurTip=true;say('Flicker [hmm]: Three lamps, three islands. Ride the raft round: hook a ring to sail to it, then pull the lever there. Each lamp opens the way on.')}}
 async function btFall(){BT.falling=true;S.cut=true;S.rollT=0;const p=hero.position,y0=p.y;splashFX(p.x,p.z,.3,1.2);sfx('hup',.4);
   await tween(.35,k=>{p.y=y0+(-.5-y0)*k*k});fade(1);await wait(.35);p.copy(BT.safe);S.fy=S.camY=p.y;camAt.set(p.x,0,p.z);S.moving=false;fade(0);await wait(.2);S.cut=false;BT.falling=false}
 function btRespawn(){btShow(BT.id,BT.entry);hud()}
@@ -4590,7 +4591,7 @@ function btAct(){const dv=btNearDive();if(dv){btDive(dv);return true}const lv=bt
   tween(.35,k=>{R.lid.rotation.x=-1.9*ease(k)});say('You found 20 Motes!');return true}
 function btGoal(){if(BT.id==='R3'&&S.hook)return S.btCut?'Take the ramp or hook the posts up to the east door.':'Hook the ring posts on the east side up to the high door.';
   if(BT.id==='R5')return !S.hook?'Cross the bridge and open the chest.':BT.sunk?'Hook both ringed posts to raise the bridge again.':'Take the Tide Hook back to Raft Lake.';
-  if(BT.id==='R6')return S.btCurrent?'Ride the raft between the south dock and the north door.':!S.hook?'The raft needs the Tide Hook.':'Light all three lamps, then bring the raft back south. From the raft, hook a ring to pull.';
+  if(BT.id==='R6')return S.btCurrent?'Ride the raft between the south dock and the north door.':!S.hook?'The raft needs the Tide Hook.':btCurGoal();
   if(S.crabDown&&S.fins&&BT.id!=='R6')return 'Swim where you please. A drowned chest lies in Raft Lake, and a passage joins the lagoon to the Tide Gate.';
   if(BT.id==='R7')return S.crabDown?(S.fins?'':'Open the chest on the wrecked deck. Hook a deck post to get up.'):whPhase()===1?'Bait a charge into a ledge, hook the loose shell, then strike.':whPhase()===2?'Bait him into the high deck wall to loosen the shell.':'Hook his shell when he clings after a snap, then strike.';
   return BT_GOAL[BT.id]}
@@ -4624,7 +4625,7 @@ function btHookModel(){if(BT.hookLoaded)return;BT.hookLoaded=true;loadGLB('model
       if(!done.has(m)){const c=m.color.clone().convertLinearToSRGB();done.set(m,new T.MeshLambertMaterial({color:c,emissive:c.clone().multiplyScalar(.35),side:T.DoubleSide}))}o.material=done.get(m)});
     g.scene.rotation.y=Math.PI;g.scene.scale.setScalar(.42);g.scene.position.set(0,0,-.03);hookM.children.forEach(c=>c.visible=false);hookM.add(g.scene)},()=>{BT.hookLoaded=false})}
 /* Current Cavern: one raft, four docks in a ring (South, West, North, East), a gate between each pair, three lever lamps */
-const BT_DOCK=[[15,27.55],[7.45,18.5],[18.5,8.4],[28.55,18.5]] /* each moored flush against its ledge or island */,BT_RING=['S','W','N','E'],BT_GATE=['SW','WN','NE','ES'],BT_FLIP={W:['WN','NE'],N:['NE','ES'],E:['WN','ES']};
+const BT_DOCK=[[15,27.55],[7.45,18.5],[18.5,8.4],[28.55,18.5]] /* each moored flush against its ledge or island */,BT_RING=['S','W','N','E'],BT_GATE=['SW','WN','NE','ES'];
 function btRaftAt(x,y,z,carry){const R=BT.rooms.R6,q=R.rafts[0],p=hero.position;if(carry){p.x+=x-q.x;p.z+=z-q.z;S.fy+=y-q.y;p.y=S.fy;camAt.x+=x-q.x;camAt.z+=z-q.z}
   q.x=x;q.y=y;q.z=z;q.o.position.set(x,y,z);if(R.column){R.column.visible=y>.55;R.column.position.set(x,(y-.2)/2,z);R.column.scale.y=Math.max(.01,y-.2)}}
 function btOnRaft(){const q=BT.rooms[BT.id].rafts[0],p=hero.position;return !!q&&Math.abs(p.x-CK-q.x)<=q.hx&&Math.abs(p.z-q.z)<=q.hz&&Math.abs(S.fy-q.y)<.4}
@@ -4638,7 +4639,7 @@ function btCurReset(){const done=!!S.btCurrent,north=done&&BT.entry==='North';
 /* once the current is won the raft ferries him between the south dock and the north door */
 function btFerry(){if(!S.btCurrent)return;const on=btOnRaft()&&!(S.rollT>0);if(!on){BT.cur.armed=true;return}if(BT.cur.armed)btRiseRide(BT.cur.dock!==2)}
 async function btRiseRide(north){S.cut=true;S.rollT=0;BT.cur.armed=false;const q=BT.rooms.R6.rafts[0],a=[q.x,q.y,q.z],d=BT_DOCK[north?2:0],b=[d[0],north?2.5:.5,d[1]];sfx('door',.8);banner(north?'The water rises':'The water falls');
-  await tween(4,k=>{const e=ease(k),y=north?Math.min(1,e*2):Math.max(0,e*2-1),w=north?e:e;btRaftAt(a[0]+(b[0]-a[0])*w,a[1]+(b[1]-a[1])*y,a[2]+(b[2]-a[2])*w,true);S.camY+=(S.fy-S.camY)*.2});
+  await tween(4,k=>{const e=ease(k),y=north?Math.min(1,e/.4):Math.max(0,(e-.6)/.4),w=north?Math.max(0,(e-.4)/.6):Math.min(1,e/.6);btRaftAt(a[0]+(b[0]-a[0])*w,a[1]+(b[1]-a[1])*y,a[2]+(b[2]-a[2])*w,true);S.camY+=(S.fy-S.camY)*.2});
   BT.cur.dock=north?2:0;S.cut=false;hud()}
 async function btSail(to){const C=BT.cur,from=C.dock,gate=BT_GATE[(to-from+4)%4===1?from:to];
   if(!C.open[gate]){sfx('clang',.6);banner('The gate is shut');return}
@@ -4656,7 +4657,13 @@ function btCurHook(ahead){if(S.btCurrent||!btOnRaft())return false;const C=BT.cu
   if(to<0)return false;btSail(to);return true}
 function btNearLever(){const R=BT.rooms&&BT.rooms[BT.id];if(!R||BT.id!=='R6'||S.btCurrent)return null;const p=hero.position;
   for(const id in R.levers){const q=R.levers[id].position;if(Math.hypot(p.x-CK-q.x,p.z-q.z)<1.4&&Math.abs(S.fy-q.y)<.6)return id}return null}
-function btPull_lever(id){const C=BT.cur;C.lamp[id]=!C.lamp[id];for(const g of BT_FLIP[id])C.open[g]=!C.open[g];sfx('door',.8);hitPause(.05);btGatePos();btLampShow();banner(C.lamp[id]?'A lamp wakes':'A lamp goes dark')}
+/* Current Cavern: each island's lever lights its lamp and opens the gate onward, so the raft goes round West, North, East and home */
+const BT_NEXT={W:'WN',N:'NE',E:'ES'},BT_SIDE=['South','West','North','East'];
+function btPull_lever(id){const C=BT.cur;if(C.lamp[id]){banner('This lamp is already lit');return}C.lamp[id]=true;C.open[BT_NEXT[id]]=1;sfx('door',.8);jingle();hitPause(.05);btGatePos();btLampShow();
+  const g=BT.rooms.R6.gates[BT_NEXT[id]];banner('A lamp wakes and a gate sinks');if(g){camTo(CK+g.position.x,g.position.z);wait(1.5).then(()=>{if(!S.cut)camTo(null)})}hud()}
+function btCurGoal(){const C=BT.cur;if(!C)return 'Light the three lamps.';const need=!C.lamp.W?1:!C.lamp.N?2:!C.lamp.E?3:0;
+  if(need&&C.dock===need)return 'Step onto the island and pull the lever (A) to light its lamp.';
+  return 'Stand on the raft, face the '+BT_SIDE[(C.dock+1)%4]+' ring and use the Hook to sail there.'}
 /* ---------- the Wreck Hermit ---------- */
 const WH={g:null,acts:{},cur:'',st:'off',t:0,hp:18,shell:true,dir:new T.Vector3(),from:new T.Vector3(),to:new T.Vector3()};
 const WH_MAX=18,WH_SC=.85,whPhase=()=>WH.hp>12?1:WH.hp>6?2:3;
