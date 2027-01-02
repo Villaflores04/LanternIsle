@@ -4291,6 +4291,8 @@ function floorTick(dt,time){
 /* ================= ACT 3: the shore, the Brine Tunnels, the Tide Hook, Oriel the Brine-Witch ================= */
 const CK=900,KW=40,KH=30;
 MOODS.coral=[0x7fd6e8,.12,0x3f8aa0,0x0b1a24,.42,0x03090e];
+/* the new tunnels have warm light painted into their rock, so Pip needs a warm one to match (the baked walls ignore it) */
+MOODS.brine=[0xffe6c0,.34,0xfff0dc,0x8a6a4a,.66,0x03090e];
 S.hook=false;S.bombs=0;S.roll=false;S.thrust=false;S.tideLow=false;S.bossKeyK=false;S.hookKey=false;S.act3=false;
 function sealCount(){return S.shards||0}
 const cor=new T.Group();cor.visible=false;scene.add(cor);
@@ -4512,7 +4514,7 @@ async function btEnter(id,door,first){S.cut=true;fade(1);const t0=performance.no
   try{if(!BT.rooms){await btFetch();const g=await new Promise((ok,no)=>loadGLB(BT_MODEL,ok,no));if(!BT.rooms)btInstall(g);delete ASSET.p[BT_MODEL]}
     if(id==='R7')await whLoad();
     await wait(Math.max(0,.5-(performance.now()-t0)/1000));
-    S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('coral');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door)}
+    S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('brine');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door)}
   catch(e){console.warn(e);delete ASSET.p[BT_MODEL];if(id==='R7'&&!WH.g){WH.load=null;delete ASSET.p['models/wreck_hermit.glb']}fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again. ('+String(e&&e.message||e).slice(0,90)+')');return}
   finally{clearInterval(wait_);btLoading()}
   playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
