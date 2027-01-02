@@ -4500,12 +4500,21 @@ function btBlocked(x,z,r){if(!BT.rooms||!BT.id)return true;if(btWall(x,z))return
   for(const[i,j]of[[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]])if(btWall(x+i,z+j)&&!btWall(p.x+i,p.z+j))return true;return false}
 function btShow(id,door){S.btRoom=id;S.btDoor=door;btHookModel();if(id==='R6'||id==='R7')whLoad().catch(()=>{});if(WH.g&&id!=='R7'){WH.g.visible=false;WH.st='off';bossHide()}for(const k in BT.rooms)BT.rooms[k].g.visible=k===id;BT.id=id;const R=BT.rooms[id],s=R.spawns[door],d=R.doors[door];
   S.fy=S.camY=s.y;S.jump=S.rollT=0;BT.entry=door;btReset();hero.position.set(s.x,s.y,s.z);S.face=Math.atan2(s.x-d.x,s.z-d.z);camAt.set(s.x,0,s.z);BT.safe.copy(hero.position);BT.entry=door;BT.falling=false}
+/* the tunnels are a big model: fetch it quietly while Pip is still on the shore, and say what is happening while he waits */
+const BT_MODEL='models/brine_tunnels.glb';
+function btFetch(){return assetBuf(BT_MODEL).catch(e=>{delete ASSET.p[BT_MODEL];throw e})}
+setInterval(()=>{const x=hero.position.x;if(!BT.rooms&&S.playing&&S.act3&&!S.dun&&x>=SX-14&&x<SX+46)btFetch().catch(()=>{})},1500);
+let btNote=null;
+function btLoading(text){if(!btNote){btNote=document.createElement('div');btNote.style.cssText='position:fixed;left:0;right:0;top:46%;z-index:150;text-align:center;color:#fff8e6;font:600 20px Fredoka,system-ui,sans-serif;pointer-events:none';document.body.appendChild(btNote)}
+  btNote.textContent=text||'';btNote.hidden=!text}
 async function btEnter(id,door,first){S.cut=true;fade(1);const t0=performance.now();
-  if(!BT.rooms){try{const g=await new Promise((ok,no)=>loadGLB('models/brine_tunnels.glb',ok,no));if(!BT.rooms)btInstall(g)}
-    catch(e){console.warn(e);delete ASSET.p['models/brine_tunnels.glb'];fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again.');return}}
-  if(id==='R7'){try{await whLoad()}catch(e){console.warn(e);fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again.');return}}
-  await wait(Math.max(0,.5-(performance.now()-t0)/1000));
-  S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('coral');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door);
+  let dots=0;const wait_=(!BT.rooms||(id==='R7'&&!WH.g))&&setInterval(()=>btLoading('Loading the Brine Tunnels'+'.'.repeat(1+dots++%3)),450);
+  try{if(!BT.rooms){await btFetch();const g=await new Promise((ok,no)=>loadGLB(BT_MODEL,ok,no));if(!BT.rooms)btInstall(g);delete ASSET.p[BT_MODEL]}
+    if(id==='R7')await whLoad();
+    await wait(Math.max(0,.5-(performance.now()-t0)/1000));
+    S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('coral');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door)}
+  catch(e){console.warn(e);delete ASSET.p[BT_MODEL];if(id==='R7'&&!WH.g){WH.load=null;delete ASSET.p['models/wreck_hermit.glb']}fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again. ('+String(e&&e.message||e).slice(0,90)+')');return}
+  finally{clearInterval(wait_);btLoading()}
   playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
 async function btFall(){BT.falling=true;S.cut=true;S.rollT=0;const p=hero.position,y0=p.y;splashFX(p.x,p.z,.3,1.2);sfx('hup',.4);
   await tween(.35,k=>{p.y=y0+(-.5-y0)*k*k});fade(1);await wait(.35);p.copy(BT.safe);S.fy=S.camY=p.y;camAt.set(p.x,0,p.z);S.moving=false;fade(0);await wait(.2);S.cut=false;BT.falling=false}
