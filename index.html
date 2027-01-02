@@ -4583,13 +4583,13 @@ function btNearDive(){const d=BT_DIVE[BT.id];if(!d||!S.fins||!S.crabDown||BT.fal
 async function btDive(d){sfx('hup',.4);splashFX(hero.position.x,hero.position.z,.3,1.3);await btEnter(d.to,d.door);const[x,y,z]=d.spot;hero.position.set(CK+x,y,z);S.fy=S.camY=y;camAt.set(CK+x,0,z);BT.safe.copy(hero.position);if(y<0)splashFX(CK+x,z,.3,1.3)}
 function btAct(){const dv=btNearDive();if(dv){btDive(dv);return true}const lv=btNearLever();if(lv){btPull_lever(lv);return true}if(!btNearChest())return false;const R=BT.rooms[BT.id];
   if(BT.id==='R5'){S.hook=true;tween(.5,k=>{R.lid.rotation.x=-1.9*k});if(S.eqA!=='hook'&&S.eqB!=='hook'){if(S.eqB===S.eqA)S.eqB='shield';S.eqB='hook';S.atkL=null}
-    itemGet('hook','Tide Hook');hud();btSink();say('You found the Tide Hook! It is on your B button.','Flicker [shock]: The bridge! Face a ringed post and use the hook to pull yourself across.');return true}
+    itemGet('hook','Tide Hook');btSink();hud();say('You found the Tide Hook! It is on your B button.','Flicker [shock]: The bridge! Face a ringed post and use the hook to pull yourself across.');return true}
   if(BT.id==='R7'){S.fins=true;S.maxhp++;S.hp=S.maxhp;tween(.5,k=>{R.lid.rotation.x=-1.9*k});hud();itemGet('fins','Selkie Fins');say('You found the Selkie Fins and a heart container!');return true}
   if(BT.id==='R3'){S.btHid=true;jingle();S.motes+=50;hud();tween(.5,k=>{R.lid.rotation.x=-1.9*ease(k)});say('A drowned strongbox! You found 50 Motes.');return true}
   S.btC2=true;jingle();S.motes+=20;hud();
   tween(.35,k=>{R.lid.rotation.x=-1.9*ease(k)});say('You found 20 Motes!');return true}
 function btGoal(){if(BT.id==='R3'&&S.hook)return S.btCut?'Take the ramp or hook the posts up to the east door.':'Hook the ring posts on the east side up to the high door.';
-  if(BT.id==='R5')return !S.hook?'Cross the bridge and open the chest.':BT.sunk?'Hook both ringed posts to raise the bridge again.':'Take the Tide Hook back to Raft Lake.';
+  if(BT.id==='R5')return !S.hook?'Cross the bridge and open the chest.':BT.sunk?(BT.rung&&(BT.rung.E||BT.rung.W)?'Now hook the other ringed post.':'Hook both ringed posts to raise the bridge again.'):btIslet(hero.position.x)?'The bridge is back. Hook the far post to get off this rock.':'Take the Tide Hook back to Raft Lake.';
   if(BT.id==='R6')return S.btCurrent?'Ride the raft between the south dock and the north door.':!S.hook?'The raft needs the Tide Hook.':'Light all three lamps, then bring the raft back south. From the raft, hook a ring to pull.';
   if(S.crabDown&&S.fins&&BT.id!=='R6')return 'Swim where you please. A drowned chest lies in Raft Lake, and a passage joins the lagoon to the Tide Gate.';
   if(BT.id==='R7')return S.crabDown?(S.fins?'':'Open the chest on the wrecked deck. Hook a deck post to get up.'):whPhase()===1?'Bait a charge into a ledge, hook the loose shell, then strike.':whPhase()===2?'Bait him into the high deck wall to loosen the shell.':'Hook his shell when he clings after a snap, then strike.';
@@ -4604,6 +4604,8 @@ function btHook(ahead){if(S.dun!==3||!BT.id||BT.falling||S.cut)return false;cons
   for(const q of R.posts){if(BT.id==='R6'&&q.id!=='Ledge')continue;const d=ahead(CK+q.x,q.z,BT.id==='R7'?14:BT.id==='R5'?9.5:7);if(d>1.5&&d<bd){bd=d;best=q}}
   if(!best)return false;btPull(best);return true}
 /* rings that stand in the water move the raft, not Pip */
+/* the Hook Grotto's west post stands on a rock of its own, with no way off but the hook */
+function btIslet(x){return BT.id==='R5'&&x-CK<4.5}
 async function btPull(q){S.cut=true;S.rollT=0;sfx('slash0',.7);const h=hero.position,x0=h.x,z0=h.z,y0=S.fy,px=CK+q.x;
   /* come down beside the post, on the side he pulled from, on firm floor at its height */
   const a0=Math.atan2(x0-px,z0-q.z);let x1=px,z1=q.z;
@@ -4614,7 +4616,7 @@ async function btPull(q){S.cut=true;S.rollT=0;sfx('slash0',.7);const h=hero.posi
   const draw=f=>{v.set(h.x,h.y+.65,h.z);const e=ring.clone().sub(v).multiplyScalar(f),l=e.length();rope.position.copy(v).addScaledVector(e,.5);rope.scale.set(.035,Math.max(.01,l),.035);rope.quaternion.setFromUnitVectors(up,e.normalize())};
   await tween(.18,draw);sfx('hit',.5);
   await tween(.65,k=>{const e=ease(k);h.x=x0+(x1-x0)*e;h.z=z0+(z1-z0)*e;h.y=y0+(q.y-y0)*e+Math.sin(k*Math.PI)*.9;S.fy=h.y;S.camY+=(q.y-S.camY)*.15;draw(1)});
-  scene.remove(rope);h.y=S.fy=q.y;BT.safe.copy(h);S.cut=false;
+  scene.remove(rope);h.y=S.fy=q.y;if(!btIslet(h.x))BT.safe.copy(h);S.cut=false;
   if(BT.id==='R3'&&q.id==='2'&&!S.btCut)btDropRamp();
   if(BT.id==='R5'&&BT.sunk){BT.rung[q.id]=true;if(BT.rung.E&&BT.rung.W)btRise()}
   hud()}
@@ -4751,7 +4753,7 @@ function btTick(dt,time){const p=hero.position;
   if(!S.playing||S.cut||S.menu||!$('talk').hidden)return;
   if(!S.fins&&!(S.jump>0)&&!(S.rollT>0&&BT.id!=='R5')&&btH(p.x,p.z)<.32){btFall();return}
   /* the last spot with firm, level ground all round: where a fall puts him back */
-  if(!(S.jump>0)&&!(S.rollT>0)&&[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([i,j])=>Math.abs(btH(p.x+i,p.z+j)-S.fy)<.15&&![...BT.rooms[BT.id].tiles,...BT.rooms[BT.id].bridges,...BT.rooms[BT.id].rafts.map(q=>({x0:q.x-q.hx,x1:q.x+q.hx,z0:q.z-q.hz,z1:q.z+q.hz}))].some(q=>p.x+i-CK>=q.x0&&p.x+i-CK<=q.x1&&p.z+j>=q.z0&&p.z+j<=q.z1)))BT.safe.copy(p);
+  if(!(S.jump>0)&&!(S.rollT>0)&&!btIslet(p.x)&&[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([i,j])=>Math.abs(btH(p.x+i,p.z+j)-S.fy)<.15&&![...BT.rooms[BT.id].tiles,...BT.rooms[BT.id].bridges,...BT.rooms[BT.id].rafts.map(q=>({x0:q.x-q.hx,x1:q.x+q.hx,z0:q.z-q.hz,z1:q.z+q.hz}))].some(q=>p.x+i-CK>=q.x0&&p.x+i-CK<=q.x1&&p.z+j>=q.z0&&p.z+j<=q.z1)))BT.safe.copy(p);
   for(const d in BT_DOORS[BT.id]){const q=BT.rooms[BT.id].doors[d];if(Math.hypot(p.x-q.x,p.z-q.z)<1.25&&Math.abs(S.fy-q.y)<.6){const to=BT_DOORS[BT.id][d];if(to==='out')exitCoral();else btEnter(to[0],to[1]);return}}
   lampLight.position.set(p.x,S.fy+1.9,p.z+.5);lampLight.intensity=.5}
 /* ---------- Act 3 opening: Tomas, the skills, the bombs ---------- */
@@ -5424,7 +5426,7 @@ function slotTick(dt){S.lanT=Math.max(0,(S.lanT||0)-dt);S.bombT=Math.max(0,(S.bo
   $('bagb').hidden=!S.prologueDone;$('mapb').hidden=!S.prologueDone;const TL=torchLabel();$('grd').hidden=!(S.prologueDone&&(ok(S.eqB)||TL));
   const L=ctxLabel(),ka=(L||'i:'+S.eqA+':'+(ok(S.eqA)?ITEMS[S.eqA].name():'')),kb=TL?'t:'+TL:S.eqB+':'+(ok(S.eqB)?ITEMS[S.eqB].name():'');
   if(ka!==S.atkL){S.atkL=ka;$('atk').innerHTML=L?'<span class="al">'+L+'</span>':(S.prologueDone||S.sword?slotHTML(S.eqA):'<span class="al">Swing</span>')}
-  if(kb!==S.grdL){S.grdL=kb;$('grd').innerHTML=TL||(NEWCEL&&S.eqB==='lantern')?bagIcon('lantern')+'<span class="al">'+(TL||'Torch')+'</span>':slotHTML(S.eqB)}}
+  if(kb!==S.grdL){S.grdL=kb;$('grd').innerHTML=TL||(NEWCEL&&S.eqB==='lantern')?bagIcon('lantern')+'<span class="al">'+(TL||'Torch')+'</span>':slotHTML(S.eqB).replace('>Tide Hook<','>Hook<')}}
 
 /* LOG-PUZZLE-LOGIC:start (pure: no three.js, no globals; tools/test_log_puzzles.js runs this exact block) */
 /* north row first. . floor, # rock, ~ water, P start, X exit, letters are logs */
