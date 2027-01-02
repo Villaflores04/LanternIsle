@@ -3570,7 +3570,8 @@ if(NEWCEL){for(const row of gc)row.fill('#');
   celProps.push([15.5,6.5,.4],[30.5,6.5,.4],[19,10.5,.4],[27,10.5,.4],[17.5,8,.5],[28.5,8,.5],[15,9,.6],[31,9.5,.6]);
   /* braziers, pillars, statues, wheel A and Elen's slab: x, z, radius */
   celProps.push([15.75,17.8,.45],[30.2,17.8,.45],[15.7,14.7,.5],[30.3,14.7,.5],[15.7,25.2,.5],[30.3,25.2,.5],[37,15,.6],[41,15,.6],[39,19,.6],[33.5,12.8,.55],[44.2,12.8,.55],[44.2,23.2,.55],[12.2,17.35,.35],[1.8,21.9,.35],[8,13.15,.35],[10.5,22.5,.25],[23.5,18.4,.55],[35,17,.35],[39,13.2,.3],[39,22,.35],[16.6,15.25,.45],[17.4,15.25,.45])}
-/* Flood Room: a wheel lifts the water one level (Low, Middle, High) and flips gates; rafts float into place when the water and gate allow */
+/* Flood Room: the entrance and west wheels raise the water (Low, Middle, High, then Low again); the north wheel only opens the vault.
+   A raft floats to its landing at the right level, and the vault path is dry at Low */
 const flood={w:0,g:[true,true,false],busy:0,spin:null,area:false};
 const inB=(x,z,x0,x1,z0,z1)=>x>=x0&&x<=x1&&z>=z0&&z<=z1;
 /* the slanting raft between landing W and balcony N: how far along it (0..1), or null when off it */
@@ -3613,10 +3614,22 @@ function cellarInstall(gltf){const root=gltf.scene,done=new Map(),an=Math.min(GP
 let celWeb=null,torch=null,celRoot=null;
 /* lever beside landing E that puts the flood puzzle back to its start */
 if(NEWCEL){const g=new T.Group();g.position.set(CX+10.5,0,22.5);celN.add(g);part(g,'box',0x6a7486,0,.12,0,.5,.24,.4);const arm=new T.Group();arm.position.y=.24;g.add(arm);part(arm,'box',0x3a3f50,0,.28,0,.08,.56,.08);part(arm,'ball',0xef5b4c,0,.58,0,.18,.18,.18);arm.rotation.z=.5;flood.lever=arm}
-const WHEELS=[['A',12.2,17.35,[0]],['B',1.8,21.9,[0,1]],['C',8,13.15,[0,2]]];
-function floodTurn(i){if(flood.busy>0)return;flood.busy=.85;flood.w=(flood.w+1)%3;for(const k of WHEELS[i][3])flood.g[k]=!flood.g[k];
-  flood.spin={name:'Wheel_'+WHEELS[i][0],t:.8};sfx('door',.5);hud()}
-function floodReset(){if(flood.busy>0)return;flood.busy=.85;flood.w=0;flood.g=[true,true,false];sfx('door',.6);if(flood.lever){flood.lever.rotation.z=-.5;tween(.6,k=>{flood.lever.rotation.z=-.5+k})}banner('The water settles');hud()}
+const WHEELS=[['A',12.2,17.35],['B',1.8,21.9],['C',8,13.15]],WATER=['LOW','MIDDLE','HIGH'];
+function floodTurn(i){if(flood.busy>0)return;if(i===2&&flood.g[2])return;flood.busy=.85;flood.spin={name:'Wheel_'+WHEELS[i][0],t:.8};sfx('door',.5);
+  if(i===2){flood.g[2]=true;sfx('boom',.35);banner('The vault gate opens!')}else{flood.w=(flood.w+1)%3;banner('Water: '+WATER[flood.w])}
+  floodSign();hud()}
+function floodReset(){if(flood.busy>0)return;flood.busy=.85;flood.w=0;flood.g=[true,true,false];floodSign();sfx('door',.6);if(flood.lever){flood.lever.rotation.z=-.5;tween(.6,k=>{flood.lever.rotation.z=-.5+k})}banner('The water settles');hud()}
+/* one board on each landing says what the water level does, with the current one lit */
+function floodSign(){const s=flood.sign;if(!s)return;const x=s.x;x.fillStyle='#101a38';x.fillRect(0,0,384,320);x.strokeStyle='#d9b25f';x.lineWidth=8;x.strokeRect(4,4,376,312);
+  x.textBaseline='middle';x.textAlign='center';x.fillStyle='#ffe3a1';x.font='bold 34px Georgia';x.fillText('WATER',192,36);
+  [[2,'HIGH','north raft'],[1,'MIDDLE','west raft'],[0,'LOW','vault path']].forEach(([n,name,what],r)=>{const y=68+r*66,on=flood.w===n;
+    x.fillStyle=on?'#35c6f4':'#24325a';x.fillRect(18,y,348,56);x.fillStyle=on?'#04121f':'#93a6d6';x.textAlign='left';x.font='bold 30px Georgia';x.fillText((on?'\u25b6 ':'')+name,30,y+29);x.textAlign='right';x.font='bold 27px Georgia';x.fillText(what,358,y+29)});
+  x.textAlign='center';x.font='bold 28px Georgia';x.fillStyle=flood.g[2]?'#6dffa8':'#ff8a76';x.fillText('Vault gate: '+(flood.g[2]?'OPEN':'SHUT'),192,286);s.map.needsUpdate=true}
+if(NEWCEL){const c=document.createElement('canvas');c.width=384;c.height=320;const map=new T.CanvasTexture(c);map.anisotropy=4;flood.sign={x:c.getContext('2d'),map};floodSign();
+  const face=new T.MeshBasicMaterial({map,fog:false,toneMapped:false});
+  for(const[px,pz,h]of[[11.1,16.4,0],[2.4,16.4,1],[5.1,12.5,2]]){const g=new T.Group(),top=new T.Group();g.position.set(CX+px,h,pz);top.position.y=1.6;top.rotation.x=-.6;top.scale.setScalar(1.15);g.add(top);celN.add(g);
+    part(g,'cyl',0x6d7590,0,.7,-.05,.2,1.4,.2);part(g,'cyl',0x3a4058,0,.07,-.05,.6,.14,.6);part(top,'box',0x3a4058,0,0,-.08,1.98,1.68,.12);
+    const b=new T.Mesh(new T.PlaneGeometry(1.86,1.55),face);b.position.z=.01;top.add(b);celProps.push([px,pz,.4])}}
 function floodTick(dt){flood.busy=Math.max(0,flood.busy-dt);const root=celRoot;if(!root)return;
   const go=(o,y,sp)=>{if(o){const d=y-o.position.y;o.position.y+=Math.sign(d)*Math.min(Math.abs(d),sp*dt)}},get=n=>root.getObjectByName(n);
   go(get('Water_Flood'),[-1,-.55,-.12][flood.w],.7);
@@ -4055,7 +4068,7 @@ async function wardDefeated(){const b=ward,v=b.v,p=v.g.position;b.st='dead';if(b
   uiCut(false);
   endAct('Act II complete','The Lantern lit the dark, the Drowned Keeper fell, and Veyra has taken Mira to the Hollow Hand Fortress. Her last word was an apology. Next: the Brine Tunnels, the Tide Hook, and the road to the Fortress.','Continue',act3Start)}
 function elenSlab(){say('A slab of weathered stone, names scratched in a long column. The last one is fresher than the rest.','Elen, Keeper of the Light. “The light keeps those the sea cannot.”','Pip [sad]: Mira\u2019s mother. So this is where Garrick laid her.','Flicker [sad]: Elen... I know that name. Why do I know that name?')}
-function celGoal(){if(NEWCEL&&sf.on&&sf.phase===3)return sf.st==='trap'?'Trapped! Strike now!':'Light all four braziers to trap her · '+sf.lit.filter(Boolean).length+' of 4.';if(NEWCEL&&sf.on&&sf.phase===2)return sf.st==='stun'?'Stunned! Strike now!':sf.dark?'Relight the braziers · '+sf.lit.filter(Boolean).length+' of 4.':'Thrust the torch as she pounces, or slash her stuck leg.';if(NEWCEL&&sf.on)return sf.st==='down'?'Strike her while she is on her back!':'Burn her three ropes · '+sf.burnt.filter(Boolean).length+' of 3.';if(NEWCEL&&flood.area&&!S.sealFlood)return 'Flood Room · Water: '+['LOW','MIDDLE','HIGH'][flood.w]+' · Gates: '+flood.g.map((o,i)=>(i+1)+(o?' open':' shut')).join(', ')+' · Reach the vault.';
+function celGoal(){if(NEWCEL&&sf.on&&sf.phase===3)return sf.st==='trap'?'Trapped! Strike now!':'Light all four braziers to trap her · '+sf.lit.filter(Boolean).length+' of 4.';if(NEWCEL&&sf.on&&sf.phase===2)return sf.st==='stun'?'Stunned! Strike now!':sf.dark?'Relight the braziers · '+sf.lit.filter(Boolean).length+' of 4.':'Thrust the torch as she pounces, or slash her stuck leg.';if(NEWCEL&&sf.on)return sf.st==='down'?'Strike her while she is on her back!':'Burn her three ropes · '+sf.burnt.filter(Boolean).length+' of 3.';if(NEWCEL&&flood.area&&!S.sealFlood)return 'Water is '+WATER[flood.w]+'. '+(!flood.g[2]?(flood.w<2?'Raise it and ride the rafts up to open the vault gate.':'Ride north and open the vault gate.'):flood.w===0?'The vault path is dry. Walk to the seal!':'Gate open! Ride back to the entrance and set the water to LOW.');
   if(NEWCEL&&shRoom.area&&!S.sealShadow)return 'Shadow Room · Send Flicker to a lamp, then match the wall. Turning a statue also turns the next.';
   if(NEWCEL&&star.area&&!S.sealStar)return 'Star Room · Walk the star path in order. A wrong star sends you back, and stepping off puts them out. The chart is on the balcony.';
   if(NEWCEL)return S.cellDone?'':S.webBurnt?'Find Mira in the nest beyond the web.':S.lantern?'Burn the thick web on the north side.':seals()===3?'The stair is whole. Climb to the glowing chest.':'Win the three seals to raise the stair to the chest · '+seals()+' of 3.';
@@ -4930,7 +4943,7 @@ function resetControls(){S.cut=false;S.menu=false;S.skip=false;S.hookBusy=false;
   if(D.choice)endChoice(false);closeTalk();uiCut(false);camTo(null);$('bag').hidden=true;$('bagBack').hidden=true;$('menu').hidden=true;for(const k in keys)keys[k]=false;stick.x=stick.z=0;stick.id=null;$('knob').style.transform='';S.atkL=null}
 function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.hypot(dx,dz);return d<r&&(d<.7||(dx*Math.sin(S.face)+dz*Math.cos(S.face))/d>.2)},cp=c=>[c.g.position.x,c.g.position.z],shut=c=>!c.open&&c.g.visible!==false;
   if(S.dun===1){if([c1,c2].some(c=>!c.open&&Math.floor(hx-DX)===c.gx&&Math.floor(hz)===c.gz+1&&faceDir()===3))return 'Open';if(leverNear(near))return 'Reset';if(!S.doorD&&S.rr1&&S.keys>0&&near(DX+19,14.2,2.3))return 'Unlock';if(!S.doorB&&S.bossKey&&near(DX+24.5,18,2.6))return 'Unlock'}
-  if(S.dun===2&&NEWCEL){{const t=sfTarget();if(t)return t.thrust?'Thrust':t.brazier!==undefined?'Light':'Burn'}if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6))return 'Open';if(near(CX+17,15.3))return 'Read';if(WHEELS.some(w=>near(CX+w[1],w[2])))return 'Turn';if(near(CX+10.5,22.5))return 'Pull';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
+  if(S.dun===2&&NEWCEL){{const t=sfTarget();if(t)return t.thrust?'Thrust':t.brazier!==undefined?'Light':'Burn'}if(!S.lantern&&S.fy>1.5&&near(CX+23.5,18.6))return 'Open';if(near(CX+17,15.3))return 'Read';{const k=WHEELS.findIndex(w=>near(CX+w[1],w[2]));if(k===2&&!flood.g[2])return 'Open vault';if(k===0||k===1)return 'Raise water'}if(near(CX+10.5,22.5))return 'Reset';if(PERCH.some(p=>near(CX+p[1],p[2])))return 'Send';if(STAT.some(p=>near(CX+p[0],p[1])))return 'Turn';if(!S.webBurnt&&near(CX+23,14))return S.lantern?'Burn':'Look'}else if(S.dun===2){if(shut(k1)&&near(...cp(k1)))return 'Open';if(shut(k2)&&near(...cp(k2)))return 'Open';if(S.lantern&&sconces.some(q=>!q.lit&&near(q.x,q.z,1.6)))return 'Light';if(!S.celDoorK&&S.bossKeyC&&near(CX+39,17.2,2.4))return 'Unlock';if(near(CX+34.5,20.4,1.6))return 'Read'}
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
