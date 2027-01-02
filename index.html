@@ -1900,7 +1900,7 @@ function hud(){S.dirty=true;$('hp').textContent='♥'.repeat(Math.max(0,S.hp))+'
   lightSockets(sealCount());
   $('inv').textContent=S.dun===6?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.twK?' · Lamp Key':'')):S.dun===5?('Motes '+S.motes+(S.gaunt?' · Ember Gauntlets':'')+(S.mKey?' · Magma Key':'')):S.dun===4?('Motes '+S.motes+' · Bombs '+(S.bombs||0)+(S.bow?' · Keeper’s Bow':'')):S.dun===3?('Tide Hook '+(S.hook?'ready':'not found')+' · Motes '+S.motes+(S.bossKeyK?' · Boss Key':'')):S.dun===2?(S.lantern?(NEWCEL?'Lamp Torch':'Lantern')+' · ':'')+'Motes '+S.motes+(S.bossKeyC?' · Boss Key':''):S.dun?'Keys '+S.keys+(S.bossKey?' · Boss Key':'')+' · Motes '+S.motes:'Shards '+(S.shards||0)+'/4 · Motes '+S.motes;
   if(S.potion&&!S.dun)$('inv').textContent+=' · Potion';
-  $('goal').textContent=S.dun===6?twGoal():S.dun===5?mineGoal():S.dun===4?fortGoal():S.dun===3?'Brine Tunnels (new rooms): walk through the doors. Puzzles, hook and boss are still being built.':S.dun===2?celGoal():S.dun?dunGoal():S.goalText?S.goalText:overworldGoal()}
+  $('goal').textContent=S.dun===6?twGoal():S.dun===5?mineGoal():S.dun===4?fortGoal():S.dun===3?BT_GOAL[BT.id]||'This room’s hook, current or boss is still being built.':S.dun===2?celGoal():S.dun?dunGoal():S.goalText?S.goalText:overworldGoal()}
 function overworldGoal(){const x=hero.position.x,shore=x>=SX-14,woods=x>60&&x<150;
   if(!S.prologueDone)return '';
   if(S.echo)return 'In the Echo: the isle twenty years ago. Explore, then press Return at any shrine before Flicker\u2019s light runs out.';
@@ -1938,7 +1938,7 @@ function act(){
   if(S.cut||S.room||S.itemPose)return;
   if(S.inside){insideAct();return}
   if(S.echo&&!S.dun){if(!echoAct())useSlot(S.eqA,'A');return}
-  if(S.dun&&(S.dun===6?twAct():S.dun===5?mineAct():S.dun===4?fortAct():S.dun===3?false:S.dun===2?celAct():dunAct()))return;if(!S.dun&&worldAct3())return;if(!S.dun&&(questAct()||sideAct()||towerDoorAct()||shrineAct()||festTalk()||doorAct()||festTalkV()||woodsTalk()||greyTalk()||posternAct()||cinderTalk()||tideTalk()||scorchTalk()))return;
+  if(S.dun&&(S.dun===6?twAct():S.dun===5?mineAct():S.dun===4?fortAct():S.dun===3?btAct():S.dun===2?celAct():dunAct()))return;if(!S.dun&&worldAct3())return;if(!S.dun&&(questAct()||sideAct()||towerDoorAct()||shrineAct()||festTalk()||doorAct()||festTalkV()||woodsTalk()||greyTalk()||posternAct()||cinderTalk()||tideTalk()||scorchTalk()))return;
   if(S.prologueDone&&!S.echo&&Math.hypot(hero.position.x-npc.position.x,hero.position.z-npc.position.z)<1.7){tomasTalk();return}
   if(Math.hypot(hero.position.x-chest.x,hero.position.z-chest.z)<1.6&&!chest.open){
     if(enemies.some(e=>!e.dead&&Math.hypot(e.home[0]-6,e.home[1]-11)<3)){say('The chest is stuck fast. Something nearby is keeping it shut.');return}
@@ -1992,7 +1992,7 @@ const sparks=[],ringGeo=new T.RingGeometry(.28,.4,32);
 const starGeo=(()=>{const sh=new T.Shape();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?.12:i%4?.34:.6;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}return new T.ShapeGeometry(sh)})();
 function spark(x,z,color){for(const geo of[starGeo,ringGeo]){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,side:T.DoubleSide}));
   m.position.set(x,.6,z);scene.add(m);sparks.push({m,t:0})}}
-function jump(){if(S.playing&&!S.cut&&!S.itemPose&&!S.room&&S.jump<=0){S.leap=null;if(S.dun===1)puzzleLeap();S.jump=.5;S.jumped=true;sfx('hup',.45)}}
+function jump(){if(S.dun!==3&&S.playing&&!S.cut&&!S.itemPose&&!S.room&&S.jump<=0){S.leap=null;if(S.dun===1)puzzleLeap();S.jump=.5;S.jumped=true;sfx('hup',.45)}}
 
 /* ---------- input ---------- */
 const keys={},stick={x:0,z:0,id:null};
@@ -4263,7 +4263,7 @@ function bombTick(dt){for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.t-=d
 /* ---------- the Brine Tunnels ---------- */
 async function enterCoral(){return btEnter('R1','South',true)}
 async function exitCoral(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;btGrp.visible=false;$('btnext').hidden=true;S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;btGrp.visible=false;$('btnext').hidden=true;$('jmp').style.display='';S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function openCells(cells){for(const[x,z]of cells)gk[z][x]='.'}
 function coralGoal(){return ori.st==='dead'?(S.fins?'Leave by the tunnel steps at the south end.':'Open the chest that rose from the shallows.'):ori.started?'Face a sail post and fire the Tide Hook to drop her sails, then strike while she is tangled.':!S.hook?(S.tideLow?'Cross the drained causeway and open the chest in the hook room.':'Find the tide lever in the west alcove.'):!S.bossKeyK?(S.eqA==='hook'||S.eqB==='hook'?'Face a ringed post across the chasm and use the Tide Hook, then open the far chest.':'Put the Tide Hook on a button (bag, top left), then use it on a ringed post to cross the chasm.'):'Open the boss door in the great hall.'}
 async function hookTo(p){S.cut=true;sfx('slash0',.7);const x0=hero.position.x,z0=hero.position.z,x1=CK+p.to[0],z1=p.to[1],len=Math.hypot(x1-x0,z1-z0);
@@ -4329,7 +4329,7 @@ async function oriDefeated(){const b=ori,v=b.v,p=v.g.position;b.st='dead';clearO
   S.pageT=true;hud();
   endAct('Act III complete','Oriel is gone, the Tide Shard is yours, and Tomas’s page says Elen chose the light. Mira is being held in the Hollow Hand Fortress on the north cliffs; the broken stair is the way. The Fortress is Act IV, still to come.','Continue',()=>{kFins.g.visible=true;S.goalText='';hud()})}
 async function oriExit(){S.cut=true;fade(1);await wait(.5);
-  S.dun=0;cor.visible=false;btGrp.visible=false;$('btnext').hidden=true;S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
+  S.dun=0;cor.visible=false;btGrp.visible=false;$('btnext').hidden=true;$('jmp').style.display='';S.fy=S.camY=0;blobShadow.position.y=.015;mood('day');lampLight.position.copy(lampHome);lampLight.color.set(lampCol);lampLight.intensity=S.lit?2:0;lampLight.distance=18;hero.position.set(SX+25.3,0,12);S.face=-Math.PI/2;camAt.copy(hero.position);playTheme(null);fade(0);S.goalText='';hud();await wait(.5);S.cut=false}
 function coralRespawn(){if(ori.st!=='off'&&ori.st!=='dead'){oriReset();hero.position.set(CK+17,0,12.5);ori.v.g.position.set(CK+17,.4,4.6)}else hero.position.set(CK+20,0,28.6)}
 function coralTick(dt,time){
   S.rollCool=Math.max(0,S.rollCool-dt);
@@ -4361,14 +4361,14 @@ function btInstall(gltf){const done=new Map(),an=Math.min(GPU.aniso,renderer.cap
   const flat=m=>{let v=done.get(m);if(v)return v;const n=m.name;
     if(/^BT_Baked/.test(n)){const t=m.emissiveMap||m.map;t.encoding=T.LinearEncoding;t.anisotropy=an;t.needsUpdate=true;v=new T.MeshBasicMaterial({map:t,side:T.DoubleSide,fog:false,toneMapped:false})}
     else if(n==='BT_Water')v=new T.MeshLambertMaterial({color:0x3fb6c4,emissive:0x0d4a55,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide});
-    else{const c=new T.Color({BT_Wood:0x9a6a3c,BT_WoodDark:0x6b4426,BT_Brass:0xc9a24a,BT_Iron:0x4a4f55,BT_Cracked:0xb08a62,BT_Shell:0xe8c9a8}[n]||0xb08a62);v=new T.MeshLambertMaterial({color:c,emissive:c.clone().multiplyScalar(.45),side:T.DoubleSide})}
+    else{const c=new T.Color({BT_Wood:0x9a6a3c,BT_WoodDark:0x6b4426,BT_Brass:0xc9a24a,BT_Iron:0x4a4f55,BT_Cracked:0xd29a63,BT_Shell:0xe8c9a8}[n]||0xb08a62);v=new T.MeshLambertMaterial({color:c,emissive:c.clone().multiplyScalar(.45),side:T.DoubleSide})}
     done.set(m,v);return v};
   gltf.scene.traverse(o=>{if(o.isMesh){o.material=flat(o.material);o.castShadow=o.receiveShadow=false}});
   BT.rooms={};
   for(const id in BT_SIZE){const g=gltf.scene.getObjectByName('BT_Root_'+id);g.position.set(CK,0,0);g.visible=false;btGrp.add(g);g.updateMatrixWorld(true);
     const at=o=>{const v=new T.Vector3();o.getWorldPosition(v);return v},R={g,doors:{},spawns:{}};
     for(const d in BT_DOORS[id]){R.doors[d]=at(g.getObjectByName('BT_Door_'+id+'_'+d));R.spawns[d]=at(g.getObjectByName('BT_Spawn_'+id+'_'+d))}
-    R.h=btHeights(g,BT_SIZE[id]);BT.rooms[id]=R}
+    R.h=btHeights(g,BT_SIZE[id]);btParts(R,g);BT.rooms[id]=R}
 }
 /* floor height per quarter metre: the highest upward face of the room's solid geometry (-1 where there is none) */
 function btHeights(root,[W,D]){const res=BT.res,nx=Math.ceil(W/res),nz=Math.ceil(D/res),h=new Float32Array(nx*nz).fill(-1),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
@@ -4379,34 +4379,88 @@ function btHeights(root,[W,D]){const res=BT.res,nx=Math.ceil(W/res),nz=Math.ceil
       const i0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)/res)),i1=Math.min(nx,Math.ceil(Math.max(a.x,b.x,c.x)/res)),k0=Math.max(0,Math.floor(Math.min(a.z,b.z,c.z)/res)),k1=Math.min(nz,Math.ceil(Math.max(a.z,b.z,c.z)/res));
       for(let x=i0;x<i1;x++)for(let z=k0;z<k1;z++){const px=(x+.5)*res-a.x,pz=(z+.5)*res-a.z,u=(px*vz-vx*pz)/den,w=(ux*pz-px*uz)/den;
         if(u>=-1e-6&&w>=-1e-6&&u+w<=1+1e-6){const y=a.y+u*uy+w*vy,j=z*nx+x;if(y>h[j])h[j]=y}}}};
-  root.children.forEach(o=>{if(/^BT_(Static|Crumble)_/.test(o.name))o.traverse(scan)});
+  root.children.forEach(o=>{if(/^BT_Static_/.test(o.name))o.traverse(scan)});
   return{h,nx,nz}}
-function btH(x,z){const H=BT.rooms[BT.id].h,i=Math.floor((x-CK)/BT.res),k=Math.floor(z/BT.res);return i<0||k<0||i>=H.nx||k>=H.nz?9:H.h[k*H.nx+i]}
+function btH(x,z){const R=BT.rooms[BT.id],lx=x-CK;
+  for(const q of R.rafts)if(Math.abs(lx-q.x)<=q.hx&&Math.abs(z-q.z)<=q.hz)return q.y;
+  for(const q of R.tiles)if(!q.gone&&lx>=q.x0&&lx<=q.x1&&z>=q.z0&&z<=q.z1)return q.y;
+  const H=R.h,i=Math.floor((x-CK)/BT.res),k=Math.floor(z/BT.res);return i<0||k<0||i>=H.nx||k>=H.nz?9:H.h[k*H.nx+i]}
 /* walls are anything above the top floor; Pip cannot step up more than a ramp's slope, nor drop more than one level (water he can always fall into) */
 function btWall(x,z){const y=btH(x,z);if(y>2.9)return true;if(y<.32)return false;return y>S.fy+.36||y<S.fy-1.35}
-function btBlocked(x,z,r){if(!BT.rooms||!BT.id)return true;if(btWall(x,z))return true;const q=r*.7,p=hero.position;
+function btBlocked(x,z,r){if(!BT.rooms||!BT.id)return true;if(btWall(x,z))return true;for(const q of [...BT.rooms[BT.id].pegs,...(BT.rooms[BT.id].chest?[BT.rooms[BT.id].chest.position]:[])])if(Math.hypot(x-CK-q.x,z-q.z)<.4+r&&Math.abs(S.fy-q.y)<.6)return true;const q=r*.7,p=hero.position;
   for(const[i,j]of[[r,0],[-r,0],[0,r],[0,-r],[q,q],[-q,q],[q,-q],[-q,-q]])if(btWall(x+i,z+j)&&!btWall(p.x+i,p.z+j))return true;return false}
 function btShow(id,door){for(const k in BT.rooms)BT.rooms[k].g.visible=k===id;BT.id=id;const R=BT.rooms[id],s=R.spawns[door],d=R.doors[door];
-  S.fy=S.camY=s.y;S.jump=S.rollT=0;hero.position.set(s.x,s.y,s.z);S.face=Math.atan2(s.x-d.x,s.z-d.z);camAt.set(s.x,0,s.z);BT.safe.copy(hero.position);BT.entry=door;BT.falling=false}
+  S.fy=S.camY=s.y;S.jump=S.rollT=0;btReset();hero.position.set(s.x,s.y,s.z);S.face=Math.atan2(s.x-d.x,s.z-d.z);camAt.set(s.x,0,s.z);BT.safe.copy(hero.position);BT.entry=door;BT.falling=false}
 async function btEnter(id,door,first){S.cut=true;fade(1);const t0=performance.now();
   if(!BT.rooms){try{const g=await new Promise((ok,no)=>loadGLB('models/brine_tunnels.glb',ok,no));if(!BT.rooms)btInstall(g)}
     catch(e){console.warn(e);delete ASSET.p['models/brine_tunnels.glb'];fade(0);S.cut=false;say('The tunnels would not load. Check your connection and try again.');return}}
   await wait(Math.max(0,.5-(performance.now()-t0)/1000));
-  S.dun=3;S.floor=0;cor.visible=false;btGrp.visible=true;mood('coral');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door);
-  playTheme(null);fade(0);banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
+  S.dun=3;S.floor=0;S.roll=true;$('jmp').style.display='none';cor.visible=false;btGrp.visible=true;mood('coral');lampLight.color.set(0xffe2b8);lampLight.distance=14;btShow(id,door);
+  playTheme(null);fade(0);hud();banner(first?'The Brine Tunnels':BT_NAMES[id]);hud();await wait(.35);S.cut=false}
 async function btFall(){BT.falling=true;S.cut=true;S.rollT=0;const p=hero.position,y0=p.y;splashFX(p.x,p.z,.3,1.2);sfx('hup',.4);
   await tween(.35,k=>{p.y=y0+(-.5-y0)*k*k});fade(1);await wait(.35);p.copy(BT.safe);S.fy=S.camY=p.y;camAt.set(p.x,0,p.z);S.moving=false;fade(0);await wait(.2);S.cut=false;BT.falling=false}
 function btRespawn(){btShow(BT.id,BT.entry);hud()}
+/* the moving parts of rooms 1-4: crumbling tiles, rafts, the wheel and its pegs, a side chest */
+function btParts(R,g){R.tiles=[];R.rafts=[];R.pegs=[];const box=new T.Box3();
+  g.children.slice().forEach(o=>{const n=o.name;
+    if(/^BT_Crumble_/.test(n)){box.setFromObject(o);R.tiles.push({o,y0:o.position.y,x0:box.min.x-CK-.05,x1:box.max.x-CK+.05,z0:box.min.z-.05,z1:box.max.z+.05,y:box.max.y,gone:0,age:-1,on:false})}
+    else if(/^BT_(Lift)?Raft/.test(n)&&/R[34]/.test(n)){R.rafts.push({o,x:o.position.x,y:o.position.y,z:o.position.z,hx:1.5,hz:1.5})}
+    else if(/^BT_Peg_R4_/.test(n))R.pegs.push({o,id:n.slice(-1),x:o.position.x,y:o.position.y,z:o.position.z,cool:0});
+    else if(n==='BT_Wheel_R4')R.wheel=o;else if(n==='BT_Shortcut_R3')o.visible=false; /* the ramp drops in once the hook is in */
+    else if(n==='BT_Chest_R2')R.chest=o;else if(n==='BT_Chest_R2_Lid')R.lid=o});
+  if(g.name==='BT_Root_R4'&&R.rafts[0]){R.column=new T.Mesh(new T.BoxGeometry(2.6,1,2.6),new T.MeshLambertMaterial({color:0x3fb6c4,emissive:0x0d4a55,transparent:true,opacity:.6,depthWrite:false}));R.column.visible=false;g.add(R.column)}}
+/* lift raft stations: which side of the wheel, and whether the water is up */
+const BT_LIFT={E0:[14.5,.5,14.5],E1:[14.5,1.5,9.5],W0:[8.5,.5,14.5],W1:[8.5,2.5,9.5]};
+const BT_T=9;
+function btRaftPos(id,i,t){if(id==='R3'){const s=Math.min(1,Math.max(0,.5-.8*Math.cos(t/BT_T*Math.PI*2)));
+    return i===0?[30.5-8*s,.5,18.5]:i===1?[19,.5,10.5+8*s]:[15.5-7*s,.5,10.5+2*s]}
+  return null}
+function btReset(){const R=BT.rooms[BT.id];BT.t=0;BT.walk=0;BT.grace=0;BT.lift={side:'E',up:0,at:'E0',from:'E0',k:1,wait:0,wheel:0};
+  for(const q of R.tiles){q.gone=0;q.age=-1;q.on=false;q.o.position.y=q.y0;q.o.visible=true}
+  R.rafts.forEach((q,i)=>{const v=btRaftPos(BT.id,i,0)||BT_LIFT.E0;[q.x,q.y,q.z]=v;q.o.position.set(...v)});
+  if(R.column)R.column.visible=false;if(R.lid)R.lid.rotation.x=S.btC2?-1.9:0}
+function btLiftTo(at,wait){const L=BT.lift;L.from=L.at;L.at=at;L.k=0;L.wait=wait}
+function btPeg(q){const L=BT.lift,moving=L.k<1||L.wait>0;q.cool=1.2;q.o.scale.y=.6;sfx('hup',.7);hitPause(.05);
+  if(q.id==='C'){L.side='E';L.up=0;btLiftTo('E0',.2);return}
+  if(moving)return;
+  if(q.id==='A'){L.up^=1;btLiftTo(L.side+L.up,3.5);banner(L.up?'The water is rising…':'The water is falling…')}
+  else if(!L.up)say('Flicker [hmm]: The wheel is dry. It will only turn while the water is up.');
+  else{L.side=L.side==='E'?'W':'E';L.up=0;L.wheel=2.5;btLiftTo(L.side+'0',.6);banner('The wheel turns')}}
+function btPuzzle(dt){const R=BT.rooms[BT.id],p=hero.position,lx=()=>p.x-CK,ground=!(S.jump>0);BT.t+=dt;
+  BT.grace=S.rollT>0?.4:Math.max(0,BT.grace-dt);
+  /* rafts carry whoever stands on them */
+  R.rafts.forEach((q,i)=>{let v=btRaftPos(BT.id,i,BT.t);
+    if(!v){const L=BT.lift;if(L.wait>0){L.wait-=dt;return}L.k=Math.min(1,L.k+dt/2.5);const a=BT_LIFT[L.from],b=BT_LIFT[L.at],e=ease(L.k);v=a.map((n,j)=>n+(b[j]-n)*e)}
+    const on=ground&&!BT.falling&&Math.abs(lx()-q.x)<=q.hx&&Math.abs(p.z-q.z)<=q.hz&&Math.abs(S.fy-q.y)<.4,dx=v[0]-q.x,dy=v[1]-q.y,dz=v[2]-q.z;
+    [q.x,q.y,q.z]=v;q.o.position.set(...v);if(on){p.x+=dx;p.z+=dz;S.fy+=dy;p.y=S.fy;camAt.x+=dx;camAt.z+=dz}
+    if(R.column){R.column.visible=q.y>.55;R.column.position.set(q.x,(q.y-.2)/2,q.z);R.column.scale.y=Math.max(.01,q.y-.2)}});
+  /* cracked tiles hold for a rolling boy and give way under a walking one */
+  let under=false;
+  for(const q of R.tiles){if(q.gone>0){q.gone-=dt;q.o.position.y=Math.max(q.y0-1.4,q.o.position.y-dt*3.5);if(q.o.position.y<=q.y0-1.4)q.o.visible=false;
+      if(q.gone<=0){q.o.position.y=q.y0;q.o.visible=true}continue}
+    const on=ground&&lx()>=q.x0&&lx()<=q.x1&&p.z>=q.z0&&p.z<=q.z1&&Math.abs(S.fy-q.y)<.5;
+    if(on){under=true;q.on=true;q.age=-1;if(BT.walk>.3){q.gone=4;splashFX(p.x,p.z,.3,.6)}}
+    else if(q.on){q.on=false;q.age=.8}
+    if(q.age>0){q.age-=dt;q.o.position.y=q.y0+Math.sin(BT.t*55)*.025;if(q.age<=0){q.gone=4;q.age=-1}}}
+  BT.walk=under?(BT.grace>0?0:BT.walk+dt):0;
+  for(const q of R.pegs){q.cool-=dt;q.o.scale.y+=(1-q.o.scale.y)*Math.min(1,dt*5);
+    if(S.rollT>0&&q.cool<=0&&Math.hypot(lx()-q.x,p.z-q.z)<1.1&&Math.abs(S.fy-q.y)<.6)btPeg(q)}
+  if(R.wheel&&BT.lift.wheel>0){BT.lift.wheel-=dt;R.wheel.rotation.z+=dt*2.4}}
+function btNearChest(){const R=BT.rooms&&BT.rooms[BT.id];if(!R||!R.chest||S.btC2)return false;const p=hero.position,q=R.chest.position;return Math.hypot(p.x-CK-q.x,p.z-q.z)<1.6&&Math.abs(S.fy-q.y)<.6}
+function btAct(){if(!btNearChest())return false;const R=BT.rooms[BT.id];S.btC2=true;jingle();S.motes+=20;hud();
+  tween(.35,k=>{R.lid.rotation.x=-1.9*ease(k)});say('You found 20 Motes!');return true}
+const BT_GOAL={R1:'Roll across the cracked tiles to the east door.',R2:'Cracked floors give way if you walk. Roll over them and climb to the north door.',R3:'Ride the rafts across to the west door.',R4:'Roll into the pegs to bring the lift raft up to the north door. The peg by the entrance resets it.'};
 function btTick(dt,time){const p=hero.position;
+  if(!BT.falling&&S.playing&&!S.cut&&!S.menu&&$('talk').hidden)btPuzzle(dt);
   if(!BT.falling){const y=btH(p.x,p.z);
     if(y>=.32&&y<=2.9)S.fy+=(y-S.fy)*Math.min(1,dt*14);
     S.camY+=(S.fy-S.camY)*(1-Math.pow(.01,dt));if(!(S.jump>0))p.y=S.fy}
   blobShadow.position.y=S.fy+.015;
   const nb=$('btnext');nb.hidden=!!S.cut;
   if(!S.playing||S.cut||S.menu||!$('talk').hidden)return;
-  if(!(S.jump>0)&&btH(p.x,p.z)<.32){btFall();return}
+  if(!(S.jump>0)&&!(S.rollT>0)&&btH(p.x,p.z)<.32){btFall();return}
   /* the last spot with firm, level ground all round: where a fall puts him back */
-  if(!(S.jump>0)&&!(S.rollT>0)&&[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([i,j])=>Math.abs(btH(p.x+i,p.z+j)-S.fy)<.15))BT.safe.copy(p);
+  if(!(S.jump>0)&&!(S.rollT>0)&&[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([i,j])=>Math.abs(btH(p.x+i,p.z+j)-S.fy)<.15&&![...BT.rooms[BT.id].tiles,...BT.rooms[BT.id].rafts.map(q=>({x0:q.x-q.hx,x1:q.x+q.hx,z0:q.z-q.hz,z1:q.z+q.hz}))].some(q=>p.x+i-CK>=q.x0&&p.x+i-CK<=q.x1&&p.z+j>=q.z0&&p.z+j<=q.z1)))BT.safe.copy(p);
   for(const d in BT_DOORS[BT.id]){const q=BT.rooms[BT.id].doors[d];if(Math.hypot(p.x-q.x,p.z-q.z)<1.25&&Math.abs(S.fy-q.y)<.6){const to=BT_DOORS[BT.id][d];if(to==='out')exitCoral();else btEnter(to[0],to[1]);return}}
   lampLight.position.set(p.x,S.fy+1.9,p.z+.5);lampLight.intensity=.5}
 /* preview only, until the raft and hook puzzles are in: step through the rooms to look at each one */
@@ -4998,7 +5052,7 @@ function dunLabel(hx,hz){const near=(x,z,r=1.3)=>{const dx=x-hx,dz=z-hz,d=Math.h
   if(S.dun===6)return twLabel(hx,hz);
   if(S.dun===5)return mineLabel(hx,hz);
   if(S.dun===4)return fortLabel(hx,hz);
-  if(S.dun===3){}else if(0){if(!S.tideLow&&near(CK+6.5,10.8,1.8))return 'Pull';for(const c of[kHook,kBoss,kFins])if(shut(c)&&near(...cp(c)))return 'Open';if(!S.corDoorB&&S.bossKeyK&&near(CK+16,17.2,2.4))return 'Unlock'}
+  if(S.dun===3){if(btNearChest())return 'Open'}else if(0){if(!S.tideLow&&near(CK+6.5,10.8,1.8))return 'Pull';for(const c of[kHook,kBoss,kFins])if(shut(c)&&near(...cp(c)))return 'Open';if(!S.corDoorB&&S.bossKeyK&&near(CK+16,17.2,2.4))return 'Unlock'}
   return null}
 function festTalkV(){if(S.echo)return false;for(const v of VILLAGERS){const p=v.a.g.position;if(Math.hypot(hero.position.x-p.x,hero.position.z-p.z)<1.7){look(v.a,hero.position.x,hero.position.z);say(...(v.lines[vStage()]||v.lines[v.lines.length-1]));return true}}return false}
 function villageTick(dt,time){
