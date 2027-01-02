@@ -3790,7 +3790,7 @@ function spiderInstall(gltf){const root=gltf.scene,done=new Map();['Cube','LampT
     tick(dt){mixer.update(dt);const n=spider.now;if(!n||SPIDER_LOOPS.includes(n)||acts[n].isRunning()||n==='Death')return;
       /* the leap ends 2.6 tiles ahead: move him there as the clip lets go */
       if(n==='Pounce'){g.position.x+=Math.sin(g.rotation.y)*2.6;g.position.z+=Math.cos(g.rotation.y)*2.6}
-      spider.play(n==='Fall'?'Flipped':spider.base,n==='Pounce'?0:.2)}};
+      spider.play(n==='Fall'?'Flipped':spider.base,n==='Pounce'?0:spider.base==='Hang'?.9:.3)}};
   spider.play(spider.base,0)}
 /* in the nest the camera holds between Pip and the spider, so all of it stays on screen */
 let nestLook=false;
@@ -3805,7 +3805,7 @@ const SPIBOSS=NEWCEL&&/[?&]boss[23]?\b/.test(location.search),ROPEX=[19.5,23,26.
 const NESTB=[[15.5,6.5],[30.5,6.5],[19,10.5],[27,10.5]],HUNT=['WebSpit','Pounce','LegStab','LightsOut','Pounce','EggSac','LegStab','WebSpit'],
   WILD=['WebFloor','Pounce','WebSpit','LegStab','Pounce','EggSac','WebSpit','WebFloor','LegStab','LightsOut'];
 const sfRate=()=>sf.on&&sf.phase===3&&sf.st!=='trap'?1.25:1;
-const sf={on:false,hp:18,phase:/[?&]boss3\b/.test(location.search)?3:/[?&]boss2\b/.test(location.search)?2:1,webs:[],webTex:null,dark:false,lit:[true,true,true,true],braced:false,mark:null,eyes:null,px:0,pz:0,st:'off',t:0,atk:'',at:0,n:0,inv:0,burnt:[false,false,false],egg:null,balls:[],kids:[],fang:null,ropeM:null};
+const sf={win:0,on:false,hp:18,phase:/[?&]boss3\b/.test(location.search)?3:/[?&]boss2\b/.test(location.search)?2:1,webs:[],webTex:null,dark:false,lit:[true,true,true,true],braced:false,mark:null,eyes:null,px:0,pz:0,st:'off',t:0,atk:'',at:0,n:0,inv:0,burnt:[false,false,false],egg:null,balls:[],kids:[],fang:null,ropeM:null};
 function sfRope(i){const o=celN.getObjectByName('Rope_'+(i+1));if(o&&!o.userData.own){o.userData.own=celShade(new T.MeshBasicMaterial({color:0xd9dde8,transparent:true,side:T.DoubleSide,fog:false}),.3);o.traverse(c=>{if(c.isMesh)c.material=o.userData.own})}return o}
 function sfRopeSet(i,burnt){sf.burnt[i]=burnt;const o=sfRope(i);if(!o)return;o.visible=true;const m=o.userData.own;
   if(!burnt){m.color.set(0xd9dde8);m.opacity=1;return}
@@ -3828,11 +3828,11 @@ function sfWebFloor(){if(!sf.webTex)sf.webTex=shadeTex(x=>{x.translate(64,64);x.
 const sfStabAct=()=>spider.mixer.clipAction(spider.clips.LegStab);
 /* Pip is caught by a pounce or a stabbing leg: the shield does not help */
 function sfHurt(x,z){const g=S.guard;S.guard=0;hurt({x,z});S.guard=g}
-function sfDown(st,clip,t,msg){sf.st=st;sf.atk='';sf.t=t;sfUnmark();sfStabAct().timeScale=1;spider.base=clip;atk.shake=.35;sfx('boom',.9);banner(msg);hud()}
+function sfDown(st,clip,t,msg){sf.st=st;sf.win=0;sfShock(spider.g.position.x,spider.g.position.z);sf.atk='';sf.t=t;sfUnmark();sfStabAct().timeScale=1;spider.base=clip;atk.shake=.35;sfx('boom',.9);banner(msg);hud()}
 /* in phase 3 a thrust or a slashed leg only buys time: the braziers are what trap her */
 function sfStun(){if(sf.phase===3){sfDown('stagger','Idle',2.2,'She reels back!');spider.play('Hurt',.1);return}sfDown('stun','Stunned',4.5,'Stunned! Strike now!');spider.play('Stunned',.15)}
 function sfTrap(){sf.dark=false;sfNoWebs();sfDown('trap','Stunned',5,'Trapped in the light! Strike now!');spider.play('Stunned',.15)}
-function sfClear(){sfUnmark();sfNoWebs();sf.dark=false;sf.braced=false;for(let i=0;i<4;i++)sfFlame(i,true);if(spider)sfStabAct().timeScale=1;for(const b of sf.balls)celN.remove(b.m);for(const k of sf.kids)celN.remove(k.g);sf.balls=[];sf.kids=[];sfDropEgg();sf.atk='';if(sf.fang)sf.fang.visible=false;S.webSlow=0;
+function sfClear(){sfUnmark();sfShowOff();sfNoWebs();sf.dark=false;sf.braced=false;for(let i=0;i<4;i++)sfFlame(i,true);if(spider)sfStabAct().timeScale=1;for(const b of sf.balls)celN.remove(b.m);for(const k of sf.kids)celN.remove(k.g);sf.balls=[];sf.kids=[];sfDropEgg();sf.atk='';if(sf.fang)sf.fang.visible=false;S.webSlow=0;
   for(let i=0;i<3;i++)sfRopeSet(i,false);for(let i=0;i<2;i++){const o=sfSac(i);if(o)o.visible=true}}
 function sfDoor(shut){if(!shut)return celOpenWeb();for(let z=12;z<14;z++)for(let x=22;x<25;x++)gc[z][x]='#'}
 function sfReset(){if(!spider)return;const was=sf.on;sfClear();spider.g.visible=!S.cellDone;if(S.cellDone){sf.phase=4;sfNoRopes()}sf.on=false;sf.st='off';if(was){bossHide();playTheme(null);sfDoor(false)}
@@ -3848,7 +3848,7 @@ function sfEgg(){const i=sf.n%2,[x,z]=SACS[i],o=sfSac(i);if(o)o.visible=true;
 function sfKid(x,z){const g=new T.Group();part(g,'ball',0x3b2130,0,.26,-.08,.4,.32,.46);part(g,'ball',0x2a1822,0,.22,.2,.24,.2,.24);for(const e of[-1,1]){part(g,'ball',0xff3a22,e*.06,.27,.31,.06,.06,.06);for(let i=0;i<3;i++){const l=part(g,'box',0x2a1822,e*.3,.18,-.2+i*.18,.34,.05,.05);l.rotation.z=-e*.55}}
   g.position.set(x,0,z);celN.add(g);sf.kids.push({g,ph:Math.random()*6,t:.6})}
 function sfTarget(){if(!sf.on)return null;const hx=hero.position.x,hz=hero.position.z;
-  if(sf.st==='pounce'&&!sf.braced&&sf.at<.9&&Math.hypot(hx-sf.px,hz-sf.pz)<1.8)return{thrust:true};
+  if(sf.st==='pounce'&&!sf.braced&&sf.at<1.05&&Math.hypot(hx-sf.px,hz-sf.pz)<1.8)return{thrust:true};
   if(sf.egg&&Math.hypot(hx-sf.egg.x,hz-sf.egg.z)<1.7)return{egg:true};
   if(sf.dark||(sf.phase===3&&sf.st!=='trap'))for(let i=0;i<4;i++)if(!sf.lit[i]&&Math.hypot(hx-CX-NESTB[i][0],hz-NESTB[i][1])<1.5)return{brazier:i};
   if(sf.st==='hang')for(let i=0;i<3;i++)if(!sf.burnt[i]&&Math.hypot(hx-CX-ROPEX[i],hz-6)<1.25)return{rope:i};return null}
@@ -3859,7 +3859,7 @@ function sfBurn(){const t=sfTarget();if(!t)return false;
     if(sf.lit.every(Boolean)){if(sf.phase===3)sfTrap();else{sf.dark=false;banner('The nest is lit again')}}hud();return true}if(torch)torch.play('BurnWeb');const x=t.egg?sf.egg.x:CX+ROPEX[t.rope],z=t.egg?sf.egg.z:6;S.face=Math.atan2(x-hero.position.x,z-hero.position.z);
   if(t.egg){sfBurnEgg();return true}
   sfRopeSet(t.rope,true);burst(x,z,0xffb347,10);sfx('boom',.35);
-  if(sf.burnt.every(Boolean)){sf.st='down';sf.t=7.5;sf.atk='';sf.fang.visible=false;spider.base='Flipped';spider.play('Fall',.15);atk.shake=.35;sfx('boom',.9);banner('She falls! Strike now!')}
+  if(sf.burnt.every(Boolean)){sf.st='down';sf.win=0;sfShock(spider.g.position.x,spider.g.position.z,4.2);sf.t=7.5;sf.atk='';sf.fang.visible=false;spider.base='Flipped';spider.play('Fall',.15);atk.shake=.35;sfx('boom',.9);banner('She falls! Strike now!')}
   hud();return true}
 function sfStrike(hit){if(!sf.on)return;
   for(const b of sf.balls)if(hit(b.m.position.x,b.m.position.z,.35)){b.t=0;burst(b.m.position.x,b.m.position.z,0xffb347,8)}
@@ -3867,9 +3867,10 @@ function sfStrike(hit){if(!sf.on)return;
   if(sf.egg&&hit(sf.egg.x,sf.egg.z,.7))sfBurnEgg();
   for(let i=sf.webs.length-1;i>=0;i--){const w=sf.webs[i];if(hit(w.x,w.z,.9)){burst(w.x,w.z,0xff9a3a,5);sfUnweb(i)}}
   if(sf.st==='stuck'&&hit(sf.px,sf.pz,.6)){burst(sf.px,sf.pz,0xff5a3d,12);sfx('hit',.6);sfStun();return}
-  const p=spider.g.position;if((sf.st!=='down'&&sf.st!=='stun'&&sf.st!=='trap')||sf.inv>0||!hit(p.x,p.z,1.3))return;
-  const floor=sf.phase===1?12:sf.phase===2?6:0;sf.hp=Math.max(floor,sf.hp-atk.m.dmg*S.dmgMul);sf.inv=.45;sfx('hit',.6);spark(p.x,p.z+.8,0xffd23d);burst(p.x,p.z+.8,0xff5a3d,10);atk.stop=.07;atk.shake=.18;spider.play('Hurt',.1);$('bossfill').style.width=sf.hp/18*100+'%';
-  if(sf.hp>floor+.001){if(sf.st==='trap')spider.base='Stunned';return}
+  const p=spider.g.position;if(!sfOpen()||sf.win>=2.99||sf.inv>0||!hit(p.x,p.z,1.3))return;
+  const floor=sf.phase===1?12:sf.phase===2?6:0,dmg=Math.min(3-sf.win,atk.m.dmg*S.dmgMul);sf.win+=dmg;sfx3.flash=.22;sf.hp=Math.max(floor,sf.hp-dmg);sf.inv=.45;sfx('hit',.6);spark(p.x,p.z+.8,0xffd23d);burst(p.x,p.z+.8,0xff5a3d,10);atk.stop=.07;atk.shake=.18;spider.play('Hurt',.1);$('bossfill').style.width=sf.hp/18*100+'%';
+  if(sf.hp>floor+.001){if(sf.st==='trap')spider.base='Stunned';if(sf.win>=2.99){sf.t=Math.min(sf.t,.35);banner('She scrambles up!')}return}
+  sfShowOff();S.hp=Math.min(S.maxhp,S.hp+2);
   if(sf.phase===1){sf.phase=2;for(let i=0;i<3;i++)sfRopeSet(i,true);sf.st='hunt';sf.t=2.6;sf.n=0;sf.atk='';spider.base='Idle';spider.play('GetUp',.15);banner('The dark hunt begins');hud();return}
   if(sf.phase===2){sf.phase=3;sfUnmark();sfDouse();sf.dark=false;sf.st='hunt';sf.t=2.6;sf.n=0;sf.atk='';spider.base='Idle';spider.play('GetUp',.15);banner('She is desperate · light every brazier!');hud();return}
   /* beaten */
@@ -3890,10 +3891,31 @@ function sfHunt(dt){const p=spider.g.position,hx=hero.position.x,hz=hero.positio
       else{sf.atk=a;sf.at=dur*.65}
       return}
     walk=a==='Pounce'?d>2.6||d<1.4:d>2.2}
-  if(walk){const v=(d<1.4?-1.4:sf.phase===3?2.4:1.7)*dt,x=p.x+dx/d*v,z=p.z+dz/d*v;if(x-CX>16.5&&x-CX<30.5)p.x=x;if((z>6||z>p.z)&&z<10)p.z=z;if(spider.now!=='Walk')spider.play('Walk',.2)}
+  if(walk){const v=(d<1.4?-1.4:sf.phase===3?2.4:1.7)*dt,x=p.x+dx/d*v,z=p.z+dz/d*v;if(x-CX>16.5&&x-CX<30.5)p.x=x;if((z>6||z>p.z)&&z<10)p.z=z;if(spider.now!=='Walk')spider.play('Walk',.3);spider.mixer.clipAction(spider.clips.Walk).timeScale=sf.phase===3?1.15:1}
   else if(spider.now!=='Idle')spider.play('Idle',.2);
   if(d<1.2)slide(hero.position,dx/d*3*dt,dz/d*3*dt,.28)}
-function sfTick(dt,time){if(!sf.on)return;const p=spider.g.position,hx=hero.position.x,hz=hero.position.z,fast=dt*sfRate();
+/* ---------- fight feedback: where to go, when she is open, and when a blow is coming ---------- */
+const sfx3={rings:null,stars:null,mats:null,flash:0};
+const sfOpen=()=>sf.st==='down'||sf.st==='stun'||sf.st==='trap';
+function sfGlow(color,o){return new T.MeshBasicMaterial({color,transparent:true,opacity:o,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,fog:false,toneMapped:false})}
+/* a ring of dust racing out from a heavy landing */
+function sfShock(x,z,r=3.4){const m=new T.Mesh(new T.RingGeometry(.75,1,40),sfGlow(0xb9a8d8,.7));m.rotation.x=-Math.PI/2;m.position.set(x,.09,z);celN.add(m);
+  tween(.55,k=>{m.scale.setScalar(.4+k*r);m.material.opacity=.7*(1-k)}).then(()=>celN.remove(m))}
+function sfTint(r,g,b){if(!spider)return;if(!sfx3.mats){const set=new Set();spider.g.traverse(o=>{if(o.isMesh&&o.material.emissive)set.add(o.material)});sfx3.mats=[...set].map(m=>[m,m.emissive.clone()])}
+  for(const[m,e]of sfx3.mats)m.emissive.setRGB(e.r+r,e.g+g,e.b+b)}
+function sfShow(dt,time){
+  if(!sfx3.rings){sfx3.rings=[0,1,2,3].map(()=>{const m=new T.Mesh(new T.RingGeometry(.55,.78,36),sfGlow(0xffc23d,.8));m.rotation.x=-Math.PI/2;m.visible=false;celN.add(m);return m});
+    sfx3.stars=new T.Group();for(let i=0;i<4;i++){const m=new T.Mesh(new T.OctahedronGeometry(.2),new T.MeshBasicMaterial({color:0xffe45c,fog:false,toneMapped:false}));sfx3.stars.add(m)}celN.add(sfx3.stars);sfx3.stars.visible=false}
+  /* gold rings mark what to burn or light next */
+  const at=!sf.on?[]:sf.phase===1&&sf.st==='hang'?[0,1,2].filter(i=>!sf.burnt[i]).map(i=>[ROPEX[i],6]):(sf.dark||sf.phase===3&&!sfOpen())?[0,1,2,3].filter(i=>!sf.lit[i]).map(i=>NESTB[i]):[];
+  sfx3.rings.forEach((m,i)=>{m.visible=i<at.length;if(!m.visible)return;const q=(time*1.4+i*.25)%1;m.position.set(CX+at[i][0],.08,at[i][1]);m.scale.setScalar(1.5-q*.6);m.material.opacity=.35+.55*q});
+  const p=spider.g.position,open=sf.on&&sfOpen();sfx3.stars.visible=open;
+  if(open)sfx3.stars.children.forEach((m,i)=>{const a=time*3.2+i*Math.PI/2;m.position.set(p.x+Math.cos(a)*1.1,2.25+Math.sin(time*6+i)*.08,p.z+Math.sin(a)*1.1);m.rotation.y=a*2});
+  /* white when she is hurt, a rising red while an attack winds up */
+  sfx3.flash=Math.max(0,sfx3.flash-dt);const wind=sf.on&&(sf.atk||sf.st==='pounce'||sf.st==='stab'),w=wind?.16+.14*Math.sin(time*16):0,f=sfx3.flash*4;
+  sfTint(w+f,f*.8,f*.7)}
+function sfShowOff(){if(sfx3.rings){sfx3.rings.forEach(m=>m.visible=false);sfx3.stars.visible=false}if(sfx3.mats)sfTint(0,0,0)}
+function sfTick(dt,time){if(!sf.on)return;sfShow(dt,time);if(!sf.on)return;const p=spider.g.position,hx=hero.position.x,hz=hero.position.z,fast=dt*sfRate();
   let mired=false;for(let i=sf.webs.length-1;i>=0;i--){const w=sf.webs[i];w.t-=dt;w.m.material.opacity=.65*Math.min(1,w.t);if(w.t<=0){sfUnweb(i);continue}if(hero.position.y<.15&&Math.hypot(w.x-hx,w.z-hz)<1.05)mired=true}S.mired=mired;sf.inv=Math.max(0,sf.inv-dt);S.webSlow=Math.max(0,(S.webSlow||0)-dt);
   if(!sf.fang){sf.fang=new T.Mesh(new T.SphereGeometry(.2,10,8),new T.MeshBasicMaterial({color:0x9dff6a,transparent:true,depthTest:false,blending:T.AdditiveBlending,fog:false,toneMapped:false}));celN.add(sf.fang);sf.fang.visible=false}
   for(let i=sf.balls.length-1;i>=0;i--){const b=sf.balls[i],q=b.m.position;q.x+=b.vx*dt;q.z+=b.vz*dt;q.y=Math.max(.6,q.y+b.vy*dt);b.t-=dt;
@@ -3912,10 +3934,10 @@ function sfTick(dt,time){if(!sf.on)return;const p=spider.g.position,hx=hero.posi
   if(sf.st==='hunt')sfHunt(fast);
   else if(sf.st==='trap'){if(sf.t<=0){sf.st='hunt';sf.t=1.6;sfDouse();spider.base='Idle';spider.play('GetUp',.15);banner('The braziers go out');hud()}}
   else if(sf.st==='stagger'){if(sf.t<=0){sf.st='hunt';sf.t=1}}
-  else if(sf.st==='pounce'){sf.at-=fast;const m=sf.mark.material;if(sf.at<.9)m.color.set(sf.braced?0x5dff8a:0xffd23d);m.opacity=.3+.35*Math.abs(Math.sin(time*9));
+  else if(sf.st==='pounce'){sf.at-=fast;const m=sf.mark.material;if(sf.at<1.05)m.color.set(sf.braced?0x5dff8a:0xffd23d);m.opacity=.3+.35*Math.abs(Math.sin(time*9));sf.mark.scale.setScalar(.35+.65*Math.max(0,Math.min(1,1-sf.at/spider.clips.Pounce.duration)));
     if(spider.now!=='Pounce'){sfUnmark();if(sf.braced&&Math.hypot(hx-sf.px,hz-sf.pz)<2.2){sfStun();return}
-      sf.st='hunt';sf.t=1.6;atk.shake=.35;sfx('boom',.7);burst(sf.px,sf.pz,0x9a8fb0,14);if(Math.hypot(hx-sf.px,hz-sf.pz)<1.5&&hero.position.y<.5){sfHurt(p.x,p.z);return}}}
-  else if(sf.st==='stab'){sf.at-=fast;if(sf.at<=0){sfStabAct().timeScale=.001;sf.st='stuck';sf.at=2.2;sf.mark.material.color.set(0xffd23d);sf.mark.scale.setScalar(.7);atk.shake=.25;sfx('boom',.5);burst(sf.px,sf.pz,0x9a8fb0,10);
+      sf.st='hunt';sf.t=1.6;atk.shake=.45;sfShock(sf.px,sf.pz);sfx('boom',.7);burst(sf.px,sf.pz,0x9a8fb0,14);if(Math.hypot(hx-sf.px,hz-sf.pz)<1.5&&hero.position.y<.5){sfHurt(p.x,p.z);return}}}
+  else if(sf.st==='stab'){sf.at-=fast;if(sf.at<=0){sfStabAct().timeScale=.001;sf.st='stuck';sf.at=2.2;sf.mark.material.color.set(0xffd23d);sf.mark.scale.setScalar(.7);atk.shake=.3;sfShock(sf.px,sf.pz,1.6);sfx('boom',.5);burst(sf.px,sf.pz,0x9a8fb0,10);
       if(Math.hypot(hx-sf.px,hz-sf.pz)<.8&&hero.position.y<.45){sfHurt(p.x,p.z);return}}}
   else if(sf.st==='stuck'){sf.at-=dt;sf.mark.material.opacity=.4+.35*Math.abs(Math.sin(time*8));if(sf.at<=0){sfUnmark();sfStabAct().timeScale=1;sf.st='hunt';sf.t=1.2}}
   else if(sf.st==='stun'){if(sf.t<=0){sf.st='hunt';sf.t=1.5;spider.base='Idle';spider.play('GetUp',.15);hud()}}
