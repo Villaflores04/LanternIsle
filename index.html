@@ -4537,6 +4537,9 @@ function btParts(R,g){R.tiles=[];R.rafts=[];R.pegs=[];R.posts=[];R.bridges=[];R.
     if(n==='BT_Shortcut_R3'){box.setFromObject(o);R.ramp={o,y0:o.position.y,x0:box.min.x-CK,x1:box.max.x-CK,z0:box.min.z-.05,z1:box.max.z+.05,top:box.max.y,low:box.min.y+.03}}});
   /* Current Cavern: one ring stands beside each gate, within a short hook of the docks on both sides of it */
   if(/R6$/.test(g.name))for(const q of R.posts){const i=BT_LEG.indexOf(q.id);if(i<0)continue;q.x=q.o.position.x=BT_LEGPOS[i][0];q.z=q.o.position.z=BT_LEGPOS[i][1];q.o.updateMatrix()}
+  /* Wreck Lagoon: one ring on each ledge is enough */
+  if(/R7$/.test(g.name)){const keep={'4_12':[4,19],'36_12':[36,19],'11_7':[20,8]};
+    R.posts=R.posts.filter(q=>{const v=keep[q.id];if(!v){q.o.visible=false;return false}q.x=q.o.position.x=v[0];q.z=q.o.position.z=v[1];q.o.updateMatrix();return true})}
   if(/R4$/.test(g.name)){R.pegs.forEach(q=>q.o.visible=false);R.pegs=R.pegs.filter(q=>q.id!=='C');
     for(const q of R.pegs){const water=q.id==='A',col=water?0x39b7ff:0xffc43d,o=new T.Group();o.position.set(q.x,q.y,q.z);g.add(o);
       part(o,'box',0x4a3527,0,.18,0,.74,.36,.5);part(o,'box',col,0,.37,0,.58,.05,.36);
@@ -4683,7 +4686,7 @@ function btCurGoal(){const C=BT.cur;if(!C)return 'Light the three lamps.';const 
   return 'Stand on the raft and hook the ring by the gate towards the '+BT_SIDE[(C.dock+1)%4]+' island.'}
 /* ---------- the Wreck Hermit ---------- */
 const WH={g:null,acts:{},cur:'',st:'off',t:0,hp:18,shell:true,dir:new T.Vector3(),from:new T.Vector3(),to:new T.Vector3()};
-const WH_MAX=18,WH_SC=.85,whPhase=()=>WH.hp>12?1:WH.hp>6?2:3;
+const WH_MAX=18,WH_SC=1.7,whPhase=()=>WH.hp>12?1:WH.hp>6?2:3;
 function whLoad(){return WH.load||(WH.load=new Promise((ok,no)=>loadGLB('models/wreck_hermit.glb',g=>{
   const done=new Map(),an=Math.min(GPU.aniso,renderer.capabilities.getMaxAnisotropy());
   g.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(!done.has(m)){const t=m.map;let v;
@@ -4704,7 +4707,7 @@ async function btBossIntro(){const b=WH.g.position;S.cut=true;uiCut(true);camTo(
   bossShow('Wreck Hermit');whBar();whSet('idle','idle');if(!S.whSeen){S.whSeen=true;flickerSay('Flicker [shock]: His shell turns every blow! Make him crash, then hook it off him.')}
   if(whPhase()===3)whFlood()}
 function whFlood(){if(BT.flood)return;BT.flood=true;BT.t=0;const R=BT.rooms.R7;R.rafts.forEach(q=>q.o.visible=true);if(R.flood){R.flood.visible=true;const y=R.floodY;R.flood.position.y=y-.7;tween(1.5,k=>{R.flood.position.y=y-.7*(1-ease(k))})}
-  BT.safe.set(CK+20.5,1.5,29.2);sfx('boom',.5);banner('The lagoon floods!');flickerSay('Flicker [shock]: Ride the rafts! Hook between the ledges, and yank that shell when he clings.')}
+  BT.safe.set(CK+20.5,1.5,29.2);hud();sfx('boom',.5);banner('The lagoon floods!');flickerSay('Flicker [shock]: Ride the rafts! Hook between the ledges, and yank that shell when he clings.')}
 /* what stops him: a ledge taller than he stands, or the edge of the lagoon */
 function whWall(x,z){if(x<CK+6||x>CK+34||z<9||z>28)return true;return btH(x,z)>WH.g.position.y+.42}
 function whHurtPip(){hurt(WH.g.position)}
@@ -4713,24 +4716,25 @@ function whTick(dt){if(WH.st==='off'||WH.st==='dead'||WH.st==='intro')return;con
   switch(WH.st){
   case 'wait':btBossIntro();break;
   case 'idle':if(ph===3){whSet('swim','walk');break}face(5);
-    if(T0>(ph===1?1.2:.8)){if(ph===2&&S.fy>1.2&&S.fy<2&&b.y<1){WH.from.copy(b);const side=h.x<CK+8?4.2:h.x>CK+32?35.8:0;if(side){WH.to.set(CK+side,1.5,Math.min(27,Math.max(10,h.z+(h.z>18?-3.4:3.4))));whSet('climb','climb',true);break}}
-      if(ph===2&&d<3.8&&level&&!WH.snapped){WH.snapped=true;whSet('snap','claw_snap',true);break}
+    if(T0>(ph===1?1.2:.8)){if(ph===2&&S.fy>1.2&&S.fy<2&&b.y<1){WH.from.copy(b);const side=h.x<CK+8?4.6:h.x>CK+32?35.4:0;if(side){WH.to.set(CK+side,1.5,Math.min(27,Math.max(10,h.z+(h.z>18?-3.4:3.4))));whSet('climb','climb',true);break}}
+      if(ph===2&&d<5.4&&level&&!WH.snapped){WH.snapped=true;whSet('snap','claw_snap',true);break}
       WH.snapped=false; /* never two snaps running: a charge always follows */
       if(b.y>1){WH.from.copy(b);WH.to.set(Math.min(CK+31,Math.max(CK+9,b.x)),.5,b.z);whSet('climb','climb',true);break}
       whSet('windup','charge_windup',true)}
-    else if(d>6&&b.y<1){const x=b.x+dx/d*1.6*dt,z=b.z+dz/d*1.6*dt;if(!whWall(x,z)){b.x=x;b.z=z;whAnim('walk')}}else whAnim('idle');break;
+    else if(d>7.5&&b.y<1){const x=b.x+dx/d*1.6*dt,z=b.z+dz/d*1.6*dt;if(!whWall(x,z)){b.x=x;b.z=z;whAnim('walk')}}else whAnim('idle');break;
   case 'windup':face(6);if(T0>.9){WH.dir.set(Math.sin(WH.g.rotation.y),0,Math.cos(WH.g.rotation.y));sfx('slash0',.8);whSet('charge','charge')}break;
-  case 'charge':{const sp=(ph===1?9.5:10.5)*dt,x=b.x+WH.dir.x*sp,z=b.z+WH.dir.z*sp,nx=x+WH.dir.x*1.7,nz=z+WH.dir.z*1.7;
+  case 'charge':{const sp=(ph===1?9.5:10.5)*dt,x=b.x+WH.dir.x*sp,z=b.z+WH.dir.z*sp,nx=x+WH.dir.x*3,nz=z+WH.dir.z*3;
     if(Math.random()<dt*14)dustPuff&&dustPuff(b.x,b.z);
-    if(!safe&&level&&d<2.4)whHurtPip();
+    if(!safe&&level&&d<3.7)whHurtPip();
     if(whWall(nx,nz)){const top=btH(Math.min(CK+39,Math.max(CK+1,nx+WH.dir.x*.4)),Math.min(31,Math.max(1,nz+WH.dir.z*.4)));sfx('boom',.8);hitPause(.1);spark(nx,nz,0xffe27a);
       if(ph===1||top>2.2){whSet('stun','crash_stun',true);banner('His shell is loose!')}else{whSet('rest','stunned',true)}}
     else{b.x=x;b.z=z;if(T0>3)whSet('idle','idle')}break}
   case 'rest':if(T0>1.1)whSet('idle','idle');break;
   case 'stun':if(T0>3.2)whSet('idle','idle');break;
-  case 'snap':if(T0<.55)face(8);else if(T0<.85&&!safe&&level&&d<3.8&&ahead>.35)whHurtPip();if(T0>1.3){if(ph===3)whSet('cling','cling');else whSet('idle','idle')}break;
+  case 'snap':if(T0<.55)face(8);else if(T0<.85&&!safe&&level&&d<5.6&&ahead>.35)whHurtPip();if(T0>1.3){if(ph===3)whSet('cling','cling');else whSet('idle','idle')}break;
   case 'climb':{const k=Math.min(1,T0/1.6),e=ease(k);b.lerpVectors(WH.from,WH.to,e);b.y+=Math.sin(k*Math.PI)*1.2;face(3);if(T0>1.8){b.y=WH.to.y;whSet('idle','idle')}break}
-  case 'swim':{face(4);b.y+=(.25-b.y)*Math.min(1,dt*3);const gx=h.x-dx/(d||1)*2.9,gz=h.z-dz/(d||1)*2.9,mx=gx-b.x,mz=gz-b.z,m=Math.hypot(mx,mz);
+  case 'swim':{face(4);b.y+=(.25-b.y)*Math.min(1,dt*3);const gx=Math.min(CK+31.5,Math.max(CK+8.5,h.x-dx/(d||1)*4.6)),gz=Math.min(26,Math.max(11.5,h.z-dz/(d||1)*4.6)), /* clamped: he swims the lagoon, never through the ledges */
+    mx=gx-b.x,mz=gz-b.z,m=Math.hypot(mx,mz);
     if(m>.25){const v=Math.min(m,3.4*dt);b.x+=mx/m*v;b.z+=mz/m*v}if((m<.6&&T0>1.2)||T0>6)whSet('rear','charge_windup',true);break}
   case 'rear':face(5);if(T0>.8)whSet('snap','claw_snap',true);break;
   case 'cling':if(T0>2.4)whSet('swim','walk');break;
@@ -4738,20 +4742,20 @@ function whTick(dt){if(WH.st==='off'||WH.st==='dead'||WH.st==='intro')return;con
   case 'down':if(T0>1.5)whAnim('bare_idle');if(T0>4){whShell(true);whSet('return','shell_return',true)}break;
   case 'return':if(T0>1.4){whSet(whPhase()===3?'swim':'idle',whPhase()===3?'walk':'idle');if(whPhase()===3)whFlood()}break}
   /* his bulk is solid */
-  if(d<2&&level&&d>.01&&WH.st!=='climb')slide(h,dx/d*(2-d),dz/d*(2-d),.28)}
+  if(d<3.3&&level&&d>.01&&WH.st!=='climb')slide(h,dx/d*(3.3-d),dz/d*(3.3-d),.28)}
 const whLoose=()=>WH.shell&&(WH.st==='stun'||WH.st==='cling');
 /* the hook takes hold of a loose shell; on a tight one it only rings */
-function btBossHook(ahead){if(BT.id!=='R7'||WH.st==='off'||WH.st==='dead')return false;const b=WH.g.position,d=ahead(b.x,b.z,whLoose()?13:6);if(!d)return false;
-  if(!whLoose()){sfx('clang',.7);return false}
+function btBossHook(ahead){if(BT.id!=='R7'||WH.st==='off'||WH.st==='dead')return false;const b=WH.g.position,d=ahead(b.x,b.z,HOOK_R);if(!d)return false;
+  if(!whLoose()){sfx('clang',.7);banner('His shell is on tight');return true} /* it stops on him, not on a post behind */
   const h=hero.position,rope=new T.Mesh(G.cyl,basic(0xe8d6a8)),up=new T.Vector3(0,1,0),v=new T.Vector3(),e=new T.Vector3();scene.add(rope);S.hookBusy=true;
   whSet('yank','shell_hooked',true);sfx('slash0',.8);
-  tween(.35,()=>{v.set(h.x,h.y+.65,h.z);e.set(b.x,b.y+1.6,b.z).sub(v);const l=e.length();rope.position.copy(v).addScaledVector(e,.5);rope.scale.set(.04,Math.max(.01,l),.04);rope.quaternion.setFromUnitVectors(up,e.normalize())})
+  tween(.35,()=>{v.set(h.x,h.y+.65,h.z);e.set(b.x,b.y+3,b.z).sub(v);const l=e.length();rope.position.copy(v).addScaledVector(e,.5);rope.scale.set(.04,Math.max(.01,l),.04);rope.quaternion.setFromUnitVectors(up,e.normalize())})
     .then(()=>{scene.remove(rope);S.hookBusy=false;whShell(false);sfx('boom',.6);burst(b.x,b.z,0xe8c9a8,18);banner('Strike him now!')});return true}
-function btStrike(hit){if(BT.id!=='R7'||WH.st==='off'||WH.st==='dead'||WH.st==='intro')return;const b=WH.g.position;if(!hit(b.x,b.z,1.7))return;
+function btStrike(hit){if(BT.id!=='R7'||WH.st==='off'||WH.st==='dead'||WH.st==='intro')return;const b=WH.g.position;if(!hit(b.x,b.z,3.1))return;
   if(WH.shell){sfx('clang',.8);spark((b.x+hero.position.x)/2,(b.z+hero.position.z)/2,0xffffff);return}
   const was=whPhase();WH.hp--;sfx('hit',.6);hitPause(.07);spark(b.x,b.z,0xff9a6a);whBar();
   if(WH.hp<=0){btBossDown();return}
-  if(whPhase()!==was){S.crabHp=whPhase()===2?12:6;WH.hp=S.crabHp;whBar();whShell(true);whSet('return','flood_rage',true);WH.t=-.8;banner(whPhase()===3?'He tears at the sea wall!':'The Hermit is enraged')}
+  if(whPhase()!==was){S.crabHp=whPhase()===2?12:6;WH.hp=S.crabHp;whBar();whShell(true);hud();whSet('return','flood_rage',true);WH.t=-.8;banner(whPhase()===3?'He tears at the sea wall!':'The Hermit is enraged')}
   else whAnim('hurt',true,.08)}
 async function btBossDown(){const b=WH.g.position,R=BT.rooms.R7;WH.st='dead';bossHide();S.cut=true;uiCut(true);playTheme('sorrow');camTo(b.x,b.z,true);whAnim('death',true);
   await wait(3.4);burst(b.x,b.z,0x7fe3ff,24);sfx('boom',.6);WH.g.visible=false;BT.flood=false;if(R.flood)R.flood.visible=false;R.rafts.forEach(q=>q.o.visible=false);
@@ -4770,7 +4774,7 @@ function btTick(dt,time){const p=hero.position;
     S.camY+=(S.fy-S.camY)*(1-Math.pow(.01,dt));if(!(S.jump>0))p.y=S.fy}
   blobShadow.position.y=S.fy+.015;
   if(WH.mixer&&BT.id==='R7')WH.mixer.update(dt);
-  const fight=BT.id==='R7'&&!['off','dead','wait'].includes(WH.st);S.zoomWant=fight?1.4:1;
+  const fight=BT.id==='R7'&&!['off','dead','wait'].includes(WH.st);S.zoomWant=fight?1.6:1;
   if(!S.cut){if(fight){const b=WH.g.position;S.camF=(BT.camF||(BT.camF=new T.Vector3())).set((p.x+b.x)/2,0,(p.z+b.z)/2);S.camS=.02;BT.framing=true}else if(BT.framing){BT.framing=false;S.camF=null}}
   if(!S.playing||S.cut||S.menu||!$('talk').hidden)return;
   if(!S.fins&&!(S.jump>0)&&!(S.rollT>0&&BT.id!=='R5')&&btH(p.x,p.z)<.32){btFall();return}
